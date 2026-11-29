@@ -1,3 +1,9 @@
+v0.2.54 正式版 本番確認
+candidate.2代表Human QA・CI 2617/2617合格（2026-11-29）。版表示、既存データ、相棒部屋の代表表示、解放済み家具・背景、利用可能なショップ、再起動後の配置保持を確認。未解放項目は無理に確認しない。
+https://omuricezombie.github.io/household-asset-manager/?v=0254
+サイトデータ削除・再インストール不要。rollback基点 v0.2.53。
+
+--- 以下は過去の確認履歴 ---
 v0.2.53 正式版 本番確認
 分析スワイプ candidate.1 Human QA・CI 2162/2162合格（2026-11-28）。版表示、既存データ、履歴・分析の左右月移動、縦スクロール、横スクロール表を代表確認。
 https://omuricezombie.github.io/household-asset-manager/?v=0253
