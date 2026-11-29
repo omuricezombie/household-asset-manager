@@ -2,16 +2,17 @@
   "base_commit": "30f75032753f1b1d5bf5687f122d597aa2897a0e",
   "approved_trial_zip_sha256": "2becd32f1a6bae3934062c33e56bb6467dc5c197c0091907f9a4565a5c2182ed",
   "approved_runtime_delta": {
-    "db.js": "399655dd4e438032a83379d0c8530e098ff00274cd687a2babf37bc3d62a155b",
-    "index.html": "cea70d9cf8afa5bc3c1b8ae46a3be6b06526a40d8cc43861c9707aa1dfd28fe1",
-    "pet-game.css": "30de78da0132e92592a34aed2813233765bd8935a063150f5ea0dcbba6ab1ba4",
+    "db.js": "4ddfe5a7d54c46770aa8750cb5079121d07174069989bbcc2b625d5e3194e829",
+    "index.html": "aedc7c93091e2e08eb6bb268fb9a6e2f3555ff5a7b92ec1bfad0700222aacb1b",
+    "pet-game.css": "804573f2b3b8d017d439dffdc9ad145f2a64dc21dbdec844c3e95f80193eb8c1",
     "pet-game.js": "5c1abe94b839992d98ef7355398fc2adc8d1a76d3ad273da93265ca06c2f38bd",
-    "pet-illustration.js": "4eea70b3ae7c7a4c64dfce4cbb78562d18e7137f461d0abe63de67e154b8c1fb",
+    "pet-illustration.js": "fe6e966d1ef084440c46ccae57a16d0f45125198e9aaa4c9114ccf64fa8e603c",
     "pet-room.js": "25e63d26ee38f33c6387b7571025fa98d03b9242e7b2f0d38e63330521096d3d",
-    "pet-sleep.css": "f778815595ebfceeb7ad5e839cb85b41a8ba040431e074d59be62000f51b58f2",
-    "pet-teen.css": "5e0665f2adf459a2492687eda7ff3e07390d168778eff5dbf5ef0bfc277fa7f5",
-    "pet-teen.js": "f38bb5d04aa2e2afec981328f8ad01a3067a2393a6aeee0e45a4aa5a97d3aea3",
-    "service-worker.js": "e5e11fdcba4ed786ba2a437d6e784603136cdb4c35fde529d6238eced758dda1"
+    "pet-sleep.css": "1a31981f46ade00bf73fa1af1404f3429913bb9219f714c9c4e2eebc2fc318ae",
+    "pet-teen.css": "a6fb70ad712533a0400ead53e0f42699d204d9722d64a9a5b14710cb9c8fba58",
+    "pet-teen.js": "a189c20093f039289467132f64aa85431d278f342f988aaf6aee0c11c911ab3b",
+    "service-worker.js": "751895b6445745d8a653f02f25cddd5168c32006808775d882919c70b315654c"
   },
-  "qa_fixture_sha256": "03265f963fb318d3c464b6bb02dda210362cec350f4543feea536f23746f3f97"
+  "qa_fixture_sha256": "8ff0805c8c754f93cc885f633fbba7c7e61221df9f916ace783a1afbc1796f7a",
+  "human_qa_approved_commit": "a9b985460a6ce52606315cd851851b48470dcea5"
 }

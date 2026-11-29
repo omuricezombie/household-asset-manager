@@ -1,3 +1,9 @@
+v0.2.55 正式版 本番確認
+候補版の代表Human QA・CI 3015/3015合格（2026-11-29）。版表示、既存データ、月次節約チャレンジ、通常時の家具・背景再読込ボタン非表示を確認。
+https://omuricezombie.github.io/household-asset-manager/?v=0255
+サイトデータ削除・再インストール不要。rollback基点 v0.2.54。
+
+--- 以下は過去の確認履歴 ---
 v0.2.54 正式版 本番確認
 candidate.2代表Human QA・CI 2617/2617合格（2026-11-29）。版表示、既存データ、相棒部屋の代表表示、解放済み家具・背景、利用可能なショップ、再起動後の配置保持を確認。未解放項目は無理に確認しない。
 https://omuricezombie.github.io/household-asset-manager/?v=0254
