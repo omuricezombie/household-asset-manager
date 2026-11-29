@@ -1,17 +1,18 @@
 {
-  "base_commit": "76a6b3fa0aa578b6df0acea8e3a19bcbb8dd355d",
-  "approved_trial_zip_sha256": "abca07059b8aea1348aa6c67b65cdedd9134b03c6a7d0e28e10c51c0d68a32c3",
+  "base_commit": "58fd3da6cc7b7766bc988eead694d5310c5ba3bc",
+  "approved_trial_zip_sha256": "4c2074d73feb7e7d08224ae96cede7e1faf9d181bcb380e9c5a9b6982cbf7e56",
   "approved_runtime_delta": {
-    "pet-sleep.css": "a497573057944c54580cc731ce8535904b790cc7cf7263a64fb9f033f42f3a69",
-    "pet-teen.js": "f54db1503be1c5861ddc30d8fc69cdca68ca68c407b58dc120bb5a063edfd654",
-    "service-worker.js": "0d2ad36d1728a0c9a8a85eb8923864ea580bd7ad64754dc3b3fcf9d9cfb62ced",
-    "db.js": "ffd3ea17dffaa29b7c2994a688e14f585c6d1de8aa66d9f4348a97779ca0bf11",
-    "pet-game.js": "25d8f41d621267fe229edf46c24dab2dabb43cebf0daa556fa23ec9f6089443c",
-    "pet-teen.css": "4d21476799325bc9754a6bb60dc4bf1afec2a8125f06e23bfb59a79483a7550d",
-    "index.html": "bb1ca989acef31b84fc512bb1a63b796c6a10c19ce9bab6b3ba9d318731fe948",
-    "pet-game.css": "1b0f3807dc8bdd356c011267b268cd9b02963f3dfca5533b364de91c65f34d49",
-    "pet-illustration.js": "a57040a3fa281759e92269b56d21c693c13a33ffcaa2b1fa860d57720472e340"
+    "db.js": "30d1b4c0dbbca59b7b10ad183eac1c949595f28b15e20a25975b56c449343bdc",
+    "index.html": "aa04823453f28b7ca264727c6d0b12c14aaca8921d216118064ca7e23921cb48",
+    "pet-game.css": "bf30a1431892954d0b4993e8a328dffa99780cac6281da5cdc3056e35a40b8bd",
+    "pet-game.js": "348004b6044bd5b6f281f03a5301988a608199d0822f3edbee7fd7738af9f621",
+    "pet-illustration.js": "317f0407203bebb62018b073d4eef18a788cf4a91ad09f4fbb1368e155ce4693",
+    "pet-sleep.css": "42b9479a0cb6e8252642dfd972debac736f8d78cc305b4ff2ba4e16a4082cb5a",
+    "pet-teen.css": "161d783615a9944488dc7ba680ecbf6dd351bfbeaf856cc095d654e0396e05a5",
+    "pet-teen.js": "57a5ca0669e78eff69df11d2f17bbdc45abc8fc17e77fa4e9824c9aa8d36ba77",
+    "service-worker.js": "c37199a5d5a1310fd4059eed17e3b0d412089253ff9465da47ef8186a6d5f05b"
   },
-  "qa_fixture_sha256": "c064abcbcca95118bb4c2acf3a12cf70d6ec6a4d7315beea4274bccbcb57d3ce",
-  "human_qa_approved_commit": "e7b553f81fcab2155a3d8f962ac2f1a6db3a8341"
+  "qa_fixture_sha256": "44f20333b4d1f0ab8931a6e477e59586c9c507cd1c7a46ad697185802942bf5f",
+  "human_qa_approved_scope": "r1 album and integrated candidate.1 portrait fix / home and room representative QA",
+  "approved_candidate_commit": "6a34440150252d1e0024becd92823dc18e76852f"
 }
