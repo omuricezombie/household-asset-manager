@@ -32,7 +32,7 @@ try:
   # Exercise the real file-input -> parser -> review -> matching -> atomic commit path.
   date=p.evaluate("HAM.DB.currentMonth()+'-01'")
   p.evaluate("""async()=>{const D=HAM.DB,t=await D.get('transactions','qa-method');for(const [id,amount] of [['qa-file-a',7100],['qa-file-b',7200]]){const v={...t,id,amount,ownShare:2100,advanceShare:amount-2100,kind:'advance_pending',paymentMethod:'dcard',category:'食費',mealType:'dinner',merchantNormalized:id};delete v.linkedCsvTransactionId;delete v.advanceRecordId;await D.put('transactions',v)}}""")
-  p.locator('[data-nav=input]').click();p.locator('#dcardFile').set_input_files({'name':'qa_synthetic.csv','mimeType':'text/csv','buffer':('ご利用年月日,利用店名,利用金額,支払い金額,支払区分,今回回数,摘要\n'+date+',確認用店舗A,7100,7100,1回,1,\n'+date+',確認用店舗B,7200,7200,1回,1,\n').encode()})
+  p.locator('[data-nav=home]').click();p.locator('[data-go=input][data-subview=csv]').click();p.locator('#dcardFile').wait_for(state='visible');p.locator('#dcardFile').set_input_files({'name':'qa_synthetic.csv','mimeType':'text/csv','buffer':('ご利用年月日,利用店名,利用金額,支払い金額,支払区分,今回回数,摘要\n'+date+',確認用店舗A,7100,7100,1回,1,\n'+date+',確認用店舗B,7200,7200,1回,1,\n').encode()})
   p.wait_for_function('document.querySelectorAll("[data-advance-match]").length===2')
   a=p.locator('[data-advance-match]').filter(has=p.locator('option[value=qa-file-a]'));a.select_option('qa-file-a');bsel=p.locator('[data-advance-match]').filter(has=p.locator('option[value=qa-file-b]'));bsel.select_option('qa-file-b')
   p.locator('[data-review-key]').filter(has_text='確認用店舗B').locator('[data-review-category]').select_option('日用品')
