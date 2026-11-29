@@ -178,7 +178,7 @@
   // Restore/reset must not leave a pre-restore companion in memory or allow stale async reward reads to save it.
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
-    dataReplacing=true;dataEpoch++;HAM.PetRoom?.suspend();
+    dataReplacing=true;dataEpoch++;renderChallenge(null);HAM.PetRoom?.suspend();
     clearSleep();HAM.PetTeen?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
@@ -464,8 +464,48 @@
     const bonus=rec.income>0&&rec.income-rec.expense>0?150:0;
     return {earnedAt:DB.now(),items,bonus,points:bonus+items.reduce((s,x)=>s+x.points,0)};
   }
+  // Read-only guidance. No new reward, saved setting, or DB query.
+  function challengeSnapshot(month,records,categories,awards,pet,done){
+    if(!pet||month<pet.startedMonth)return null;
+    const confirmed=awards[month];
+    if(confirmed)return {month,confirmed,otherPet:confirmed.petId!==pet.id};
+    const record=records.find(x=>x.month===month);
+    const past=records.filter(x=>x.month<month&&x.quality&&x.hasExpense).slice(-3);
+    const prev=awards[DB.prevMonth(month)]||null;
+    const rows=[];
+    if(past.length===3){
+      for(const cat of categories){
+        // Even if the user opted into these for existing rewards, do not encourage
+        // reducing essential or one-off spending in this optional guidance.
+        if(!DEFAULT_CATEGORIES.includes(cat)||['交通費','通信・光熱費'].includes(cat))continue;
+        const values=past.map(x=>x.cats[cat]||0),average=values.reduce((a,b)=>a+b,0)/3;
+        if(values.filter(v=>v>0).length<2||average<1500)continue;
+        const old=prev?.items.find(x=>x.category===cat);
+        const newTarget=Math.min(average-500,average*0.92);
+        const maintainTarget=old?old.target*1.05:null;
+        // The existing award accepts either maintaining the prior target or a new saving.
+        const target=Math.floor(Math.max(newTarget,maintainTarget??-Infinity));
+        const amount=record&&Object.hasOwn(record.cats,cat)?record.cats[cat]:null;
+        rows.push({category:cat,average,target,amount,maintainTarget:maintainTarget===null?null:Math.floor(maintainTarget),newTarget:Math.floor(newTarget)});
+      }
+    }
+    return {month,confirmed:null,past:past.map(x=>x.month),rows,hasRecord:!!record,quality:!!record?.quality,done:done.has(month)};
+  }
+  function renderChallenge(model){
+    const box=$('petChallenge'),body=$('petChallengeContent');if(!box||!body)return;
+    box.classList.toggle('hidden',!model);if(!model){body.textContent='';return;}
+    $('petChallengeMonth').textContent=model.month.replace('-','年')+'月';
+    const yen=n=>Math.round(n).toLocaleString('ja-JP')+'円';
+    if(model.confirmed){
+      const a=model.confirmed;
+      body.innerHTML='<p class="pet-challenge-status">'+(model.otherPet?'他の相棒で記録済み':'月次報酬記録済み')+'</p><p>獲得済み：'+a.points.toLocaleString('ja-JP')+' pt ／ '+Math.min(100,Math.floor(Math.max(0,a.points)/5))+' コイン</p><p class="muted">追加報酬はありません。家計修正は既存の月次報酬再判定に従います。</p>';return;
+    }
+    const status=!model.hasRecord?'今月の明細待ち':!model.done?'月末更新待ち':!model.quality?'明細取込・分類の確認待ち':'報酬判定待ち';
+    const rows=model.rows.map(r=>'<div class="pet-challenge-row"><strong>'+safeText(r.category)+'</strong><span>今月の入力済み '+(r.amount===null?'—':yen(r.amount))+'</span><span>節約・維持の目安 '+yen(r.target)+' 以下</span><small>比較平均 '+yen(r.average)+(r.maintainTarget===null?'':' ／ 維持 '+yen(r.maintainTarget)+' 以下')+'</small></div>').join('');
+    body.innerHTML='<p class="pet-challenge-status">'+status+'（未確定）</p><p class="muted">通常支出の入力済み金額と既存報酬の目安です。未入力・未取込の明細があるため、今月の達成判定ではありません。</p>'+(model.past.length<3?'<p>比較可能な月があと '+(3-model.past.length)+' か月必要です。家計管理を続けると目安が表示されます。</p>':rows?'<p class="muted">比較月：'+model.past.join('・')+'</p>'+rows:'<p>現在、表示できる節約目安はありません。</p>')+'<p class="muted">必要な支出は優先してください。黒字・節約の報酬は月末更新後、既存条件で確定します。新しい報酬や追加の入力はありません。</p>';
+  }
   async function syncRewards(){
-    if(dataReplacing||!state.enabled||!active())return;
+    if(dataReplacing||!state.enabled||!active()){renderChallenge(null);return;}
     const epoch=dataEpoch;
     const [tx,imports,statuses]=await Promise.all([DB.getAll('transactions'),DB.getAll('cardImports'),DB.getAll('monthStatus')]);
     if(dataReplacing||epoch!==dataEpoch)return;
@@ -480,6 +520,7 @@
       changed=true;
     }
     if(changed)await persist();
+    if(!dataReplacing&&epoch===dataEpoch)renderChallenge(challengeSnapshot(DB.currentMonth(),records,state.categories,state.awards,active(),done));
   }
   async function rebuildRewards(){
     const p=active();if(dataReplacing||!p)return;
@@ -672,6 +713,7 @@
         '<label class="pet-category-choice"><input type="checkbox" data-pet-category="'+safeText(cat)+'" '+
         (state.categories.includes(cat)?'checked':'')+'><span>'+safeText(cat)+'</span></label>').join('');
     }catch(err){
+      renderChallenge(null);
       console.error('Pet game render failed',err);
       if($('petSpeech'))$('petSpeech').textContent='育成データを確認できませんでした。家計データは変更していません。';
     }finally{
