@@ -6,20 +6,20 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0258">
-  <link rel="stylesheet" href="pet-game.css?v=0258">
-  <link rel="stylesheet" href="pet-hq.css?v=0258">
-  <link rel="stylesheet" href="pet-brush.css?v=0258">
-  <link rel="stylesheet" href="pet-ball.css?v=0258">
-  <link rel="stylesheet" href="pet-sleep.css?v=0258">
-  <link rel="stylesheet" href="pet-teen.css?v=0258">
-  <link rel="stylesheet" href="pet-room.css?v=0258">
+  <link rel="stylesheet" href="styles.css?v=0259c1">
+  <link rel="stylesheet" href="pet-game.css?v=0259c1">
+  <link rel="stylesheet" href="pet-hq.css?v=0259c1">
+  <link rel="stylesheet" href="pet-brush.css?v=0259c1">
+  <link rel="stylesheet" href="pet-ball.css?v=0259c1">
+  <link rel="stylesheet" href="pet-sleep.css?v=0259c1">
+  <link rel="stylesheet" href="pet-teen.css?v=0259c1">
+  <link rel="stylesheet" href="pet-room.css?v=0259c1">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.58</p>
+      <p class="sub">v0.2.59-candidate.1</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -122,23 +122,18 @@
         <div class="section-title-row"><h2>立替・返金</h2><button class="text-btn" data-close-panel>閉じる</button></div>
         <div class="segmented"><button class="active" data-advance-mode="new">立替を登録</button><button data-advance-mode="repay">返金を登録</button></div>
         <div id="advanceNew">
-          <h3>カード利用の立替</h3>
-          <p class="muted">カード立替は当日に事前記録できます。後日CSV取込で紐づけ、支出の二重計上を防ぎます。CSV登録済みの明細は下の一覧から立替設定してください。</p>
-          <div id="advanceCardList"></div>
+          <p class="muted">カード立替は事前記録し、後日CSV取込で照合できます。登録済みの取引の変更は修正画面へ。</p>
+          <button type="button" data-go="correction" data-correction-open="cardAdvanceCorrectionDetails">登録済みの立替・カード明細を修正</button>
           <details>
             <summary>立替を新規登録（カードはCSV照合待ち）</summary>
             <label>支払総額<input id="advanceTotal" type="text" inputmode="numeric" autocomplete="off"></label>
             <label>自分負担額<input id="advanceOwn" type="text" inputmode="numeric" autocomplete="off"></label>
             <label>立替額（家族分）<input id="advanceOther" type="text" inputmode="numeric" autocomplete="off" readonly></label><p class="muted">支払総額はあなたが支払った総額です。立替額（家族分）は「支払総額 − 自分負担額」で自動計算し、家族からの返金待ちとして管理します。</p>
+            <div id="advanceCategoryWrap" class="hidden"><label>自分負担分のカテゴリ<select id="advanceCategory"></select></label><label id="advanceMealWrap" class="hidden">食事区分<select id="advanceMealType"></select></label></div>
             <label>日付<input id="advanceDate" type="date"></label>
             <label>支払手段<select id="advancePayment"><option value="cash">現金</option><option value="bank_transfer">銀行振込</option><option value="dbarai">d払い</option><option value="id">iD</option><option value="dcard">dカード</option><option value="other">その他</option></select></label>
             <label>店舗・メモ<input id="advanceMerchant" type="text"></label>
             <button id="advanceSave" class="primary sticky-action">登録</button>
-          </details>
-          <details id="manualAdvanceEditDetails">
-            <summary>登録済みの手動立替の支払方法を修正</summary>
-            <p class="muted">誤って選んだ支払手段だけを変更します。金額や返金履歴は変更しません。d払い・iD・dカードの明細が後からCSVに入る場合は二重登録に注意してください。</p>
-            <div id="manualAdvancePaymentEditList"></div>
           </details>
         </div>
         <div id="advanceRepay" class="hidden">
@@ -192,11 +187,6 @@
     <section class="screen" data-screen="history">
       <p class="history-swipe-hint muted" data-history-swipe>グラフ・月次集計を左右にスワイプして月を切替</p>
       <div class="card">
-        <h2>手入力の現金支出・日付修正</h2>
-        <p class="muted">対象月の現金支出から日付だけを修正できます。変更後は該当月の収支を再集計します。金額・取引ID・確認済み資産残高は変更しません。</p>
-        <div id="historyCashEditList"></div>
-      </div>
-      <div class="card">
         <h2 data-history-swipe>月次推移</h2>
         <div class="table-wrap"><table><thead><tr><th>月</th><th>収入</th><th>支出</th><th>収支</th><th>総資産</th></tr></thead><tbody id="historyMonthly"></tbody></table></div>
       </div>
@@ -225,6 +215,42 @@
         <h2>店舗</h2>
         <div id="historyMerchants"></div>
       </div>
+      <div class="card" data-history-swipe>
+        <h2>食費（朝・昼・夜）</h2>
+        <div id="historyMeals"></div>
+      </div>
+      <div class="card" data-history-swipe><h2>株式評価額の前年同月比</h2><div id="historyStockYoY"></div><p class="muted">前年同月との差額です。入金・売買による増減を含み、運用利回りや確定利益ではありません。DCは含みません。</p></div>
+      <div class="card" id="annualExpenseCard">
+        <h2 id="annualExpenseTitle">年間累計</h2>
+        <p id="annualExpenseNote" class="muted"></p>
+        <div id="annualExpenseTotals" class="metric-grid"></div>
+        <h3>収入内訳の累計</h3>
+        <div class="table-wrap"><table><thead><tr><th>収入種別</th><th>累計／月平均</th><th>構成比</th></tr></thead><tbody id="annualIncomeCategories"></tbody></table></div>
+        <h3>支出内訳の累計</h3>
+        <div class="table-wrap"><table><thead><tr><th>支出カテゴリ</th><th>累計／月平均</th><th>構成比</th></tr></thead><tbody id="annualExpenseCategories"></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="screen" data-screen="correction">
+      <div class="card"><h2>取引修正</h2><p class="muted">上部の対象月を選び、修正したい項目を開いてください。変更は保存ボタンで確定します。</p></div>
+      <div class="card">
+        <details id="cashCorrectionDetails"><summary>手入力の現金支出を修正</summary>
+        <p class="muted">対象月の現金支出の立替・分類・支払方法、通常支出の日付を修正できます。支払方法変更後の非現金立替は下の「登録済みの非現金立替を修正」から修正できます。支払総額・取引ID・確認済み資産残高は変更しません。</p>
+        <div id="historyCashEditList"></div>
+        </details>
+      </div>
+      <div class="card">
+          <details id="manualAdvanceEditDetails">
+            <summary>登録済みの非現金立替を修正</summary>
+            <p class="muted">対象月の非現金立替の支払方法・自分負担分の分類を修正します。現金の立替額は上の現金支出から修正できます。返金済み・CSV照合済みの立替の支払方法は変更できません。カード払いはCSV照合待ちとなります。</p>
+            <div id="manualAdvancePaymentEditList"></div>
+          </details>
+      </div>
+      <div class="card"><details id="cardAdvanceCorrectionDetails">
+          <summary>取込済みカード明細の立替設定</summary>
+          <p class="muted">通常のカード明細を立替に設定・変更します。対象月とその前2か月の通常明細、および未回収のカード立替を表示します。</p>
+          <div id="advanceCardList"></div>
+      </details></div>
       <div class="card">
         <details id="historyMerchantEditWrap">
           <summary>取込済みdカード明細のカテゴリ・店名を修正</summary>
@@ -239,20 +265,6 @@
           <p class="muted">明細は残し、自己負担の集計から除外・解除します。返金管理とは連動しません。</p>
           <div id="historyOtherExpenseList"></div>
         </details>
-      </div>
-      <div class="card" data-history-swipe>
-        <h2>食費（朝・昼・夜）</h2>
-        <div id="historyMeals"></div>
-      </div>
-      <div class="card" data-history-swipe><h2>株式評価額の前年同月比</h2><div id="historyStockYoY"></div><p class="muted">前年同月との差額です。入金・売買による増減を含み、運用利回りや確定利益ではありません。DCは含みません。</p></div>
-      <div class="card" id="annualExpenseCard">
-        <h2 id="annualExpenseTitle">年間累計</h2>
-        <p id="annualExpenseNote" class="muted"></p>
-        <div id="annualExpenseTotals" class="metric-grid"></div>
-        <h3>収入内訳の累計</h3>
-        <div class="table-wrap"><table><thead><tr><th>収入種別</th><th>累計／月平均</th><th>構成比</th></tr></thead><tbody id="annualIncomeCategories"></tbody></table></div>
-        <h3>支出内訳の累計</h3>
-        <div class="table-wrap"><table><thead><tr><th>支出カテゴリ</th><th>累計／月平均</th><th>構成比</th></tr></thead><tbody id="annualExpenseCategories"></tbody></table></div>
       </div>
     </section>
 
@@ -446,8 +458,9 @@
   <nav class="bottom-nav" aria-label="メイン">
     <button class="active" data-nav="home">ホーム</button>
     <button data-nav="input">入力</button>
-    <button data-nav="monthend">月末更新</button>
-    <button data-nav="history">履歴・分析</button>
+    <button data-nav="monthend">月末</button>
+    <button data-nav="history">分析</button>
+    <button data-nav="correction">修正</button>
     <button id="petNav" data-nav="pet" class="hidden">相棒</button>
     <button data-nav="data">データ</button>
   </nav>
@@ -496,17 +509,17 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="db.js?v=0258"></script>
-  <script src="dcard-import.js?v=0258"></script>
-  <script src="analysis.js?v=0258"></script>
-  <script src="pet-art.js?v=0258"></script>
-  <script src="pet-illustration.js?v=0258"></script>
-  <script src="sleep-controller.js?v=0258"></script>
-  <script src="teen-art-data.js?v=0258"></script>
-  <script src="pet-teen.js?v=0258"></script>
-  <script src="pet-game.js?v=0258"></script>
-  <script src="pet-room-store.js?v=0258"></script>
-  <script src="pet-room.js?v=0258"></script>
-  <script src="app.js?v=0258"></script>
+  <script src="db.js?v=0259c1"></script>
+  <script src="dcard-import.js?v=0259c1"></script>
+  <script src="analysis.js?v=0259c1"></script>
+  <script src="pet-art.js?v=0259c1"></script>
+  <script src="pet-illustration.js?v=0259c1"></script>
+  <script src="sleep-controller.js?v=0259c1"></script>
+  <script src="teen-art-data.js?v=0259c1"></script>
+  <script src="pet-teen.js?v=0259c1"></script>
+  <script src="pet-game.js?v=0259c1"></script>
+  <script src="pet-room-store.js?v=0259c1"></script>
+  <script src="pet-room.js?v=0259c1"></script>
+  <script src="app.js?v=0259c1"></script>
 </body>
 </html>

@@ -499,7 +499,7 @@
         if(row.kind==='expense'){
           const v=A.effExpense(row);
           expense+=v;
-          if(!row.isOtherPersonExpense&&cat==='未分類')unclassified=true;
+          if(!row.isOtherPersonExpense&&cat==='未分類'&&!(row.ownShare!=null&&Number(row.ownShare)===0&&Number(row.advanceShare)>0&&Number(row.advanceShare)===Number(row.amount)))unclassified=true;
           if(v>0)hasExpense=true;
           if(!row.isTemporaryExpense){normalExpense+=v;cats[cat]=(cats[cat]||0)+v;}
         }

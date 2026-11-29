@@ -1,18 +1,20 @@
 {
-  "base_commit": "c52faa8ce9b4238acb5c8d9811659a10781ae5d9",
-  "approved_trial_zip_sha256": "61b5553ec94073b6348de723d60fe57062f690c24cbf00076585f165df1f7e06",
+  "base_commit": "bf0ee14b621bed5732aedfac215816585d5d7f84",
+  "approved_trial_zip_sha256": "f2f38e621da14c7b85a459fd236f81ab52922bf4c72cca260a8a010fb7cca74c",
   "approved_runtime_delta": {
-    "db.js": "0951ce42c8940ae110fa2d8f1186315a4b1dc4f69ce8f5b396803edec0341437",
-    "index.html": "ca7246ddc0a1f362207aab59884c21e41d233a1b1c31ec48481641657f49848a",
-    "pet-game.css": "81b205056685554dc8d696b3670cd8f2df9b53791fc640e1e5a0496002903872",
-    "pet-game.js": "f5e8eed41bfa6c1dc1e2d55f4898bc57089f6e1bf2a845abca7b50498073c063",
-    "pet-illustration.js": "92a62af264d3c053d044f3e1d936539971d2abc9fbdae6f5aa88798032583bd5",
-    "pet-sleep.css": "aed73323a95f414fee82ad738364c430ffa022dcafd28abf79e9d9f621b66de6",
-    "pet-teen.css": "c93b4a0d3efc57afd01e8ae5afe84ce9c16987ba1313c00dafbbe3550f96fbc6",
-    "pet-teen.js": "514e65ac5d74ee0d4f351a32cbef41ac7d2d760e3f14f91c20cec319c8ed94eb",
-    "service-worker.js": "7621d04a32365fc07c314907f0b26501979899fea1152fb761ee881b22b79f4c"
+    "analysis.js": "cad7022f530d29817ec9f8df17a638b10b5848bda9c50e5e8f4ee36984eda10f",
+    "app.js": "705c66cfefd56149dfcf6b411d12b62d247ab59ceb25ce7b51c5e19d02282093",
+    "db.js": "b7240bbeb77cbf0370bea5f2584f2aa8362a7b70bced4bd60973d5d5fd12a28a",
+    "index.html": "24e585556500a8cc0faf292e4c781fbd2fde4273e7b9f3c45c74c29f2fbb12a3",
+    "pet-game.css": "98b10e2599db61ba68b5ce62dfcfbe962235e65cecc9cbee930846ffd5ecd707",
+    "pet-game.js": "e643464dd29ceb9f8331b97528f87f1ff74bf06031b03e6133feae13e42af84b",
+    "pet-illustration.js": "c4318643f4654f0e6e4af9917d547f38d77eb08d8559dccb2db38fc2ede5b939",
+    "pet-sleep.css": "53af5390efa88a4d9aa487fb1cc8ef074fa8801c8725af1c00ca0540ab64e2dc",
+    "pet-teen.css": "a203bf7ab5168cd5d61b792b71edbd8e736fcd4770a9d3cb372a6f077b770ea1",
+    "pet-teen.js": "3bb0a9e12134b0bd446bbfa86b3f2af2bea542184bc2eda28584a704820bd38b",
+    "service-worker.js": "96bf664857a9194edc98c56ea132dcb006c7ef9e4f01c5ac5d128c12d0f041fc",
+    "styles.css": "1fdce0760588e6e665e5cefd52403f2acd49bf7c613a61ccdfca71daec729e25"
   },
-  "qa_fixture_sha256": "14235b18de400581da46d03c22c076f655aa8a18e0b2c715d3fa729ac4415a9f",
-  "human_qa_approved_scope": "rename r1 and integrated candidate.1 actual app representative save/reload approved",
-  "approved_candidate_commit": "c0a375c783965fe27af2b80bd3e9c424e8d19bd6"
+  "qa_fixture_sha256": "78d62fd7e9ccc36016ef94784b2bcd2460f098850560cd8b00492f3e6f26815b",
+  "human_qa_approved_scope": "r2 functional QA and r3 seven-tab placement/back navigation QA approved"
 }
