@@ -4,17 +4,18 @@
   "approved_runtime_delta": {
     "analysis.js": "cad7022f530d29817ec9f8df17a638b10b5848bda9c50e5e8f4ee36984eda10f",
     "app.js": "705c66cfefd56149dfcf6b411d12b62d247ab59ceb25ce7b51c5e19d02282093",
-    "db.js": "b7240bbeb77cbf0370bea5f2584f2aa8362a7b70bced4bd60973d5d5fd12a28a",
-    "index.html": "24e585556500a8cc0faf292e4c781fbd2fde4273e7b9f3c45c74c29f2fbb12a3",
-    "pet-game.css": "98b10e2599db61ba68b5ce62dfcfbe962235e65cecc9cbee930846ffd5ecd707",
+    "db.js": "11907b81ea8c6a0c4da0ab2838c6e589a26ceaa90c896ffdaafc77061e2e5f86",
+    "index.html": "bcc018868a0dbf148b79c61c34bbc6c58bd29efec897aa5099db4d9297e3b690",
+    "pet-game.css": "0c8b823be9e9b130697acfacf72990b12d71653c48cbf5624d54957b83aece6b",
     "pet-game.js": "e643464dd29ceb9f8331b97528f87f1ff74bf06031b03e6133feae13e42af84b",
-    "pet-illustration.js": "c4318643f4654f0e6e4af9917d547f38d77eb08d8559dccb2db38fc2ede5b939",
-    "pet-sleep.css": "53af5390efa88a4d9aa487fb1cc8ef074fa8801c8725af1c00ca0540ab64e2dc",
-    "pet-teen.css": "a203bf7ab5168cd5d61b792b71edbd8e736fcd4770a9d3cb372a6f077b770ea1",
-    "pet-teen.js": "3bb0a9e12134b0bd446bbfa86b3f2af2bea542184bc2eda28584a704820bd38b",
-    "service-worker.js": "96bf664857a9194edc98c56ea132dcb006c7ef9e4f01c5ac5d128c12d0f041fc",
+    "pet-illustration.js": "f94762ae252454910890b7d0813e58b300567e14e99a7e9ae88f7af72c21e455",
+    "pet-sleep.css": "48dfa5b2aa2a4d858bb078477fc3314fd98c1cee4dfdbcc62d5ed83094c3b030",
+    "pet-teen.css": "e5275f06ef04fdcc7184d371482a29a0290e7d0f43f7b9694790dd125742eb9c",
+    "pet-teen.js": "41a060ab31045113aafe2c569fb0ccdc3f6fbbf02ec1e209f421701128081697",
+    "service-worker.js": "0ccbcdbda8a5639dfb6924068445c1904d28ed249700c9a80fd60610ef58f442",
     "styles.css": "1fdce0760588e6e665e5cefd52403f2acd49bf7c613a61ccdfca71daec729e25"
   },
-  "qa_fixture_sha256": "78d62fd7e9ccc36016ef94784b2bcd2460f098850560cd8b00492f3e6f26815b",
-  "human_qa_approved_scope": "r2 functional QA and r3 seven-tab placement/back navigation QA approved"
+  "qa_fixture_sha256": "0e1052c381faac228d822564e98eabe0c3560172674c76ea1ac3cd815a3820b2",
+  "human_qa_approved_scope": "r2/r3 and integrated v0.2.59-candidate.1 representative Human QA approved",
+  "approved_candidate_commit": "3a4c4f390979061e747afbfc1b4ebc05df51474b"
 }

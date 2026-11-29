@@ -90,7 +90,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0259c1.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0259.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: correction-v0259c1-qa
+          name: correction-v0259-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -107,7 +107,7 @@ jobs:
             AI_QA_0256*.json
             AI_QA_0257*.json
             AI_QA_0258*.json
-            AI_QA_0259c1*.json
+            AI_QA_0259*.json
             qa_*.json
             qa_*.png
             artifacts/rename_qa.json
