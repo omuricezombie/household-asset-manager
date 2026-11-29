@@ -25,6 +25,13 @@ jobs:
           python tests/hq_static_qa.py
           python tests/brush_static_qa.py
           cp AI_QA_0253*.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.54 room provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-room-stable"
+          git archive 30f75032753f1b1d5bf5687f122d597aa2897a0e | tar -x -C "$RUNNER_TEMP/ham-room-stable"
+          cd "$RUNNER_TEMP/ham-room-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0254_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: python tests/build_growth_standalone.py
       - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
@@ -42,13 +49,17 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/pet_room_browser_mock.py
+      - run: python tests/build_challenge_standalone.py
+      - run: python tests/monthly_challenge_browser_qa.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: room-v0254-qa
+          name: challenge-v0255c1-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
+            AI_QA_0255c1*.json
+            artifacts/challenge_screen.png
             artifacts/cache-diagnostics.json
             teen-art-manifest.json
             artifacts/brush-contact-internal.png
