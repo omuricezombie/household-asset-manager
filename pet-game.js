@@ -3,6 +3,8 @@
   'use strict';
   const HAM=global.HAM, DB=HAM.DB, A=HAM.Analysis;
   const KEY='petGameStateV1', DAILY_CAP=10, MATURITY_LEVEL=6;
+  let growthOwner=null,growthRecord=null,growthReady=false,growthError='',growthBusy=false,growthOpen=false,growthSignature='';
+  const GROWTH_PREFIX='petGrowthStageV1:',STAGE_NAMES={baby:'幼体',teen:'中間体',adult:'成体'};
   let starterPreviewFacing='front'; // local UI-only control; never written to settings
   const PET_TYPES=[{id:'animal',label:'動物風',hint:'人なつっこい小動物'},{id:'fantasy',label:'架空の生き物',hint:'不思議な耳と小さな翼'},{id:'fairy',label:'妖精風',hint:'羽と光をまとった子'},{id:'yokai',label:'妖怪',hint:'少し不思議で愛嬌たっぷり'},{id:'dino',label:'恐竜',hint:'小さなトゲと大きなしっぽ'}];
   const CATEGORY_LIST=['食費','日用品','衣料費','交通費','通信・光熱費','サブスク','美容費','娯楽費','趣味費','漫画・本','リフレッシュ費','交際費','洗濯','貸本','家電','医療','教育費','仕送り','家賃','その他'];
@@ -155,7 +157,69 @@
   function stageForLevel(lv){return lv>=MATURITY_LEVEL?'adult':lv>=3?'teen':'baby';}
   function petStage(pet=active()){
     if(!pet)return 'baby';
+    if(pet===active()&&growthOwner===pet.id&&growthRecord)return growthRecord.stage;
+    if(pet.completedAt)return 'adult';
     return stageForLevel(level(petPoints(pet)));
+  }
+  const growthNext=()=>petStage()==='baby'?'teen':petStage()==='teen'?'adult':null;
+  const growthThreshold=stage=>stage==='teen'?250:1000;
+  function resetGrowth(){growthOwner=null;growthRecord=null;growthReady=false;growthError='';growthOpen=false;growthSignature='';}
+  async function loadGrowth(){
+    const p=active(),epoch=dataEpoch;
+    if(!p){resetGrowth();return true;}
+    if(growthOwner!==p.id){resetGrowth();growthOwner=p.id;growthRecord={version:1,stage:stageForLevel(level(petPoints(p))),deferred:false,teenAt:null,adultAt:null};}
+    try{
+      const row=await DB.get('settings',GROWTH_PREFIX+p.id);
+      if(epoch!==dataEpoch||active()?.id!==p.id)return false;
+      if(row){if(!DB.validPetGrowth(row.value))throw new Error('成長設定が不正です。');growthRecord=row.value;}
+      else {await DB.comparePetGrowth(p.id,null,growthRecord);}
+      if(epoch!==dataEpoch||active()?.id!==p.id)return false;
+      growthReady=true;growthError='';return true;
+    }catch(err){
+      if(epoch===dataEpoch&&active()?.id===p.id){growthReady=false;growthError='成長設定を読み込めませんでした。再確認してください。';console.error('Growth load failed',err);}
+      return false;
+    }
+  }
+  async function changeGrowth(advance){
+    const p=active(),next=growthNext(),epoch=dataEpoch;
+    if(dataReplacing||growthBusy||!growthReady||!p||!next||points()<growthThreshold(next))return;
+    growthBusy=true;renderGrowth();
+    const old=growthRecord;
+    const value={...old,deferred:!advance};
+    if(advance){value.stage=next;value[next==='teen'?'teenAt':'adultAt']=DB.now();value.deferred=next==='teen'&&points()>=1000;}
+    try{
+      await flushCompanionSave();
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==p.id)return;
+      // Queue the separate committed write with other companion saves, so restore waits for it.
+      const job=saveChain.catch(()=>{}).then(()=>DB.comparePetGrowth(p.id,old,value,growthThreshold(next)));
+      saveChain=job;await job;
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==p.id)return;
+      growthRecord=value;growthReady=true;growthError='';growthOpen=false;
+      if(advance){clearSleep();HAM.PetTeen?.stop();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;faceStep=0;paintCharacter();syncSleep();setFacingTimer();}
+    }catch(err){
+      if(epoch===dataEpoch&&active()?.id===p.id){growthReady=false;growthOpen=false;growthError='成長設定を保存できませんでした。再確認してください。';console.error('Growth save failed',err);}
+      // Do not leave the general save queue permanently rejected by a growth-only failure.
+      saveChain=saveChain.catch(()=>{});
+    }finally{
+      growthBusy=false;
+      if(!dataReplacing&&epoch===dataEpoch){renderGrowth();renderStats();renderCompanionChoices();}
+    }
+  }
+  function renderGrowth(){
+    const panel=$('petGrowthPanel'),p=active();if(!panel)return;
+    const next=growthNext(),eligible=!!p&&!!next&&points()>=growthThreshold(next);
+    const show=!!p&&(!!growthError||(growthReady&&eligible));panel.classList.toggle('hidden',!show);if(!show){growthSignature='';return;}
+    const error=$('petGrowthError'),choices=$('petGrowthChoices'),reopen=$('petGrowthReopen');
+    error.textContent=growthError;$('petGrowthRetry').classList.toggle('hidden',!growthError);
+    const expanded=growthReady&&eligible&&(!growthRecord.deferred||growthOpen);
+    choices.classList.toggle('hidden',!expanded);reopen.classList.toggle('hidden',!growthReady||!eligible||expanded);
+    const label=STAGE_NAMES[next]||'';
+    $('petGrowthTitle').textContent=growthError?'成長設定の確認':expanded?label+'へ成長できるようになりました！':'今の姿で過ごしています';
+    $('petGrowthHint').textContent=growthError?'家計データは変更していません。':expanded?'今の姿のまま過ごすこともできます。成長後は元の姿には戻せません。':'成長ポイント・愛情度・コインは今までどおり。いつでも成長を選べます。';
+    $('petGrowthAdvance').textContent=label+'へ成長する';reopen.textContent=label+'への成長を確認する';
+    for(const id of ['petGrowthAdvance','petGrowthHold','petGrowthReopen','petGrowthRetry'])$(id).disabled=growthBusy;
+    const signature=expanded?p.id+':'+petStage()+':'+next:'';
+    if(signature!==growthSignature){growthSignature=signature;$('petGrowthPreview').innerHTML=expanded?[petStage(),next].map((stage,i)=>'<div><span class="pet-choice-preview">'+characterHtml(false,{...p},'front',stage)+'</span><small>'+(i?'成長後':'現在')+'・'+STAGE_NAMES[stage]+'</small></div>').join(''):'';}
   }
   function petPersonality(pet){
     if(!pet)return {id:'curious',name:'まだ探検中'};
@@ -189,6 +253,7 @@
       try{
         const stored=await DB.get('settings',KEY);
         state=normalize(stored&&stored.value);
+        resetGrowth();await loadGrowth();
       }finally{
         saveChain=Promise.resolve();faceStep=0;starterPreviewFacing='front';
         if($('petAvatar'))$('petAvatar').innerHTML='';
@@ -240,12 +305,12 @@
   // Direct draw(direction='back') remains available for QA and future rear-art integration.
   const FACING=['front','left','back','right','front'];
   function facing(){return FACING[faceStep%FACING.length];}
-  function characterHtml(small=false,pet=active(),direction=facing()){
+  function characterHtml(small=false,pet=active(),direction=facing(),previewStage=null){
     if(!pet)return '';
     const trait=petPersonality(pet).id,tier=affectionTier(pet),type=pet.type;
-    const stage=petStage(pet);
-    const art=HAM.PetIllustration.draw({type,stage,direction,mood,affection:pet.affection,trait});
-    return '<span class="pet-character '+(small?'pet-small ':'')+'pet-mood-'+safeText(mood)+
+    const stage=previewStage||petStage(pet),drawMood=previewStage?'idle':mood;
+    const art=HAM.PetIllustration.draw({type,stage,direction,mood:drawMood,affection:pet.affection,trait});
+    return '<span class="pet-character '+(small?'pet-small ':'')+'pet-mood-'+safeText(drawMood)+
       '" data-trait="'+safeText(trait)+'" data-bond="'+tier+
       '" data-type="'+safeText(type)+'" data-growth="'+stage+
       '" data-action="'+(pet===active()?safeText(visualAction):'')+'" data-facing="'+safeText(direction)+'" role="img" aria-label="'+safeText(pet.name)+'">'+
@@ -552,28 +617,29 @@
     const p=newPet(type);
     const name=$('petNameInput')?.value.trim();
     if(name)p.name=name.slice(0,30);
-    state.activePet=p;
+    state.activePet=p;resetGrowth();
     if($('petNameInput'))$('petNameInput').value='';
     if(!state.startedMonth)state.startedMonth=p.startedMonth;
     faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
     await persist();
+    await loadGrowth();
     setFacingTimer();
     await render();
   }
   async function restartPet(){
-    if(dataReplacing||!active())return;
+    if(dataReplacing||growthBusy||!active())return;
     if(!confirm('育成中の相棒とお別れして、最初から育て直しますか？ この子の愛情度・個性は保存されません。過去の月次報酬や図鑑は残り、同じ月の報酬は再取得できません。'))return;
-    clearSleep();state.activePet=null;faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
+    clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
     hideVisitor();stopFacing();
     await persist();await render();
   }
   async function archivePet(){
     const p=active();
-    if(dataReplacing||!p||level()<MATURITY_LEVEL)return;
+    if(dataReplacing||growthBusy||!growthReady||!p||petStage()!=='adult')return;
     if(!confirm('成長した相棒を図鑑に保存して、新しい相棒を迎えられる状態にしますか？ 保存後はこの子との育成を続けられません。'))return;
     state.collection.push({...JSON.parse(JSON.stringify(p)),earnedPoints:petPoints(),
       finalLevel:level(),completedAt:DB.now(),finalPersonality:personality().name});
-    clearSleep();state.activePet=null;faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
+    clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
     hideVisitor();stopFacing();
     await persist();await render();
   }
@@ -581,7 +647,7 @@
     const p=active();
     if($('petChooser'))$('petChooser').classList.toggle('hidden',!!p);
     if($('petActiveArea'))$('petActiveArea').classList.toggle('hidden',!p);
-    if($('petArchive'))$('petArchive').classList.toggle('hidden',!p||level()<MATURITY_LEVEL);
+    if($('petArchive'))$('petArchive').classList.toggle('hidden',!p||!growthReady||petStage()!=='adult');
     if($('petRestart'))$('petRestart').classList.toggle('hidden',!p);
     if($('petRecalculate'))$('petRecalculate').disabled=!p;
     if($('petCurrentType'))$('petCurrentType').textContent=p?
@@ -670,7 +736,8 @@
     if($('petAffection'))$('petAffection').textContent=Math.floor(p?.affection||0)+'/100';
     if($('petAffectionBar'))$('petAffectionBar').style.width=(p?.affection||0)+'%';
     if($('petProgressBar'))$('petProgressBar').style.width=next?((total-(LEVEL_THRESHOLDS[lv-1]||0))/(next-(LEVEL_THRESHOLDS[lv-1]||0))*100)+'%':'100%';
-    if($('petProgressText'))$('petProgressText').textContent=next?'次のLvまで '+(next-total)+' pt':'成体まで成長しました。';
+    if($('petProgressText'))$('petProgressText').textContent=next?'次のLvまで '+(next-total)+' pt':'最高Lvに到達しました。';
+    renderGrowth();
     if($('petPersonality'))$('petPersonality').textContent=personality().name;
     todayReset();
     if($('petDailyCap'))$('petDailyCap').textContent='今日の愛情 +'+(p?.daily.used||0)+'/'+DAILY_CAP;
@@ -698,7 +765,7 @@
     if(redrawBusy){rerender=true;return;}
     redrawBusy=true;
     try{
-      await syncRewards();
+      if(!active()||growthReady||await loadGrowth())await syncRewards();
       if(dataReplacing||epoch!==dataEpoch)return;
       if(!sleepEligible()||sleepOwner!==active()?.id||sleepStage!==petStage())clearSleep();
       paintCharacter();
@@ -837,6 +904,7 @@
     initialized=true;navigate=onNavigate;
     const stored=await DB.get('settings',KEY);
     state=normalize(stored&&stored.value);
+    await loadGrowth();
     setVisible();
     if($('petEnabled'))$('petEnabled').addEventListener('change',e=>{void setEnabled(e.target.checked);});
     bindDirectPetting();
@@ -862,6 +930,10 @@
     });
     if($('petRestart'))$('petRestart').onclick=()=>void restartPet();
     if($('petArchive'))$('petArchive').onclick=()=>void archivePet();
+    if($('petGrowthAdvance'))$('petGrowthAdvance').onclick=()=>void changeGrowth(true);
+    if($('petGrowthHold'))$('petGrowthHold').onclick=()=>void changeGrowth(false);
+    if($('petGrowthReopen'))$('petGrowthReopen').onclick=()=>{growthOpen=true;renderGrowth();};
+    if($('petGrowthRetry'))$('petGrowthRetry').onclick=async()=>{if(growthBusy)return;growthBusy=true;renderGrowth();try{await loadGrowth();}finally{growthBusy=false;}await render();};
     document.addEventListener('visibilitychange',()=>{setFacingTimer();syncSleep();});
     // The existing app lock toggles body class without navigating away.
     if(typeof MutationObserver!=='undefined')new MutationObserver(()=>syncSleep()).observe(document.body,{attributes:true,attributeFilter:['class']});
