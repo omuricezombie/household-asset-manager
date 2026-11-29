@@ -65,12 +65,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: growth-v0256c1-qa
+          name: growth-v0256-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
             AI_QA_0255*.json
-            AI_QA_0256c1*.json
+            AI_QA_0256*.json
             artifacts/growth_choice_screen.png
             artifacts/challenge_screen.png
             artifacts/cache-diagnostics.json
