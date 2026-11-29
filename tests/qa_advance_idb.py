@@ -15,6 +15,75 @@ class Handler(http.server.SimpleHTTPRequestHandler):
    return str(Path(old.name)/path[5:].split("?",1)[0])
   return super().translate_path(path)
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=str(root)));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/index.html'
+# CSV evidence is read from one real IndexedDB transaction and asserted in Python.
+csv_evidence=[]
+def csv_snapshot(p):
+ return p.evaluate('''()=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open(HAM.DB.DB_NAME);
+  open.onerror=()=>reject(open.error);open.onsuccess=()=>{
+   const db=open.result,tx=db.transaction(['transactions','settings','cardImports'],'readonly'),out={};
+   for(const [key,store,id] of [['rows','transactions',null],['draft','settings','dcardCsvDraft'],['imports','cardImports',null]]){
+    const s=tx.objectStore(store),r=id?s.get(id):s.getAll();r.onsuccess=()=>out[key]=r.result??null;
+   }
+   tx.oncomplete=()=>{db.close();resolve(out)};tx.onabort=()=>{db.close();reject(tx.error)};
+  };
+ })''')
+def evidence(mode,phase,snapshot,ok):
+ record={'mode':mode,'phase':phase,'snapshot':snapshot,'pass':bool(ok)}
+ csv_evidence.append(record)
+ Path('qa_advance_csv_evidence.json').write_text(json.dumps(csv_evidence,ensure_ascii=False,indent=2))
+ print('CSV_EVIDENCE '+json.dumps(record,ensure_ascii=False,separators=(',',':')),flush=True)
+ ck('CSV '+mode+' '+phase,ok)
+def csv_case(p,mode):
+ p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")')
+ date=p.evaluate('''async()=>{const D=HAM.DB,m=D.currentMonth(),date=m+'-01',at=D.now();
+  for(const [id,amount] of [['qa-file-a',7100],['qa-file-b',7200]])await D.put('transactions',{id,date,month:m,amount,ownShare:2100,advanceShare:amount-2100,advanceStatus:'unpaid',kind:'advance_pending',sourceType:'manual',paymentMethod:'dcard',category:'食費',mealType:'dinner',merchantNormalized:id,createdAt:at,updatedAt:at});
+  await D.registerAdvanceRepayment({id:'qa-file-repay',date,month:m,kind:'advance_repayment',sourceType:'manual',paymentMethod:'cash',amount:1000,linkedTransactionId:'qa-file-a',createdAt:at});return date}''')
+ def csv_screen():
+  p.locator('[data-nav=home]').click();p.locator('[data-go=input][data-subview=csv]').click()
+  p.locator('#dcardFile').wait_for(state='visible')
+ csv_screen()
+ filename='qa_synthetic_'+mode+'.csv'
+ data='ご利用年月日,利用店名,利用金額,支払い金額,支払区分,今回回数,摘要\n'+date+',確認用店舗A,7100,7100,1回,1,\n'+date+',確認用店舗B,7200,7200,1回,1,\n'
+ p.locator('#dcardFile').set_input_files({'name':filename,'mimeType':'text/csv','buffer':data.encode()})
+ p.wait_for_function('document.querySelectorAll("[data-advance-match]").length===2')
+ p.locator('[data-csv-review-mode=all]').click()
+ # Dispatch real change handlers and, for immediate mode, click within the same JS task.
+ p.evaluate('''immediate=>{
+  const set=(el,v)=>{if(!el||![...el.options].some(o=>o.value===v))throw Error('missing option '+v);el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));};
+  for(const id of ['qa-file-a','qa-file-b'])set(document.querySelector('[data-advance-match]:has(option[value="'+id+'"] )'),id);
+  const row=[...document.querySelectorAll('[data-review-key]')].find(x=>x.textContent.includes('確認用店舗B'));
+  set(row?.querySelector('[data-review-category]'),'日用品');if(immediate)document.querySelector('#csvImportButton').click();
+ }''',mode=='immediate')
+ if mode!='immediate':
+  p.wait_for_function('''async()=>{const d=(await HAM.DB.get('settings','dcardCsvDraft'))?.payload;return d&&Object.values(d.matchIds||{}).includes('qa-file-a')&&Object.values(d.matchIds||{}).includes('qa-file-b')&&d.rows.some(r=>r.merchantNormalized==='確認用店舗B'&&r.category==='日用品'&&r.categoryConfirmed===true)}''')
+  pre=csv_snapshot(p);d=(pre.get('draft') or {}).get('payload',{});by={r['merchantNormalized']:r for r in d.get('rows',[]) if 'merchantNormalized' in r};a=by.get('確認用店舗A',{});z=by.get('確認用店舗B',{})
+  evidence(mode,'draft',pre,d.get('matchIds',{}).get(a.get('sourceRowKey'))=='qa-file-a' and d.get('matchIds',{}).get(z.get('sourceRowKey'))=='qa-file-b' and z.get('category')=='日用品' and z.get('categoryConfirmed') is True and not any(r.get('advanceRecordId') in ('qa-file-a','qa-file-b') for r in pre['rows']))
+  if mode=='reload':
+   p.reload();p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")');csv_screen();p.locator('#csvDraftResume').click();p.wait_for_function('document.querySelectorAll("[data-advance-match]").length===2');p.locator('[data-csv-review-mode=all]').click()
+   ui=p.evaluate('''()=>({matches:[...document.querySelectorAll('[data-advance-match]')].map(e=>e.value).sort(),category:[...document.querySelectorAll('[data-review-key]')].find(e=>e.textContent.includes('確認用店舗B'))?.querySelector('[data-review-category]').value})''')
+   evidence(mode,'restored UI',ui,ui=={'matches':['qa-file-a','qa-file-b'],'category':'日用品'})
+  p.locator('#csvImportButton').click()
+ try:p.wait_for_function('document.querySelector("#csvPreview").textContent.includes("2件を登録しました")&&!document.querySelector("#csvImportButton").disabled',timeout=15000)
+ except Exception:
+  evidence(mode,'import timeout',{'db':csv_snapshot(p),'preview':p.locator('#csvPreview').inner_text(),'toast':p.locator('#toast').text_content()},False)
+ def verify(s):
+  by={r['id']:r for r in s['rows']};imp=[r for r in s['imports'] if r.get('fileName')==filename]
+  linked=[r for r in s['rows'] if r.get('advanceRecordId') in ('qa-file-a','qa-file-b')]
+  if len(imp)!=1 or imp[0].get('importedCount')!=2 or len(linked)!=2 or s.get('draft') is not None:return False
+  for ident,amount,category,meal in [('qa-file-a',7100,'食費','dinner'),('qa-file-b',7200,'日用品',None)]:
+   m=by.get(ident,{});rows=[r for r in linked if r.get('advanceRecordId')==ident]
+   if len(rows)!=1:return False
+   r=rows[0]
+   if not (m.get('kind')=='advance_linked' and m.get('linkedCsvTransactionId')==r['id'] and r.get('sourceType')=='dcard_csv' and r.get('kind')=='expense' and r.get('sourceImportId')==imp[0]['id'] and r.get('amount')==amount and r.get('ownShare')==2100 and r.get('advanceShare')==amount-2100 and r.get('category')==category and r.get('mealType')==meal):return False
+  repay=by.get('qa-file-repay',{})
+  return repay.get('amount')==1000 and repay.get('kind')=='advance_repayment' and repay.get('linkedTransactionId')=='qa-file-a' and sum(r.get('ownShare',0) for r in linked)==4200
+ post=csv_snapshot(p);evidence(mode,'committed',post,verify(post))
+ p.reload();p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")')
+ reread=csv_snapshot(p);evidence(mode,'reopened',reread,verify(reread) and reread==post)
+ remaining=p.evaluate('''async()=>Object.fromEntries((await HAM.Analysis.outstandingAdvances()).filter(t=>['qa-file-a','qa-file-b'].includes(t.id)).map(t=>[t.id,t.outstanding]))''')
+ evidence(mode,'repayment balance',remaining,remaining=={'qa-file-a':4000,'qa-file-b':5100})
+
 try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN'),args=['--no-sandbox']);c=b.new_context(service_workers='block',viewport={'width':390,'height':844});p=c.new_page();p.on('dialog',lambda d:d.accept());p.goto(url);p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('real DB boot',p.locator('#historyCashEditList').count()==1)
@@ -29,19 +98,11 @@ try:
   p.locator('[data-nav=correction]').click();p.locator('#cashCorrectionDetails > summary').click() if not p.locator('#cashCorrectionDetails').evaluate('e=>e.open') else None;r=p.locator('[data-cash-edit-row=qa-method]');r.locator('summary').click();r.locator('[data-revision-payment]').select_option('dcard');r.locator('[data-revision-save]').click();p.wait_for_function('HAM.DB.get("transactions","qa-method").then(t=>t.kind==="advance_pending")');after_method=p.evaluate('async()=>({wallet:(await HAM.Analysis.liveCashBalance()).value,assets:await HAM.DB.getAll("assetSnapshots")})');ck('actual payment correction wallet and snapshots',after_method['wallet']-before_method['wallet']==6000 and after_method['assets']==before_method['assets'])
   ck('real CSV atomic stale guard',p.evaluate('''async()=>{const D=HAM.DB,t=await D.get('transactions','qa-method'),csv={...t,id:'qa-csv',sourceType:'dcard_csv',kind:'expense',sourceRowKey:'qa-csv'},guard={rows:[csv],expected:D.advanceImportCandidates(await D.getAll('transactions'),[csv])};await D.reviseManualExpense(t,{own:2000,category:'食費',mealType:'dinner',paymentMethod:'cash'});try{await D.atomicChanges({transactions:[csv,{...t,kind:'advance_linked',linkedCsvTransactionId:csv.id}],cardImports:[{id:'qa-import'}]},{},guard);return false}catch{return !await D.get('transactions',csv.id)&&!await D.get('cardImports','qa-import')&&(await D.get('transactions',t.id)).paymentMethod==='cash'}}'''))
   ck('real CSV link after fresh guard',p.evaluate('''async()=>{const D=HAM.DB,t=await D.get('transactions','qa-method'),pending=await D.reviseManualExpense(t,{own:2000,category:'食費',mealType:'dinner',paymentMethod:'dcard'}),csv={...pending,id:'qa-csv',sourceType:'dcard_csv',kind:'expense',sourceRowKey:'qa-csv',advanceRecordId:pending.id},guard={rows:[csv],expected:D.advanceImportCandidates(await D.getAll('transactions'),[csv])};await D.atomicChanges({transactions:[csv,{...pending,kind:'advance_linked',linkedCsvTransactionId:csv.id}],cardImports:[{id:'qa-import'}]},{},guard);return (await D.get('transactions',pending.id)).kind==='advance_linked'&&(await D.get('transactions',csv.id)).advanceRecordId===pending.id&&(await D.get('cardImports','qa-import')).id==='qa-import'}'''))
-  # Exercise the real file-input -> parser -> review -> matching -> atomic commit path.
-  date=p.evaluate("HAM.DB.currentMonth()+'-01'")
-  p.evaluate("""async()=>{const D=HAM.DB,t=await D.get('transactions','qa-method');for(const [id,amount] of [['qa-file-a',7100],['qa-file-b',7200]]){const v={...t,id,amount,ownShare:2100,advanceShare:amount-2100,kind:'advance_pending',paymentMethod:'dcard',category:'食費',mealType:'dinner',merchantNormalized:id};delete v.linkedCsvTransactionId;delete v.advanceRecordId;await D.put('transactions',v)}}""")
-  p.locator('[data-nav=home]').click();p.locator('[data-go=input][data-subview=csv]').click();p.locator('#dcardFile').wait_for(state='visible');p.locator('#dcardFile').set_input_files({'name':'qa_synthetic.csv','mimeType':'text/csv','buffer':('ご利用年月日,利用店名,利用金額,支払い金額,支払区分,今回回数,摘要\n'+date+',確認用店舗A,7100,7100,1回,1,\n'+date+',確認用店舗B,7200,7200,1回,1,\n').encode()})
-  p.wait_for_function('document.querySelectorAll("[data-advance-match]").length===2')
-  a=p.locator('[data-advance-match]').filter(has=p.locator('option[value=qa-file-a]'));a.select_option('qa-file-a');bsel=p.locator('[data-advance-match]').filter(has=p.locator('option[value=qa-file-b]'));bsel.select_option('qa-file-b')
-  p.locator('[data-review-key]').filter(has_text='確認用店舗B').locator('[data-review-category]').select_option('日用品')
-  # Wait for the visible selections to be persisted before importing, and retain diagnostic evidence.
-  p.wait_for_function("""async()=>{const d=(await HAM.DB.get('settings','dcardCsvDraft'))?.payload;return d&&Object.values(d.matchIds||{}).includes('qa-file-a')&&Object.values(d.matchIds||{}).includes('qa-file-b')&&d.rows.some(r=>r.merchantNormalized==='確認用店舗B'&&r.category==='日用品'&&r.categoryConfirmed===true)}""")
-  print('QA synthetic pre-import',p.evaluate("""async()=>{const D=HAM.DB,d=(await D.get('settings','dcardCsvDraft')).payload;return {matchIds:d.matchIds,rows:d.rows.map(r=>({merchant:r.merchantNormalized,category:r.category,mealType:r.mealType,categoryConfirmed:r.categoryConfirmed})),manual:(await D.getAll('transactions')).filter(t=>['qa-file-a','qa-file-b'].includes(t.id))}}"""),flush=True)
-  p.locator('#csvImportButton').click();p.wait_for_function('HAM.DB.get("transactions","qa-file-a").then(t=>t.kind==="advance_linked")')
-  print('QA synthetic post-import',p.evaluate("""async()=>(await HAM.DB.getAll('transactions')).filter(t=>['qa-file-a','qa-file-b'].includes(t.id)||['qa-file-a','qa-file-b'].includes(t.advanceRecordId))"""),flush=True)
-  ck('real CSV upload retains manual category and explicit CSV category',p.evaluate("""async()=>{const D=HAM.DB,rows=await D.getAll('transactions'),a=rows.find(t=>t.advanceRecordId==='qa-file-a'),b=rows.find(t=>t.advanceRecordId==='qa-file-b');return a?.category==='食費'&&a.mealType==='dinner'&&b?.category==='日用品'&&b.mealType===null&&a.ownShare===2100&&b.ownShare===2100&&rows.filter(t=>t.advanceRecordId==='qa-file-a'||t.advanceRecordId==='qa-file-b').length===2}"""))
+  csv_case(p,'saved')
+  for mode in ('immediate','reload'):
+   isolated=b.new_context(service_workers='block',viewport={'width':390,'height':844});page=isolated.new_page();page.on('dialog',lambda d:d.accept());page.goto(url)
+   try:csv_case(page,mode)
+   finally:isolated.close()
   current_backup=p.evaluate('HAM.DB.buildBackup()');all_tx=p.evaluate('HAM.DB.getAll("transactions")');p.goto(url.replace('/index.html','/old/index.html'));p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('previous app version loads new records unchanged',p.evaluate('HAM.DB.APP_VERSION')=='0.2.58' and p.evaluate('HAM.DB.getAll("transactions")')==all_tx);old_backup=p.evaluate('HAM.DB.buildBackup()');p.goto(url);p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('candidate re-upgrade preserves records',p.evaluate('HAM.DB.getAll("transactions")')==all_tx);p.evaluate('b=>HAM.DB.restoreBackup(b)',old_backup);ck('old version backup restores corrected records',p.evaluate('HAM.DB.getAll("transactions")')==all_tx);p.evaluate('b=>HAM.DB.restoreBackup(b)',current_backup);ck('candidate backup restores corrected records',p.evaluate('HAM.DB.getAll("transactions")')==all_tx)
   b.close()
 finally:server.shutdown();server.server_close()
