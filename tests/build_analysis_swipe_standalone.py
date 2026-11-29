@@ -1,7 +1,7 @@
 """Standalone Human QA: candidate markup/styles/scripts; only DB I/O and boot seed replaced. No real DB or SW."""
 from pathlib import Path
 import re,sys
-out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('artifacts/household_v0258_analysis_swipe_qa.html')
+out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('artifacts/household_v0259_analysis_swipe_qa.html')
 out.parent.mkdir(parents=True,exist_ok=True)
 html=Path('index.html').read_text();css='\n'.join(Path(n).read_text() for n in re.findall(r'<link rel="stylesheet" href="([^?]+)\?[^\"]+">',html))
 # No production assets or real data needed for analysis-only confirmation.
@@ -30,7 +30,7 @@ fixture=Path('tests/analysis_swipe_fixture.js').read_text()
 def inline(m):
  n=m.group(1).split('?')[0];s=Path(n).read_text()
  if n=='db.js':
-  a=s.index('  function open(){');b=s.index('  async function seed(){');s=s[:a]+mem+s[b:];s=s.replace("const DB_NAME='householdAssetManagerDB_v2'","const DB_NAME='analysisQA-memory-only'");s+='\n'+fixture
+  a=s.index('  function open(){');b=s.index('  async function seed(){');logic=s[s.index('  const ADVANCE_METHODS'):s.index('  async function editTransactionAtomically')];s=s[:a]+mem+logic+'''\nfunction validPetGrowth(){return false;} async function comparePetGrowth(){throw Error('試作対象外');}async function comparePetName(){throw Error('試作対象外');}async function reviseManualExpense(){throw Error('分析QA対象外');}async function reviseManualCashDate(){throw Error('分析QA対象外');}async function registerAdvanceRepayment(){throw Error('分析QA対象外');}\n'''+s[b:];s=s.replace("const DB_NAME='householdAssetManagerDB_v2'","const DB_NAME='analysisQA-memory-only'");s+='\n'+fixture
  if n=='app.js':
   s=s.replace('await DB.open();await DB.seed();','await DB.open();await DB.seed();await seedAnalysisQA();',1)
   s=s.replace("if(location.protocol==='https:'||location.hostname==='localhost') navigator.serviceWorker?.register('service-worker.js',{updateViaCache:'none'}).catch(()=>{});", "if(document.getElementById('petEnabled'))document.getElementById('petEnabled').disabled=true;")

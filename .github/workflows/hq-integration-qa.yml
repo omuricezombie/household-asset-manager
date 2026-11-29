@@ -53,9 +53,17 @@ jobs:
           cd "$RUNNER_TEMP/ham-album-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-growth-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0257_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.58 rename provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-rename-stable"
+          git archive bf0ee14b621bed5732aedfac215816585d5d7f84 | tar -x -C "$RUNNER_TEMP/ham-rename-stable"
+          cd "$RUNNER_TEMP/ham-rename-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-album-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0258_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: python tests/build_growth_standalone.py
       - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
+      - run: python tests/qa_advance_idb.py
       - run: python tests/pet_room_idb_qa.py
       - run: node tests/pet_room_store_mock.cjs
       - run: node tests/growth_choice_db_mock.cjs
@@ -82,10 +90,16 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0259.html
+      - run: python tests/qa_advance_r1.py
+      - run: python tests/qa_advance_r2_payment.py
+      - run: python tests/qa_advance_r3_nav.py
+      - run: node tests/qa_advance_db_mock.cjs
+      - run: node tests/qa_advance_analysis.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rename-v0258-qa
+          name: correction-v0259-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -93,6 +107,9 @@ jobs:
             AI_QA_0256*.json
             AI_QA_0257*.json
             AI_QA_0258*.json
+            AI_QA_0259*.json
+            qa_*.json
+            qa_*.png
             artifacts/rename_qa.json
             artifacts/rename_db_mock.json
             artifacts/rename_idb_qa.json

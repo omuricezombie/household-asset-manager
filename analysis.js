@@ -4,6 +4,7 @@
   const DB=()=>HAM.DB;
   const num=v=>Number(v)||0;
   const effExpense=t=>t.kind==='expense'?(t.isOtherPersonExpense?0:(t.ownShare==null?num(t.amount):num(t.ownShare))):0;
+  const isFullAdvance=t=>t.kind==='expense'&&t.ownShare!=null&&Number(t.ownShare)===0&&Number(t.advanceShare)>0&&Number(t.advanceShare)===Number(t.amount);
   const refundAmount=t=>t.kind==='refund'?num(t.amount):0;
 
   function cashMovementAmount(t){
@@ -171,7 +172,7 @@
     for(let m=1;m<=last;m++){
       const month=year+'-'+String(m).padStart(2,'0'),tx=all.filter(t=>t.month===month);
       const coverage=cardCoverage(month,imports,today);
-      const unclassified=tx.filter(t=>(t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense))&&(!t.category||t.category==='未分類'));
+      const unclassified=tx.filter(t=>(t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)))&&(!t.category||t.category==='未分類'));
       const income=tx.some(t=>t.kind==='income'),rent=tx.some(t=>t.kind==='expense'&&t.category==='家賃');
       const expense=tx.filter(t=>t.kind==='expense').reduce((sum,t)=>sum+effExpense(t),0)
         -tx.filter(t=>t.kind==='refund').reduce((sum,t)=>sum+refundAmount(t),0);
@@ -266,7 +267,7 @@
     const today=DB().ymd(),imports=await DB().getAll('cardImports');
     const coverage=cardCoverage(month,imports,today);
     const unclassified=current.transactions.filter(t=>
-      (t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense))&&
+      (t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)))&&
       (!t.category||t.category==='未分類')).length;
     const sample=[];
     let cursor=DB().prevMonth(month);
@@ -274,9 +275,9 @@
       const c=cardCoverage(cursor,imports,today);
       const tx=await monthTransactions(cursor);
       const unclassifiedPast=tx.some(t=>
-        (t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense))&&
+        (t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)))&&
         (!t.category||t.category==='未分類'));
-      if(c.complete&&!unclassifiedPast&&tx.some(t=>t.kind==='expense')){
+      if(c.complete&&!unclassifiedPast&&tx.some(t=>t.kind==='expense'&&!isFullAdvance(t))){
         sample.push(await summary(cursor));
       }
       cursor=DB().prevMonth(cursor);
@@ -321,8 +322,8 @@
       const complete=cardCoverage(m,imports,today).complete;
       // Keep the existing household data-quality safeguards but do not require
       // a salary (e.g. after retirement) to compare expense patterns.
-      const unclassified=tx.some(t=>t.kind==='expense'&&!t.isOtherPersonExpense&&(!t.category||t.category==='未分類'));
-      if(complete&&tx.some(t=>t.kind==='expense')&&!unclassified){
+      const unclassified=tx.some(t=>t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)&&(!t.category||t.category==='未分類'));
+      if(complete&&tx.some(t=>t.kind==='expense'&&!isFullAdvance(t))&&!unclassified){
         const normal=tx.filter(t=>t.kind==='expense'&&!t.isTemporaryExpense)
           .reduce((v,t)=>v+effExpense(t),0)
           -tx.filter(t=>t.kind==='refund').reduce((v,t)=>v+refundAmount(t),0);

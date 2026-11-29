@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.58';
+  const APP_VERSION='0.2.59';
   const SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
   const DB_VERSION=1;
@@ -70,17 +70,22 @@
   function getByIndex(name,indexName,key){return reqP(store(name).index(indexName).get(key));}
 
   async function bulkPut(name,values){if(!values.length)return;const tx=ensure().transaction(name,'readwrite');const s=tx.objectStore(name);values.forEach(v=>s.put(v));await txP(tx);}
-  async function atomicChanges(puts,deletes={}){
+  async function atomicChanges(puts,deletes={},advanceGuard=null){
     const names=[...new Set([...Object.keys(puts),...Object.keys(deletes)])];
     if(!names.length)return;
     for(const name of names)if(!STORES.includes(name))throw new Error('不明な保存先: '+name);
-    const tx=ensure().transaction(names,'readwrite'),done=txP(tx);
+    const tx=ensure().transaction(names,'readwrite'),done=txP(tx);done.catch(()=>{});
     try{
+      if(advanceGuard){
+        const current=await reqP(tx.objectStore('transactions').getAll());
+        const matching=advanceImportCandidates(current,advanceGuard.rows);
+        if(stableStringify(matching)!==stableStringify(advanceGuard.expected))throw new Error('立替の内容が変更されました。CSV照合候補を再確認してください。');
+      }
       for(const name of names){const store=tx.objectStore(name);
         for(const value of (puts[name]||[]))store.put(value);
         for(const key of (deletes[name]||[]))store.delete(key);
       }
-    }catch(e){tx.abort();await done.catch(()=>{});throw e;}
+    }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
     await done;
   }
   // A separate settings key survives old petGameStateV1 normalization during rollback.
@@ -127,6 +132,62 @@
   }
   async function bulkDelete(name,keys){if(!keys.length)return;const tx=ensure().transaction(name,'readwrite');const s=tx.objectStore(name);keys.forEach(k=>s.delete(k));await txP(tx);}
 
+  const ADVANCE_METHODS=['cash','bank_transfer','dbarai','id','dcard','other'];
+  const advanceCardMethod=method=>['dbarai','id','dcard'].includes(method);
+  function sameAdvanceCandidate(a,b){
+    return a.paymentMethod===b.paymentMethod&&Number(a.amount)===Number(b.amount)&&Math.abs(Date.parse(a.date+'T00:00:00Z')-Date.parse(b.date+'T00:00:00Z'))<=31*86400000;
+  }
+  function advanceImportCandidates(all,rows){
+    return all.filter(t=>t.sourceType==='manual'&&Number(t.advanceShare)>0&&advanceCardMethod(t.paymentMethod)&&!t.linkedCsvTransactionId&&['expense','advance_pending'].includes(t.kind)&&rows.some(r=>r.kind==='expense'&&!r.isOtherPersonExpense&&sameAdvanceCandidate(t,r))).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+  }
+  function manualExpenseRevision(t,expected,change,all){
+    if(!t||stableStringify(t)!==stableStringify(expected))throw new Error('取引が変更されています。画面を開き直してください。');
+    const cash=t.paymentMethod==='cash'&&t.kind==='expense';
+    const manualAdvance=['expense','advance_pending'].includes(t.kind)&&t.ownShare!=null&&Number(t.advanceShare)>0;
+    if(t.sourceType!=='manual'||t.isOtherPersonExpense||(!cash&&!manualAdvance)||t.advanceRecordId||t.linkedCsvTransactionId)throw new Error('この取引は修正対象外です。');
+    const total=Number(t.amount),oldOwn=t.ownShare==null?total:Number(t.ownShare),own=change.own;
+    if(!Number.isSafeInteger(total)||total<=0||!Number.isSafeInteger(oldOwn)||oldOwn<0||oldOwn>total||!Number.isSafeInteger(own)||own<0||own>total)throw new Error('自分負担額を確認してください。');
+    if(t.ownShare!=null&&Number(t.advanceShare)!==total-oldOwn)throw new Error('既存の立替額に不整合があります。');
+    const linked=all.some(x=>x.id!==t.id&&(x.advanceRecordId===t.id||x.linkedCsvTransactionId===t.id||(x.kind==='advance_repayment'&&x.linkedTransactionId===t.id)));
+    if(own!==oldOwn&&(!cash||linked))throw new Error('返金・照合済み、または現金以外の立替額は変更できません。');
+    const method=change.paymentMethod??t.paymentMethod,methodChanged=method!==t.paymentMethod;
+    if(methodChanged){
+      if(!ADVANCE_METHODS.includes(method)||linked)throw new Error('返金・照合済みの立替、または不明な支払方法は変更できません。');
+      if(own===total&&method!=='cash')throw new Error('通常の非現金支出への変更は対象外です。カード通常明細はCSVから登録してください。');
+      if(advanceCardMethod(method)&&all.some(x=>x.sourceType==='dcard_csv'&&x.kind==='expense'&&sameAdvanceCandidate({...t,paymentMethod:method},x)))throw new Error('同じ金額・支払方法の取込済みCSV候補があります。重複防止のため変更を停止しました。既存明細を確認してください。');
+    }
+    const category=change.category,meal=change.mealType;
+    if(!['未分類','食費','日用品','衣料費','交通費','医療','教育費','サブスク','交際費','通信・光熱費','家電','美容費','娯楽費','趣味費','漫画・本','リフレッシュ費','仕送り','洗濯','貸本','家賃','その他'].includes(category)||![null,'breakfast','lunch','dinner','snack','other'].includes(meal))throw new Error('分類を確認してください。');
+    const next={...t,category:own>0?category:'未分類',mealType:own>0&&category==='食費'?meal:null};
+    if(cash&&own!==oldOwn){
+      if(own===total){delete next.ownShare;delete next.advanceShare;delete next.advanceStatus;}
+      else{next.ownShare=own;next.advanceShare=total-own;next.advanceStatus='unpaid';}
+    }
+    if(methodChanged){next.paymentMethod=method;next.kind=advanceCardMethod(method)?'advance_pending':'expense';}
+    if(stableStringify(next)===stableStringify(t))return null;
+    return {...next,updatedAt:now()};
+  }
+  function manualCashDateRevision(t,expected,date,all){
+    if(!t||stableStringify(t)!==stableStringify(expected)||t.kind!=='expense'||t.sourceType!=='manual'||t.paymentMethod!=='cash'||t.ownShare!=null||Number(t.advanceShare)>0||t.advanceRecordId||t.linkedCsvTransactionId||all.some(x=>x.kind==='advance_repayment'&&x.linkedTransactionId===t.id))throw new Error('対象取引が変更されています。画面を開き直してください。');
+    const d=new Date(date+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==date)throw new Error('日付が不正です。');
+    return {...t,date,month:monthOfDate(date),updatedAt:now()};
+  }
+  function advanceRepaymentRevision(t,row,all){
+    const valid=t&&['expense','advance_pending','advance_linked'].includes(t.kind)&&!(t.kind==='expense'&&t.advanceRecordId)&&!t.isOtherPersonExpense;
+    const paid=all.filter(x=>x.kind==='advance_repayment'&&x.linkedTransactionId===t?.id).reduce((sum,x)=>sum+Number(x.amount),0);
+    if(!valid||!Number.isSafeInteger(row.amount)||row.amount<=0||row.kind!=='advance_repayment'||row.paymentMethod!=='cash'||row.linkedTransactionId!==t.id||!Number.isSafeInteger(Number(t.advanceShare))||!Number.isSafeInteger(paid)||row.amount>Number(t.advanceShare)-paid||all.some(x=>x.id===row.id))throw new Error('立替額または返金履歴が変更されています。再確認してください。');
+    return row;
+  }
+  async function editTransactionAtomically(id,revise){
+    const tx=ensure().transaction('transactions','readwrite'),done=txP(tx),s=tx.objectStore('transactions');done.catch(()=>{});
+    let next;
+    try{const [t,all]=await Promise.all([reqP(s.get(id)),reqP(s.getAll())]);next=revise(t,all);if(next)s.put(next);}
+    catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
+    await done;return next;
+  }
+  function reviseManualExpense(expected,change){return editTransactionAtomically(expected.id,(t,all)=>manualExpenseRevision(t,expected,change,all));}
+  function reviseManualCashDate(expected,date){return editTransactionAtomically(expected.id,(t,all)=>manualCashDateRevision(t,expected,date,all));}
+  function registerAdvanceRepayment(row){return editTransactionAtomically(row.linkedTransactionId,(t,all)=>advanceRepaymentRevision(t,row,all));}
   async function seed(){
     const m=await get('meta','app');
     if(!m) await put('meta',{key:'app',schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,createdAt:now(),updatedAt:now()});
@@ -187,5 +248,5 @@
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,comparePetGrowth,comparePetName,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
 })(window);
