@@ -1,17 +1,17 @@
 {
-  "base_commit": "76a6b3fa0aa578b6df0acea8e3a19bcbb8dd355d",
-  "approved_trial_zip_sha256": "abca07059b8aea1348aa6c67b65cdedd9134b03c6a7d0e28e10c51c0d68a32c3",
+  "base_commit": "58fd3da6cc7b7766bc988eead694d5310c5ba3bc",
+  "approved_trial_zip_sha256": "4c2074d73feb7e7d08224ae96cede7e1faf9d181bcb380e9c5a9b6982cbf7e56",
   "approved_runtime_delta": {
-    "pet-sleep.css": "a497573057944c54580cc731ce8535904b790cc7cf7263a64fb9f033f42f3a69",
-    "pet-teen.js": "f54db1503be1c5861ddc30d8fc69cdca68ca68c407b58dc120bb5a063edfd654",
-    "service-worker.js": "0d2ad36d1728a0c9a8a85eb8923864ea580bd7ad64754dc3b3fcf9d9cfb62ced",
-    "db.js": "ffd3ea17dffaa29b7c2994a688e14f585c6d1de8aa66d9f4348a97779ca0bf11",
-    "pet-game.js": "25d8f41d621267fe229edf46c24dab2dabb43cebf0daa556fa23ec9f6089443c",
-    "pet-teen.css": "4d21476799325bc9754a6bb60dc4bf1afec2a8125f06e23bfb59a79483a7550d",
-    "index.html": "bb1ca989acef31b84fc512bb1a63b796c6a10c19ce9bab6b3ba9d318731fe948",
-    "pet-game.css": "1b0f3807dc8bdd356c011267b268cd9b02963f3dfca5533b364de91c65f34d49",
-    "pet-illustration.js": "a57040a3fa281759e92269b56d21c693c13a33ffcaa2b1fa860d57720472e340"
+    "db.js": "961d66f5b26dada36342ed425453da44d2c3fc8cfee0454a1d99adbcc7c2d05a",
+    "index.html": "43476bd76a9bccbae7c7f0a7619aaa45aa41e37093ba32e06e4e773fbb8578ec",
+    "pet-game.css": "90d151575e13526558e66a0c1240313a57bcdfba54f1dd83a491032f928962bb",
+    "pet-game.js": "348004b6044bd5b6f281f03a5301988a608199d0822f3edbee7fd7738af9f621",
+    "pet-illustration.js": "0276e5fa24df9f09f317253352f121fbe2fcd47aae476b6e6a2457bf5a03dafa",
+    "pet-sleep.css": "021b371c17dfbc3a809191a3d9d438a17a8e4c0e5a1f85ec633b59d00500d59e",
+    "pet-teen.css": "125f5e66a6f2f5287599caed936a944da2da8c2a6ec1cba4e4b60a7c452b0129",
+    "pet-teen.js": "0f4d88ef1d2bd8a23602beca8cca3bf11f48a3c49c729cbc8d1a7acd9ebc08e7",
+    "service-worker.js": "b226160b655abc405763b4a9e548ae826b9f5f93b12e5f994589f260072042d2"
   },
-  "qa_fixture_sha256": "c064abcbcca95118bb4c2acf3a12cf70d6ec6a4d7315beea4274bccbcb57d3ce",
-  "human_qa_approved_commit": "e7b553f81fcab2155a3d8f962ac2f1a6db3a8341"
+  "qa_fixture_sha256": "736cd0bcc6d057e71b3485a8967b21380e73f3908e71db1b5067bbb61171b67c",
+  "human_qa_approved_scope": "r1 album except portrait effects; CSS scoped fix"
 }

@@ -39,6 +39,13 @@ jobs:
           cd "$RUNNER_TEMP/ham-challenge-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-room-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0255_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.56 growth provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-growth-stable"
+          git archive 58fd3da6cc7b7766bc988eead694d5310c5ba3bc | tar -x -C "$RUNNER_TEMP/ham-growth-stable"
+          cd "$RUNNER_TEMP/ham-growth-stable"
+          python tests/pet_room_static_qa.py
+          cp AI_QA_0256_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: python tests/build_growth_standalone.py
       - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
@@ -62,15 +69,22 @@ jobs:
       - run: python tests/monthly_challenge_browser_qa.py
       - run: python tests/build_growth_choice_standalone.py
       - run: python tests/growth_choice_browser_qa.py
+      - run: python tests/build_album.py
+      - run: python tests/qa_album.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: growth-v0256-qa
+          name: album-v0257c1-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
             AI_QA_0255*.json
             AI_QA_0256*.json
+            AI_QA_0257c1*.json
+            artifacts/album_qa.json
+            artifacts/album_current.png
+            artifacts/album_archived.png
+            artifacts/album_empty.png
             artifacts/growth_choice_screen.png
             artifacts/challenge_screen.png
             artifacts/cache-diagnostics.json

@@ -109,7 +109,7 @@
     return {id:String(p.id||('pet-'+Date.now())),type,
       name:String(p.name||PET_TYPES.find(x=>x.id===type).label+'の相棒').slice(0,30),
       startedMonth:/^\d{4}-\d{2}$/.test(String(p.startedMonth||''))?p.startedMonth:DB.currentMonth(),
-      bornAt:String(p.bornAt||DB.now()),affection:cap(p.affection,100),traits,
+      bornAt:typeof p.bornAt==='string'?p.bornAt:'',affection:cap(p.affection,100),traits,
       daily:{date:String(p.daily?.date||''),used:cap(p.daily?.used,DAILY_CAP),
         traitsUsed:cap(p.daily?.traitsUsed,12)},lastAction:typeof p.lastAction==='string'?p.lastAction:null};
   }
@@ -142,7 +142,7 @@
       // Preserve the actual candidate.1-3 companion and its awarded points.
       if(s.startedMonth||cap(value.affection,100)>0||Object.keys(s.awards).length){
         s.activePet=normalizePet({id:'legacy-companion',type:'fantasy',
-          startedMonth:s.startedMonth||DB.currentMonth(),bornAt:DB.now(),
+          startedMonth:s.startedMonth||DB.currentMonth(),bornAt:'',
           affection:value.affection,traits:value.traits,daily:value.daily,lastAction:value.lastAction});
         for(const reward of Object.values(s.awards))reward.petId=s.activePet.id;
       }
@@ -202,7 +202,7 @@
       saveChain=saveChain.catch(()=>{});
     }finally{
       growthBusy=false;
-      if(!dataReplacing&&epoch===dataEpoch){renderGrowth();renderStats();renderCompanionChoices();}
+      if(!dataReplacing&&epoch===dataEpoch){renderGrowth();renderStats();renderCompanionChoices();void renderAlbum();}
     }
   }
   function renderGrowth(){
@@ -242,7 +242,7 @@
   // Restore/reset must not leave a pre-restore companion in memory or allow stale async reward reads to save it.
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
-    dataReplacing=true;dataEpoch++;renderChallenge(null);HAM.PetRoom?.suspend();
+    dataReplacing=true;dataEpoch++;clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
     clearSleep();HAM.PetTeen?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
@@ -277,7 +277,7 @@
     if(dataReplacing)return;
     const epoch=dataEpoch;
     state.enabled=!!flag;
-    if(!flag){clearSleep();HAM.PetTeen?.stop();}
+    if(!flag){clearAlbum();clearSleep();HAM.PetTeen?.stop();}
     // No companion is created just by switching the optional game ON.
     setVisible();
     await persist();
@@ -669,6 +669,51 @@
         type:t.id,name:t.label,traits:{pet:0,food:0,play:0,calm:0},affection:0
       },starterPreviewFacing)+'</span><strong>'+safeText(t.label)+'</strong></div>').join('');
   }
+  // Album r1: derived view only. Never writes a reward, an achievement or a setting.
+  let albumSerial=0,albumSelected=null;
+  function clearAlbum(){albumSerial++;albumSelected=null;const el=$('petAlbumContent');if(el)el.textContent='';const box=$('petAlbum');if(box)box.open=false;}
+  function albumDate(raw){
+    if(typeof raw!=='string'||!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(raw)||!Number.isFinite(Date.parse(raw)))return '';
+    const day=raw.slice(0,10),d=new Date(day+'T00:00:00Z');
+    if(d.toISOString().slice(0,10)!==day)return '';
+    if(raw.length===10)return day;
+    const local=new Date(raw);return local.getFullYear()+'-'+String(local.getMonth()+1).padStart(2,'0')+'-'+String(local.getDate()).padStart(2,'0');
+  }
+  function albumModel(p,growth,awards,archived){
+    const rows=Object.entries(awards||{}).filter(([m,a])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&m<=DB.currentMonth()&&a?.petId===p.id).sort((a,b)=>b[0].localeCompare(a[0])).map(([month,a])=>({month,bonus:a.bonus>0,items:a.items.filter(x=>x.points>0),points:a.points}));
+    const events=[];const add=(label,date,stage)=>{if(date)events.push({label,date,stage});};
+    add('相棒を迎えた日',p.id==='legacy-companion'?'':albumDate(p.bornAt),'baby');
+    if(growth&&DB.validPetGrowth(growth)){
+      if(growth.stage!=='baby')add('中間体に成長',albumDate(growth.teenAt),'teen');
+      if(growth.stage==='adult')add('成体に成長',albumDate(growth.adultAt),'adult');
+    }
+    if(archived)add('図鑑に保存',albumDate(p.completedAt),'adult');
+    const black=rows.filter(r=>r.bonus),saved=rows.filter(r=>r.items.some(x=>x.kind==='new')),maintained=rows.filter(r=>r.items.some(x=>x.kind==='maintain'));
+    return {rows,events,black,saved,maintained};
+  }
+  async function renderAlbum(){
+    const box=$('petAlbum'),body=$('petAlbumContent'),select=$('petAlbumOwner');if(!box||!body||!select)return;
+    const serial=++albumSerial,epoch=dataEpoch;
+    const pets=[...(active()?[{p:active(),archived:false}]:[]),...state.collection.map(p=>({p,archived:true}))];
+    if(!pets.some(x=>x.p.id===albumSelected))albumSelected=pets[0]?.p.id||null;
+    box.classList.toggle('hidden',!state.enabled);$('petAlbumHint').textContent=pets.length?'一緒に過ごした記録':'相棒を迎えると記録が並びます';
+    if(!box.open){body.textContent='';return;}
+    select.replaceChildren();for(const x of pets){const opt=document.createElement('option');opt.value=x.p.id;opt.textContent=(x.archived?'歴代：':'現在：')+x.p.name;select.append(opt);}select.disabled=!pets.length;select.value=albumSelected||'';
+    const owner=pets.find(x=>x.p.id===albumSelected);if(!owner){body.innerHTML='<p class="muted">表示できる相棒の記録はまだありません。</p>';return;}
+    const {p,archived}=owner;let growth=null,unavailable=false;
+    body.innerHTML='<p class="muted">記録を確認しています。</p>';
+    if(archived){try{const row=await DB.get('settings',GROWTH_PREFIX+p.id);if(row){if(DB.validPetGrowth(row.value))growth=row.value;else unavailable=true;}}catch(_){unavailable=true;}}
+    else{growth=growthReady&&growthOwner===p.id?growthRecord:null;unavailable=!growthReady;}
+    if(serial!==albumSerial||epoch!==dataEpoch||dataReplacing||!state.enabled||!box.open)return;
+    const m=albumModel(p,growth,state.awards,archived),stage=archived?'adult':petStage(p),monthLabel=x=>x.replace('-','年')+'月';
+    const card=(icon,title,count,rows)=>'<div class="album-medal '+(count?'':'album-empty-medal')+'"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+(count?count+'か月・初回 '+monthLabel(rows[rows.length-1].month):'記録なし')+'</small></div></div>';
+    const dateLabel=d=>d.replace('-','年').replace('-','月')+'日';
+    body.innerHTML='<div class="album-hero"><span class="pet-archive-preview">'+characterHtml(false,p,'front',stage)+'</span><div><strong>'+safeText(p.name)+'</strong><small>'+STAGE_NAMES[stage]+'・'+(archived?'図鑑に保存済み':'現在の相棒')+'</small><small>月次報酬台帳 '+m.rows.length+'か月分</small></div></div>'+
+      '<h3>思い出</h3>'+(m.events.length?'<div class="album-timeline">'+m.events.map(e=>'<div class="album-event"><span class="pet-archive-preview">'+characterHtml(false,p,'front',e.stage)+'</span><div><strong>'+e.label+'</strong><small>'+dateLabel(e.date)+'</small></div></div>').join('')+'</div>':'<p class="muted">日付の記録はまだありません。</p>')+
+      '<p class="muted">'+(unavailable?'成長日の読込ができませんでした。再確認してください。':'日付が記録されている思い出のみ表示します。')+'</p><h3>記念カード・実績</h3><div class="album-medals">'+card('★','実収支プラス',m.black.length,m.black)+card('✧','節約の達成',m.saved.length,m.saved)+card('❖','節約水準の維持',m.maintained.length,m.maintained)+'</div>'+
+      '<h3>月ごとの記録</h3>'+(m.rows.length?'<div class="album-months">'+m.rows.map(r=>'<details><summary><strong>'+monthLabel(r.month)+'</strong><span>'+r.points.toLocaleString('ja-JP')+' pt</span></summary><p>'+([...(r.bonus?['実収支プラス']:[]),...r.items.map(i=>safeText(i.category)+(i.kind==='maintain'?'・維持':'・節約'))].join(' ／ ')||'現在の台帳に成果の記録なし')+'</p></details>').join('')+'</div>':'<p class="muted">月次報酬が記録されるとここに並びます。</p>')+
+      '<p class="muted">既存の報酬台帳に基づく記念表示です。報酬再判定で実績は変わります。記録月数は月末確定の保証ではありません。追加のポイント・コインや家具は獲得しません。</p>';
+  }
   function renderArchives(){
     if(!$('petArchiveList'))return;
     if(!state.collection.length){
@@ -774,6 +819,7 @@
       renderCompanionChoices();
       renderStarterGallery();
       renderArchives();
+      void renderAlbum();
       speak(moodMessage());
       if($('petStartMonth'))$('petStartMonth').textContent=active()?.startedMonth||'-';
       if($('petCategoryOptions'))$('petCategoryOptions').innerHTML=CATEGORY_LIST.map(cat=>
@@ -920,6 +966,8 @@
       state.categories=CATEGORY_LIST.filter(k=>k===cat?input.checked:state.categories.includes(k));
       void persist();
     });
+    if($('petAlbum'))$('petAlbum').addEventListener('toggle',()=>{if(state&&!dataReplacing)void renderAlbum();});
+    if($('petAlbumOwner'))$('petAlbumOwner').onchange=e=>{albumSelected=e.target.value;void renderAlbum();};
     if($('petRecalculate'))$('petRecalculate').onclick=()=>void rebuildRewards();
     if($('petRefresh'))$('petRefresh').onclick=()=>void render();
     if($('petPreviewFront'))$('petPreviewFront').onclick=()=>{starterPreviewFacing='front';renderStarterGallery();};
