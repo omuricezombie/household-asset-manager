@@ -44,7 +44,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ham-growth-stable"
           git archive 58fd3da6cc7b7766bc988eead694d5310c5ba3bc | tar -x -C "$RUNNER_TEMP/ham-growth-stable"
           cd "$RUNNER_TEMP/ham-growth-stable"
-          python tests/pet_room_static_qa.py
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-challenge-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0256_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: python tests/build_growth_standalone.py
