@@ -46,6 +46,13 @@ jobs:
           cd "$RUNNER_TEMP/ham-growth-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-challenge-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0256_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.57 album provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-album-stable"
+          git archive c52faa8ce9b4238acb5c8d9811659a10781ae5d9 | tar -x -C "$RUNNER_TEMP/ham-album-stable"
+          cd "$RUNNER_TEMP/ham-album-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-growth-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0257_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: python tests/build_growth_standalone.py
       - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
@@ -71,16 +78,25 @@ jobs:
       - run: python tests/growth_choice_browser_qa.py
       - run: python tests/build_album.py
       - run: python tests/qa_album.py
+      - run: python tests/build_rename_r1.py
+      - run: python tests/qa_rename_r1.py
+      - run: node tests/qa_rename_db_mock.cjs
+      - run: python tests/qa_rename_idb.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: album-v0257-qa
+          name: rename-v0258c1-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
             AI_QA_0255*.json
             AI_QA_0256*.json
             AI_QA_0257*.json
+            AI_QA_0258c1*.json
+            artifacts/rename_qa.json
+            artifacts/rename_db_mock.json
+            artifacts/rename_idb_qa.json
+            artifacts/rename_320.png
             artifacts/album_qa.json
             artifacts/album_current.png
             artifacts/album_archived.png

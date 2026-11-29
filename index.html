@@ -6,20 +6,20 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0257">
-  <link rel="stylesheet" href="pet-game.css?v=0257">
-  <link rel="stylesheet" href="pet-hq.css?v=0257">
-  <link rel="stylesheet" href="pet-brush.css?v=0257">
-  <link rel="stylesheet" href="pet-ball.css?v=0257">
-  <link rel="stylesheet" href="pet-sleep.css?v=0257">
-  <link rel="stylesheet" href="pet-teen.css?v=0257">
-  <link rel="stylesheet" href="pet-room.css?v=0257">
+  <link rel="stylesheet" href="styles.css?v=0258c1">
+  <link rel="stylesheet" href="pet-game.css?v=0258c1">
+  <link rel="stylesheet" href="pet-hq.css?v=0258c1">
+  <link rel="stylesheet" href="pet-brush.css?v=0258c1">
+  <link rel="stylesheet" href="pet-ball.css?v=0258c1">
+  <link rel="stylesheet" href="pet-sleep.css?v=0258c1">
+  <link rel="stylesheet" href="pet-teen.css?v=0258c1">
+  <link rel="stylesheet" href="pet-room.css?v=0258c1">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.57</p>
+      <p class="sub">v0.2.58-candidate.1</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -373,11 +373,15 @@
         <div id="petChooser" class="hidden">
           <h3>最初の相棒を選ぶ</h3>
           <p class="muted">5タイプから1匹を選びます。途中でタイプを変更したいときは育成をやり直します。過去の月次報酬は再取得できません。</p>
-          <label for="petNameInput">名前（任意）<input id="petNameInput" maxlength="30" placeholder="あとから変えない相棒の名前"></label>
+          <label for="petNameInput">名前（任意）<input id="petNameInput" maxlength="30" placeholder="相棒の名前（あとから変更できます）"></label>
           <div id="petTypeChoices" class="pet-type-choices"></div>
         </div>
         <div id="petActiveArea" class="hidden">
-        <p id="petCurrentType" class="pet-current-type"></p>
+        <div class="pet-name-row"><p id="petCurrentType" class="pet-current-type"></p><button type="button" id="petRenameOpen" class="text-btn" aria-expanded="false" aria-controls="petRenameForm">名前変更</button></div>
+        <form id="petRenameForm" class="pet-rename-form hidden" autocomplete="off">
+          <label for="petRenameInput">相棒の名前（30文字まで）<input id="petRenameInput" maxlength="30" required></label>
+          <div class="pet-rename-buttons"><button type="submit" id="petRenameSave" class="primary">保存</button><button type="button" id="petRenameCancel">キャンセル</button></div>
+        </form><p id="petRenameStatus" class="muted pet-rename-status" role="status"></p>
         <div class="pet-care-zone"><div class="pet-game-dashboard">
           <div class="pet-score-card"><span>家計の成長</span><strong id="petLevel">Lv. 1</strong><div class="pet-meter"><i id="petProgressBar"></i></div><span id="petScore">0 pt</span> <span id="petProgressText"></span></div>
           <div class="pet-score-card"><span>愛情度</span><strong id="petAffection">0/100</strong><div class="pet-meter pet-heart"><i id="petAffectionBar"></i></div><span>性格：<b id="petPersonality">まだ探検中</b></span></div>
@@ -492,17 +496,17 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="db.js?v=0257"></script>
-  <script src="dcard-import.js?v=0257"></script>
-  <script src="analysis.js?v=0257"></script>
-  <script src="pet-art.js?v=0257"></script>
-  <script src="pet-illustration.js?v=0257"></script>
-  <script src="sleep-controller.js?v=0257"></script>
-  <script src="teen-art-data.js?v=0257"></script>
-  <script src="pet-teen.js?v=0257"></script>
-  <script src="pet-game.js?v=0257"></script>
-  <script src="pet-room-store.js?v=0257"></script>
-  <script src="pet-room.js?v=0257"></script>
-  <script src="app.js?v=0257"></script>
+  <script src="db.js?v=0258c1"></script>
+  <script src="dcard-import.js?v=0258c1"></script>
+  <script src="analysis.js?v=0258c1"></script>
+  <script src="pet-art.js?v=0258c1"></script>
+  <script src="pet-illustration.js?v=0258c1"></script>
+  <script src="sleep-controller.js?v=0258c1"></script>
+  <script src="teen-art-data.js?v=0258c1"></script>
+  <script src="pet-teen.js?v=0258c1"></script>
+  <script src="pet-game.js?v=0258c1"></script>
+  <script src="pet-room-store.js?v=0258c1"></script>
+  <script src="pet-room.js?v=0258c1"></script>
+  <script src="app.js?v=0258c1"></script>
 </body>
 </html>
