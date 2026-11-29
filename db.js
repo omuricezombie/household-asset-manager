@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.55';
+  const APP_VERSION='0.2.56-candidate.1';
   const SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
   const DB_VERSION=1;
@@ -64,6 +64,32 @@
     }catch(e){tx.abort();await done.catch(()=>{});throw e;}
     await done;
   }
+  // A separate settings key survives old petGameStateV1 normalization during rollback.
+  const GROWTH_PREFIX='petGrowthStageV1:';
+  function validPetGrowth(value){
+    return value&&value.version===1&&['baby','teen','adult'].includes(value.stage)&&typeof value.deferred==='boolean'&&
+      ['teenAt','adultAt'].every(k=>value[k]===null||(typeof value[k]==='string'&&Number.isFinite(Date.parse(value[k]))));
+  }
+  async function comparePetGrowth(id,expected,value,minPoints=0){
+    if(typeof id!=='string'||!id||!validPetGrowth(value)||!Number.isFinite(minPoints)||minPoints<0)throw new Error('成長設定が不正です。');
+    const tx=ensure().transaction('settings','readwrite'),done=txP(tx),s=tx.objectStore('settings'),key=GROWTH_PREFIX+id;
+    done.catch(()=>{});
+    try{
+      const [old,petRow]=await Promise.all([reqP(s.get(key)),reqP(s.get('petGameStateV1'))]);
+      const data=petRow?.value;
+      const owner=String(data?.activePet?.id||'');
+      const legacy=!!data&&!(Number(data.version)>=2)&&id==='legacy-companion'&&!owner;
+      if(owner!==id&&!legacy)throw new Error('相棒が変更されました。');
+      if(stableStringify(old?.value??null)!==stableStringify(expected??null))throw new Error('他の画面で成長設定が変更されました。');
+      const stages=['baby','teen','adult'];
+      if(expected&&(!validPetGrowth(expected)||stages.indexOf(value.stage)<stages.indexOf(expected.stage)||stages.indexOf(value.stage)>stages.indexOf(expected.stage)+1))throw new Error('成長段階が不正です。');
+      const threshold=expected&&value.stage!==expected.stage?(value.stage==='teen'?250:1000):minPoints;
+      const points=Object.values(data?.awards||{}).reduce((sum,a)=>sum+((a?.petId===id||legacy)?Math.max(0,Math.min(1000000,Number(a?.points)||0)):0),0);
+      if(points<threshold)throw new Error('成長条件を満たしていません。');
+      s.put({key,value});
+    }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
+    await done;
+  }
   async function bulkDelete(name,keys){if(!keys.length)return;const tx=ensure().transaction(name,'readwrite');const s=tx.objectStore(name);keys.forEach(k=>s.delete(k));await txP(tx);}
 
   async function seed(){
@@ -104,6 +130,11 @@
     for(const s of STORES) if(Number(p.counts?.[s])!==p.stores[s].length) throw new Error(`${s} の件数が一致しません。`);
     const hash=await sha256Text(stableStringify(p.stores));
     if(hash!==p.integrity?.dataHash) throw new Error('バックアップの整合性確認に失敗しました。');
+    const growthKeys=new Set();
+    for(const row of p.stores.settings){if(typeof row?.key==='string'&&row.key.startsWith(GROWTH_PREFIX)){
+      if(row.key.length===GROWTH_PREFIX.length||growthKeys.has(row.key)||!validPetGrowth(row.value))throw new Error('成長設定が不正です。');
+      growthKeys.add(row.key);
+    }}
     const roomRows=p.stores.settings.filter(row=>row?.key==='petRoomRewardsV1');
     if(roomRows.length>1)throw new Error('家具設定が重複しています。');
     if(roomRows.length&&global.PetRoomStore)global.PetRoomStore.validateSetting(roomRows[0]);
@@ -121,5 +152,5 @@
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,comparePetGrowth,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
 })(window);

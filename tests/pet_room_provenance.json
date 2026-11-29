@@ -1,18 +1,16 @@
 {
-  "base_commit": "30f75032753f1b1d5bf5687f122d597aa2897a0e",
-  "approved_trial_zip_sha256": "2becd32f1a6bae3934062c33e56bb6467dc5c197c0091907f9a4565a5c2182ed",
+  "base_commit": "76a6b3fa0aa578b6df0acea8e3a19bcbb8dd355d",
+  "approved_trial_zip_sha256": "abca07059b8aea1348aa6c67b65cdedd9134b03c6a7d0e28e10c51c0d68a32c3",
   "approved_runtime_delta": {
-    "db.js": "4ddfe5a7d54c46770aa8750cb5079121d07174069989bbcc2b625d5e3194e829",
-    "index.html": "aedc7c93091e2e08eb6bb268fb9a6e2f3555ff5a7b92ec1bfad0700222aacb1b",
-    "pet-game.css": "804573f2b3b8d017d439dffdc9ad145f2a64dc21dbdec844c3e95f80193eb8c1",
-    "pet-game.js": "5c1abe94b839992d98ef7355398fc2adc8d1a76d3ad273da93265ca06c2f38bd",
-    "pet-illustration.js": "fe6e966d1ef084440c46ccae57a16d0f45125198e9aaa4c9114ccf64fa8e603c",
-    "pet-room.js": "25e63d26ee38f33c6387b7571025fa98d03b9242e7b2f0d38e63330521096d3d",
-    "pet-sleep.css": "1a31981f46ade00bf73fa1af1404f3429913bb9219f714c9c4e2eebc2fc318ae",
-    "pet-teen.css": "a6fb70ad712533a0400ead53e0f42699d204d9722d64a9a5b14710cb9c8fba58",
-    "pet-teen.js": "a189c20093f039289467132f64aa85431d278f342f988aaf6aee0c11c911ab3b",
-    "service-worker.js": "751895b6445745d8a653f02f25cddd5168c32006808775d882919c70b315654c"
+    "pet-sleep.css": "25fac05638dc6f06f1ca4be4bd1b8e907761ea5e420a60a126f9fbf5c1c5dcbb",
+    "pet-teen.js": "7cf668d2726dab30064ebc78496c17f4520b9b74b70c710bcc5f7e93abe9c63f",
+    "service-worker.js": "b12ac8152b88a2d55909d20aaf5e8dc4c17dbe7777e2f44467150a236d7e3eaf",
+    "db.js": "11aa6b44bdcee0b1b100f320d07090cb178ed50c8fb6373fa44876c67d904b3e",
+    "pet-game.js": "25d8f41d621267fe229edf46c24dab2dabb43cebf0daa556fa23ec9f6089443c",
+    "pet-teen.css": "8fcf25f6bf9c7873525c6f9d2b02888d6db152ce67c305c5012ce1f6839bdde8",
+    "index.html": "f168b72705c52bc3b9fd81eb08892d617bec3caeb0e83bc1d1c4c5521699cd65",
+    "pet-game.css": "17ea2453e7de88eeecc7a953a5eb98e5febfebcd8c8828c845617c7da71bd829",
+    "pet-illustration.js": "7e1f2007cfcc7c9e590f65add6e97ff13f255f978d34d46373dcff7136d76e19"
   },
-  "qa_fixture_sha256": "8ff0805c8c754f93cc885f633fbba7c7e61221df9f916ace783a1afbc1796f7a",
-  "human_qa_approved_commit": "a9b985460a6ce52606315cd851851b48470dcea5"
+  "qa_fixture_sha256": "4fbd69ab45da7a495c1f81a4b0d64a2776068cd90aad2eaef4257cbcc3f198e3"
 }
