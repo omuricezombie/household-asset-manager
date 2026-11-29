@@ -27,6 +27,7 @@
   let state=null, navigate=null, current='home', mood='idle', redrawBusy=false, rerender=false;
   let visitTimer=null, lastVisit=0, actionTimer=null, facingTimer=null, faceStep=0, saveChain=Promise.resolve(), initialized=false;
   let dataReplacing=false, dataEpoch=0;
+  let renameOwner=null, renamePending=null;
   let visualAction='', actionSequence=0, teenAction='', teenActionStarted=0; // transient rendering only; never persisted
   let homePosition=null;
   // One transient sleep state shared by Home and the room. Never persisted.
@@ -233,8 +234,12 @@
   }
   function persist(){
     if(dataReplacing)return Promise.resolve();
-    const snapshot=JSON.parse(JSON.stringify(state));
-    saveChain=saveChain.catch(()=>{}).then(()=>DB.put('settings',{key:KEY,value:snapshot}));
+    const snapshot=JSON.parse(JSON.stringify(state)),rename=renamePending;
+    saveChain=saveChain.catch(()=>{}).then(()=>{
+      // Any snapshot enqueued during a name transaction adopts the name only if it committed.
+      if(rename?.committed){for(const p of [snapshot.activePet,...snapshot.collection])if(p?.id===rename.id)p.name=rename.name;}
+      return DB.put('settings',{key:KEY,value:snapshot},{preservePetNames:true});
+    });
     return saveChain;
   }
   async function flushCompanionSave(){await saveChain;}
@@ -242,7 +247,7 @@
   // Restore/reset must not leave a pre-restore companion in memory or allow stale async reward reads to save it.
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
-    dataReplacing=true;dataEpoch++;clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
+    dataReplacing=true;dataEpoch++;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
     clearSleep();HAM.PetTeen?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
@@ -277,7 +282,7 @@
     if(dataReplacing)return;
     const epoch=dataEpoch;
     state.enabled=!!flag;
-    if(!flag){clearAlbum();clearSleep();HAM.PetTeen?.stop();}
+    if(!flag){closeRename();clearAlbum();clearSleep();HAM.PetTeen?.stop();}
     // No companion is created just by switching the optional game ON.
     setVisible();
     await persist();
@@ -627,7 +632,7 @@
     await render();
   }
   async function restartPet(){
-    if(dataReplacing||growthBusy||!active())return;
+    if(dataReplacing||growthBusy||renamePending||!active())return;
     if(!confirm('育成中の相棒とお別れして、最初から育て直しますか？ この子の愛情度・個性は保存されません。過去の月次報酬や図鑑は残り、同じ月の報酬は再取得できません。'))return;
     clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
     hideVisitor();stopFacing();
@@ -635,13 +640,53 @@
   }
   async function archivePet(){
     const p=active();
-    if(dataReplacing||growthBusy||!growthReady||!p||petStage()!=='adult')return;
+    if(dataReplacing||growthBusy||renamePending||!growthReady||!p||petStage()!=='adult')return;
     if(!confirm('成長した相棒を図鑑に保存して、新しい相棒を迎えられる状態にしますか？ 保存後はこの子との育成を続けられません。'))return;
     state.collection.push({...JSON.parse(JSON.stringify(p)),earnedPoints:petPoints(),
       finalLevel:level(),completedAt:DB.now(),finalPersonality:personality().name});
     clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
     hideVisitor();stopFacing();
     await persist();await render();
+  }
+  function closeRename(clearStatus=true){
+    renameOwner=null;const form=$('petRenameForm'),input=$('petRenameInput'),button=$('petRenameOpen');
+    if(form)form.classList.add('hidden');if(input)input.value='';if(button)button.setAttribute('aria-expanded','false');
+    if(clearStatus&&$('petRenameStatus'))$('petRenameStatus').textContent='';
+  }
+  function renderRename(){
+    const p=active(),busy=!!renamePending;
+    if(renameOwner&&renameOwner!==p?.id)closeRename();
+    for(const id of ['petRenameOpen','petRenameInput','petRenameSave','petRenameCancel'])if($(id))$(id).disabled=!p||busy;
+    // Do not permit a lifecycle change during the single pending name write.
+    for(const id of ['petArchive','petRestart'])if($(id))$(id).disabled=busy;
+  }
+  function openRename(){
+    const p=active(),form=$('petRenameForm'),input=$('petRenameInput');if(!p||!form||!input||renamePending||dataReplacing)return;
+    if(renameOwner===p.id&&!form.classList.contains('hidden')){closeRename();return;}
+    renameOwner=p.id;input.value=p.name;form.classList.remove('hidden');$('petRenameOpen').setAttribute('aria-expanded','true');$('petRenameStatus').textContent='';renderRename();input.focus();
+  }
+  async function saveRename(){
+    const p=active(),input=$('petRenameInput'),status=$('petRenameStatus'),epoch=dataEpoch;
+    if(!p||!input||!status||renameOwner!==p.id||renamePending||dataReplacing||!state.enabled)return;
+    const name=input.value.trim();if(!name||name.length>30){status.textContent='名前を1〜30文字で入力してください。';return;}
+    if(name===p.name){closeRename(false);status.textContent='名前は変更されていません。';return;}
+    const op={id:p.id,name,committed:false};renamePending=op;renderRename();status.textContent='保存中…';
+    const expected=p.name;
+    const job=saveChain.catch(()=>{}).then(async()=>{
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==op.id)throw new Error('相棒が変更されました。');
+      await DB.comparePetName(op.id,expected,name,normalize);
+      op.committed=true;if(active()?.id===op.id)active().name=name;
+    });
+    // Restore/backup waits for the operation; a rejected name write does not poison the general queue.
+    saveChain=job.catch(()=>{});
+    try{
+      await job;if(epoch!==dataEpoch||dataReplacing||active()?.id!==op.id)return;
+      closeRename(false);status.textContent='名前を保存しました。';
+      renderCompanionChoices();
+      for(const host of [$('petAvatar'),$('petVisitor')])host?.querySelector('.pet-character')?.setAttribute('aria-label',name);
+      void renderAlbum();
+    }catch(err){if(epoch===dataEpoch&&!dataReplacing&&active()?.id===op.id){status.textContent='名前を保存できませんでした。別画面で変更された場合は再読み込みしてください。';console.warn('Pet name save failed',err);}}
+    finally{if(renamePending===op)renamePending=null;renderRename();}
   }
   function renderCompanionChoices(){
     const p=active();
@@ -652,6 +697,7 @@
     if($('petRecalculate'))$('petRecalculate').disabled=!p;
     if($('petCurrentType'))$('petCurrentType').textContent=p?
       p.name+'｜'+PET_TYPES.find(x=>x.id===p.type).label+'｜'+({baby:'幼体',teen:'中間体',adult:'成体'})[petStage()]:'';
+    renderRename();
     if($('petTypeChoices'))$('petTypeChoices').innerHTML=p?'':PET_TYPES.map(t=>
       '<button type="button" class="pet-choice" data-pet-type="'+t.id+'">'+
       '<span class="pet-choice-preview">'+characterHtml(false,{type:t.id,name:t.label,traits:{pet:0,food:0,play:0,calm:0},affection:0},'front')+'</span>'+
@@ -937,7 +983,7 @@
   function onScreen(name){
     if(name!==current&&(visualAction==='ball'||(petStage()==='teen'&&teenAction))){clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;paintCharacter();}
     // Navigation is not a touch. Preserve the same controller and remaining time.
-    if(name!==current&&current==='pet')sleepQueued=null;
+    if(name!==current&&current==='pet'){sleepQueued=null;closeRename();}
     current=name;
     HAM.PetRoom?.onScreen(name);
     if(name==='pet'){hideVisitor();paintCharacter();void render();}
@@ -976,6 +1022,9 @@
       const b=e.target.closest('[data-pet-type]');
       if(b)void choosePet(b.dataset.petType);
     });
+    if($('petRenameOpen'))$('petRenameOpen').onclick=openRename;
+    if($('petRenameCancel'))$('petRenameCancel').onclick=()=>{closeRename();$('petRenameOpen').focus();};
+    if($('petRenameForm'))$('petRenameForm').onsubmit=e=>{e.preventDefault();void saveRename();};
     if($('petRestart'))$('petRestart').onclick=()=>void restartPet();
     if($('petArchive'))$('petArchive').onclick=()=>void archivePet();
     if($('petGrowthAdvance'))$('petGrowthAdvance').onclick=()=>void changeGrowth(true);

@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.57';
+  const APP_VERSION='0.2.58';
   const SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
   const DB_VERSION=1;
@@ -44,7 +44,26 @@
   function store(name,mode='readonly'){return ensure().transaction(name,mode).objectStore(name);}
   function get(name,key){return reqP(store(name).get(key));}
   function getAll(name){return reqP(store(name).getAll());}
-  function put(name,value){return reqP(store(name,'readwrite').put(value));}
+  function put(name,value,options){
+    if(options?.preservePetNames===true&&name==='settings'&&value?.key==='petGameStateV1')return putPetSnapshot(value);
+    return reqP(store(name,'readwrite').put(value));
+  }
+  // Only ordinary pet snapshots use this guard. Restore, reset and explicit naming keep their original paths.
+  // A queued or other-tab snapshot can update affection etc., but cannot rename an existing individual.
+  async function putPetSnapshot(row){
+    const tx=ensure().transaction('settings','readwrite'),done=txP(tx),s=tx.objectStore('settings');done.catch(()=>{});
+    try{
+      const stored=await reqP(s.get('petGameStateV1')),raw=stored?.value;
+      const names=new Map();
+      for(const p of [raw?.activePet,...(Array.isArray(raw?.collection)?raw.collection:[])]){
+        if(typeof p?.id==='string'&&typeof p.name==='string'&&p.name===p.name.trim()&&p.name.length>0&&p.name.length<=30)names.set(p.id,p.name);
+      }
+      const value=JSON.parse(JSON.stringify(row.value));
+      for(const p of [value.activePet,...(Array.isArray(value.collection)?value.collection:[])])if(p&&names.has(p.id))p.name=names.get(p.id);
+      s.put({...row,value});
+    }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
+    await done;return row.key;
+  }
   function del(name,key){return reqP(store(name,'readwrite').delete(key));}
   function clear(name){return reqP(store(name,'readwrite').clear());}
   function getAllByIndex(name,indexName,key){return reqP(store(name).index(indexName).getAll(key));}
@@ -87,6 +106,22 @@
       const points=Object.values(data?.awards||{}).reduce((sum,a)=>sum+((a?.petId===id||legacy)?Math.max(0,Math.min(1000000,Number(a?.points)||0)):0),0);
       if(points<threshold)throw new Error('成長条件を満たしていません。');
       s.put({key,value});
+    }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
+    await done;
+  }
+  // Naming is an atomic, compare-and-update of the existing individual, not a new setting.
+  async function comparePetName(id,expected,name,normalizeState){
+    if(typeof id!=='string'||!id||typeof expected!=='string'||typeof name!=='string'||name!==name.trim()||!name||name.length>30||typeof normalizeState!=='function')throw new Error('名前が不正です。');
+    const tx=ensure().transaction('settings','readwrite'),done=txP(tx),s=tx.objectStore('settings');done.catch(()=>{});
+    try{
+      const row=await reqP(s.get('petGameStateV1')),raw=row?.value;
+      const normalized=normalizeState(raw),pet=normalized?.activePet;
+      if(!normalized?.enabled||!pet||pet.id!==id||pet.name!==expected)throw new Error('相棒または名前が変更されました。');
+      // Preserve every existing field in v2; use the established normalization only for a legacy individual.
+      let value;
+      if(Number(raw?.version)>=2){if(raw?.activePet?.id!==id)throw new Error('相棒が変更されました。');value={...raw,activePet:{...raw.activePet,name}};}
+      else{value={...normalized,activePet:{...pet,name}};}
+      s.put({...row,key:'petGameStateV1',value});
     }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
     await done;
   }
@@ -152,5 +187,5 @@
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,comparePetGrowth,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,comparePetGrowth,comparePetName,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
 })(window);
