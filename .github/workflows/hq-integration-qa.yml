@@ -85,14 +85,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rename-v0258c1-qa
+          name: rename-v0258-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
             AI_QA_0255*.json
             AI_QA_0256*.json
             AI_QA_0257*.json
-            AI_QA_0258c1*.json
+            AI_QA_0258*.json
             artifacts/rename_qa.json
             artifacts/rename_db_mock.json
             artifacts/rename_idb_qa.json

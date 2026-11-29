@@ -2,16 +2,17 @@
   "base_commit": "c52faa8ce9b4238acb5c8d9811659a10781ae5d9",
   "approved_trial_zip_sha256": "61b5553ec94073b6348de723d60fe57062f690c24cbf00076585f165df1f7e06",
   "approved_runtime_delta": {
-    "db.js": "fc78a1b33e90d4900d469de8cb83d343ff0cc09b5f9255aab8652364832ebcc6",
-    "index.html": "7e844cc0613780653372fac06368f6fd11d9a477537398c982e342b446212a77",
-    "pet-game.css": "8e195e7f6560b7e5a9614af13a54e546eb6c996a8fea4264e5b4d67ccf096f19",
+    "db.js": "0951ce42c8940ae110fa2d8f1186315a4b1dc4f69ce8f5b396803edec0341437",
+    "index.html": "ca7246ddc0a1f362207aab59884c21e41d233a1b1c31ec48481641657f49848a",
+    "pet-game.css": "81b205056685554dc8d696b3670cd8f2df9b53791fc640e1e5a0496002903872",
     "pet-game.js": "f5e8eed41bfa6c1dc1e2d55f4898bc57089f6e1bf2a845abca7b50498073c063",
-    "pet-illustration.js": "964f26214c0639c4bd26b8888400cfff754a96e0b78b1404f648c0f978fe35cd",
-    "pet-sleep.css": "2b32a95756950dca8bcf82d56f4a354970797fbbb42f5b0f4f31854789a04b0d",
-    "pet-teen.css": "a8930e66df71d401378617a4668bc2dd184a2c555419a41e09439c12b199e504",
-    "pet-teen.js": "451161f6ec32870c2ba1c29c43d939ed4feef430414b4276126f39affbb8a6e9",
-    "service-worker.js": "8904a36ce32b5e85c09676bd6d7f6d03b327cb240cc0e90a26e2b4ee8e64eecf"
+    "pet-illustration.js": "92a62af264d3c053d044f3e1d936539971d2abc9fbdae6f5aa88798032583bd5",
+    "pet-sleep.css": "aed73323a95f414fee82ad738364c430ffa022dcafd28abf79e9d9f621b66de6",
+    "pet-teen.css": "c93b4a0d3efc57afd01e8ae5afe84ce9c16987ba1313c00dafbbe3550f96fbc6",
+    "pet-teen.js": "514e65ac5d74ee0d4f351a32cbef41ac7d2d760e3f14f91c20cec319c8ed94eb",
+    "service-worker.js": "7621d04a32365fc07c314907f0b26501979899fea1152fb761ee881b22b79f4c"
   },
-  "qa_fixture_sha256": "8f38001efa81b6a2f1315e8f8e6ebb57ce8eaa171d53e08148afa12282f72b43",
-  "human_qa_approved_scope": "rename r1 UI approved; ordinary snapshot name preservation added for integration"
+  "qa_fixture_sha256": "14235b18de400581da46d03c22c076f655aa8a18e0b2c715d3fa729ac4415a9f",
+  "human_qa_approved_scope": "rename r1 and integrated candidate.1 actual app representative save/reload approved",
+  "approved_candidate_commit": "c0a375c783965fe27af2b80bd3e9c424e8d19bd6"
 }

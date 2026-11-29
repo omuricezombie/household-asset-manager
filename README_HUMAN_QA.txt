@@ -1,3 +1,9 @@
+v0.2.58 正式版 本番確認
+候補版代表Human QA・全CI4293/4293合格。版表示、既存相棒・家計データ、名前変更（必要なら）・再読込後の保持、アルバム反映を代表確認。
+https://omuricezombie.github.io/household-asset-manager/?v=0258
+サイトデータ削除・再インストール不要。rollback基点 v0.2.57。
+
+--- 以下は過去の確認履歴 ---
 v0.2.57 正式版 本番確認
 候補版代表Human QA・CI 3859/3859合格。版表示、既存データ、相棒部屋のアルバム、通常のホーム・部屋の動作を代表確認。未記録の成果は無理に発生させない。
 https://omuricezombie.github.io/household-asset-manager/?v=0257
