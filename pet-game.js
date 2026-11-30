@@ -1,0 +1,1050 @@
+/* Optional local-only pet game. Never mutates transactions or finance calculations. */
+(function(global){
+  'use strict';
+  const HAM=global.HAM, DB=HAM.DB, A=HAM.Analysis;
+  const KEY='petGameStateV1', DAILY_CAP=10, MATURITY_LEVEL=6;
+  let growthOwner=null,growthRecord=null,growthReady=false,growthError='',growthBusy=false,growthOpen=false,growthSignature='';
+  const GROWTH_PREFIX='petGrowthStageV1:',STAGE_NAMES={baby:'幼体',teen:'中間体',adult:'成体'};
+  let starterPreviewFacing='front'; // local UI-only control; never written to settings
+  const PET_TYPES=[{id:'animal',label:'動物風',hint:'人なつっこい小動物'},{id:'fantasy',label:'架空の生き物',hint:'不思議な耳と小さな翼'},{id:'fairy',label:'妖精風',hint:'羽と光をまとった子'},{id:'yokai',label:'妖怪',hint:'少し不思議で愛嬌たっぷり'},{id:'dino',label:'恐竜',hint:'小さなトゲと大きなしっぽ'}];
+  const CATEGORY_LIST=['食費','日用品','衣料費','交通費','通信・光熱費','サブスク','美容費','娯楽費','趣味費','漫画・本','リフレッシュ費','交際費','洗濯','貸本','家電','医療','教育費','仕送り','家賃','その他'];
+  const DEFAULT_CATEGORIES=['食費','日用品','衣料費','交通費','通信・光熱費','サブスク','美容費','娯楽費','趣味費','漫画・本','リフレッシュ費','交際費','洗濯','貸本'];
+  const LEVEL_THRESHOLDS=[0,100,250,450,700,1000,1400,1900,2500,3200,4000,5000];
+  const ACTIONS=[
+    {id:'pet',label:'なでる',icon:'♡',level:1,type:'pet',gain:2,reply:'うれしそうに目を細めた！'},
+    {id:'feed',label:'ごはん',icon:'●',level:1,type:'food',gain:2,reply:'おいしそうにもぐもぐしている。'},
+    {id:'rest',label:'見守る',icon:'☾',level:1,type:'calm',gain:1,reply:'安心したように、のんびりしている。'},
+    {id:'brush',label:'お手入れ',icon:'✧',level:2,type:'pet',gain:2,reply:'きれいにお手入れできた！'},
+    {id:'ball',label:'ボール',icon:'◯',level:2,type:'play',gain:3,reply:'ボールを追いかけて跳ね回った！'},
+    {id:'snack',label:'おやつ',icon:'✿',level:3,type:'food',gain:2,reply:'おやつに大喜び！'},
+    {id:'dance',label:'ダンス',icon:'♪',level:4,type:'play',gain:3,reply:'くるくる踊ってみせてくれた！'},
+    {id:'hide',label:'かくれんぼ',icon:'?',level:5,type:'play',gain:3,reply:'見つけた！ ちょっと得意げ。'},
+    {id:'blanket',label:'おふとん',icon:'☁',level:5,type:'calm',gain:1,reply:'ふかふかのおふとんで、うとうと。'},
+    {id:'feast',label:'ごちそう',icon:'★',level:6,type:'food',gain:2,reply:'特別なごちそうを味わっている。'},
+    {id:'fruit',label:'くだもの',icon:'♧',level:1,type:'food',gain:2,categories:['食費'],reply:'旬のくだものを食べてごきげん！'},
+    {id:'storybook',label:'絵本遊び',icon:'▣',level:1,type:'calm',gain:2,categories:['趣味費','漫画・本','娯楽費'],reply:'物語に夢中になっている。'}
+  ];
+  let state=null, navigate=null, current='home', mood='idle', redrawBusy=false, rerender=false;
+  let visitTimer=null, lastVisit=0, actionTimer=null, facingTimer=null, faceStep=0, saveChain=Promise.resolve(), initialized=false;
+  let dataReplacing=false, dataEpoch=0;
+  let renameOwner=null, renamePending=null;
+  let visualAction='', actionSequence=0, teenAction='', teenActionStarted=0; // transient rendering only; never persisted
+  let homePosition=null, adultReturn=null;
+  function rememberAdultFacing(){if(!adultAnimal()||adultReturn?.owner===active()?.id)return;const host=current==='home'?$('petVisitor'):$('petAvatar');adultReturn={owner:active()?.id,direction:host?.querySelector('.pet-character')?.dataset.facing||facing()};}
+  function restoreAdultFacing(){const saved=adultReturn;adultReturn=null;if(!saved||!adultAnimal()||saved.owner!==active()?.id)return;const d=saved.direction;faceStep=Math.max(0,FACING.indexOf(d));for(const host of [$('petAvatar'),$('petVisitor')]){const ch=host?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');if(ch?.dataset.type==='animal'&&ch.dataset.growth==='adult'&&art){changeTeenFacing(art,d);ch.dataset.facing=d;}}}
+  // One transient sleep state shared by Home and the room. Never persisted.
+  let sleepController=null,sleepOwner=null,sleepStage=null,sleepState='',sleepPaused=false,sleepQueued=null;
+  function adultAnimal(stage=petStage(),pet=active()){return stage==='adult'&&pet?.type==='animal';}
+  function liveStage(stage=petStage(),pet=active()){return stage==='teen'||adultAnimal(stage,pet);}
+  function animatedStage(stage=petStage(),pet=active()){return stage==='baby'||liveStage(stage,pet);}
+  function refreshTeen(){
+    const host=current==='pet'?$('petAvatar'):current==='home'?$('petVisitor'):null;
+    const ch=host?.querySelector('.pet-character');
+    if(dataReplacing||!state?.enabled||!active()||!liveStage()||ch?.dataset.growth!==petStage()||ch?.dataset.type!==active().type||document.hidden||document.body.classList.contains('app-locked')){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();return;}
+    const getState=()=>{const travelling=current==='pet'&&!!host.dataset.furnTravel;return {action:!travelling&&current==='pet'&&mood!=='idle'?teenAction:'',started:teenActionStarted,sequence:actionSequence,sleep:!travelling&&sleepState?sleepController?.snapshot():null,held:!!document.querySelector('#petVisitor.pet-home-held'),travelling};};
+    if(adultAnimal()){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.update(ch,getState);}
+    else {HAM.PetAdultAnimal?.stop();HAM.PetTeen?.update(ch,getState);}
+  }
+  function sleepEligible(){return !dataReplacing&&state?.enabled&&active()&&animatedStage();}
+  function sleepVisible(){return ['home','pet'].includes(current);}
+  function clearSleep(){
+    sleepController?.dispose();sleepController=null;sleepOwner=null;sleepStage=null;sleepState='';sleepPaused=false;sleepQueued=null;
+    for(const host of [$('petAvatar'),$('petVisitor')]){
+      const ch=host?.querySelector('.pet-character');
+      if(ch){delete ch.dataset.sleepState;delete ch.dataset.paused;}
+    }
+    updateHomeLabel();
+  }
+  function sleepBlocked(){return !sleepVisible()||document.hidden||document.body.classList.contains('app-locked')||!!document.querySelector('#petVisitor.pet-home-held');}
+  function syncSleep(){
+    if(current==='home'&&!dataReplacing&&state?.enabled&&active()&&!document.hidden&&!document.body.classList.contains('app-locked')){const visitor=$('petVisitor');if(visitor&&visitor.querySelector('.pet-character')?.dataset.growth!==petStage())maybeVisit('home');}
+    if(!sleepEligible()||mood!=='idle'){clearSleep();refreshTeen();return;}
+    if(sleepOwner!==active().id||sleepStage!==petStage())clearSleep();
+    if(current==='home'&&!document.hidden&&!document.body.classList.contains('app-locked')&&!$('petVisitor'))maybeVisit('home');
+    if(!sleepController){
+      if(sleepBlocked()){refreshTeen();return;}
+      sleepOwner=active().id;sleepStage=petStage();
+      sleepController=createSleepController({short:false,onChange:showSleep,canBedSequence:()=>window.__furnCanBedSequence?.()===true,isBedMoving:()=>HAM.PetRoom?.moving()===true});
+    }
+    if(sleepBlocked())sleepController.pause();else sleepController.resume();
+    refreshTeen();
+  }
+  function showSleep(snapshot){
+    if(!sleepEligible()||mood!=='idle'){clearSleep();return;}
+    const previous=sleepState;
+    if(!previous&&snapshot.state==='drowsy')rememberAdultFacing();
+    const roomChar=$('petAvatar')?.querySelector('.pet-character');
+    const phase=snapshot.bedPhase||'';
+    if(roomChar&&phase==='second'&&roomChar.dataset.furnSleepPhase!=='second'){delete roomChar.dataset.sleepState;void roomChar.offsetWidth;for(const node of roomChar.querySelectorAll('span'))void getComputedStyle(node).animationName;}
+    if(roomChar)roomChar.dataset.furnSleepPhase=phase;
+    sleepState=['drowsy','sleep','wake'].includes(snapshot.state)?snapshot.state:'';
+    sleepPaused=snapshot.paused;
+    if(sleepState)faceStep=0;else if(previous)restoreAdultFacing();
+    if(previous!==sleepState||sleepState){paintCharacter();paintHomeSleep();speak(moodMessage());}
+    window.__furnSleepChanged?.();
+    if(previous==='wake'&&!sleepState&&sleepQueued){
+      const id=sleepQueued;sleepQueued=null;
+      // Existing interaction remains the only path to affection/traits/save.
+      if(current==='pet'&&!sleepBlocked())void interact(id);
+    }
+  }
+  function touchCompanion(){
+    if(sleepState){sleepQueued=null;sleepController?.wakeOnly();return;}
+    void interact('pet');
+  }
+  const $=id=>document.getElementById(id);
+  const safeText=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const thisDay=()=>DB.ymd();
+  function fresh(){
+    return {version:2,enabled:false,startedMonth:null,activePet:null,collection:[],
+      awards:{},categories:DEFAULT_CATEGORIES.slice()};
+  }
+  function newPet(type){
+    if(!PET_TYPES.some(x=>x.id===type))throw new Error('不明なキャラクタータイプ');
+    return {id:DB.uid?DB.uid('pet'):'pet-'+Date.now()+'-'+Math.random().toString(36).slice(2),
+      type,name:PET_TYPES.find(x=>x.id===type).label+'の相棒',
+      startedMonth:DB.currentMonth(),bornAt:DB.now(),affection:0,
+      traits:{pet:0,food:0,play:0,calm:0},
+      daily:{date:'',used:0,traitsUsed:0},lastAction:null};
+  }
+  const cap=(value,max)=>Math.max(0,Math.min(max,Number(value)||0));
+  function normalizePet(p){
+    if(!p||typeof p!=='object')return null;
+    const type=PET_TYPES.some(x=>x.id===p.type)?p.type:'fantasy';
+    const traits={pet:0,food:0,play:0,calm:0};
+    for(const k of Object.keys(traits))traits[k]=cap(p.traits?.[k],10000);
+    return {id:String(p.id||('pet-'+Date.now())),type,
+      name:String(p.name||PET_TYPES.find(x=>x.id===type).label+'の相棒').slice(0,30),
+      startedMonth:/^\d{4}-\d{2}$/.test(String(p.startedMonth||''))?p.startedMonth:DB.currentMonth(),
+      bornAt:typeof p.bornAt==='string'?p.bornAt:'',affection:cap(p.affection,100),traits,
+      daily:{date:String(p.daily?.date||''),used:cap(p.daily?.used,DAILY_CAP),
+        traitsUsed:cap(p.daily?.traitsUsed,12)},lastAction:typeof p.lastAction==='string'?p.lastAction:null};
+  }
+  function normalize(value){
+    const s=fresh();
+    if(!value||typeof value!=='object')return s;
+    s.enabled=value.enabled===true;
+    if(/^\d{4}-\d{2}$/.test(String(value.startedMonth||'')))s.startedMonth=value.startedMonth;
+    if(Array.isArray(value.categories))s.categories=[...new Set(value.categories.filter(x=>CATEGORY_LIST.includes(x)))];
+    if(value.awards&&typeof value.awards==='object'&&!Array.isArray(value.awards)){
+      for(const [k,v] of Object.entries(value.awards)){
+        if(!/^\d{4}-\d{2}$/.test(k)||!v||typeof v!=='object')continue;
+        const items=Array.isArray(v.items)?v.items.filter(x=>x&&CATEGORY_LIST.includes(x.category)).map(x=>({
+          category:x.category,points:cap(x.points,100000),
+          target:cap(x.target,1000000000),best:cap(x.best==null?x.target:x.best,1000000000),
+          kind:x.kind==='maintain'?'maintain':'new'
+        })):[];
+        s.awards[k]={points:cap(v.points,1000000),bonus:cap(v.bonus,1000000),
+          items,earnedAt:String(v.earnedAt||''),petId:typeof v.petId==='string'?v.petId:null};
+      }
+    }
+    if(Number(value.version)>=2){
+      s.activePet=normalizePet(value.activePet);
+      s.collection=Array.isArray(value.collection)?value.collection.filter(x=>x&&typeof x==='object'&&PET_TYPES.some(t=>t.id===x.type)).map(x=>({
+        ...normalizePet(x),earnedPoints:cap(x.earnedPoints,100000000),
+        finalLevel:cap(x.finalLevel,1000),completedAt:String(x.completedAt||''),
+        finalPersonality:String(x.finalPersonality||'')
+      })):[];
+    }else{
+      // Preserve the actual candidate.1-3 companion and its awarded points.
+      if(s.startedMonth||cap(value.affection,100)>0||Object.keys(s.awards).length){
+        s.activePet=normalizePet({id:'legacy-companion',type:'fantasy',
+          startedMonth:s.startedMonth||DB.currentMonth(),bornAt:'',
+          affection:value.affection,traits:value.traits,daily:value.daily,lastAction:value.lastAction});
+        for(const reward of Object.values(s.awards))reward.petId=s.activePet.id;
+      }
+    }
+    return s;
+  }
+  function active(){return state?.activePet||null;}
+  function petPoints(pet=active()){
+    if(!pet)return 0;
+    return Object.values(state.awards).reduce((sum,a)=>sum+(a.petId===pet.id?cap(a.points,1000000):0),0);
+  }
+  function stageForLevel(lv){return lv>=MATURITY_LEVEL?'adult':lv>=3?'teen':'baby';}
+  function petStage(pet=active()){
+    if(!pet)return 'baby';
+    if(pet===active()&&growthOwner===pet.id&&growthRecord)return growthRecord.stage;
+    if(pet.completedAt)return 'adult';
+    return stageForLevel(level(petPoints(pet)));
+  }
+  const growthNext=()=>petStage()==='baby'?'teen':petStage()==='teen'?'adult':null;
+  const growthThreshold=stage=>stage==='teen'?250:1000;
+  function resetGrowth(){growthOwner=null;growthRecord=null;growthReady=false;growthError='';growthOpen=false;growthSignature='';}
+  async function loadGrowth(){
+    const p=active(),epoch=dataEpoch;
+    if(!p){resetGrowth();return true;}
+    if(growthOwner!==p.id){resetGrowth();growthOwner=p.id;growthRecord={version:1,stage:stageForLevel(level(petPoints(p))),deferred:false,teenAt:null,adultAt:null};}
+    try{
+      const row=await DB.get('settings',GROWTH_PREFIX+p.id);
+      if(epoch!==dataEpoch||active()?.id!==p.id)return false;
+      if(row){if(!DB.validPetGrowth(row.value))throw new Error('成長設定が不正です。');growthRecord=row.value;}
+      else {await DB.comparePetGrowth(p.id,null,growthRecord);}
+      if(epoch!==dataEpoch||active()?.id!==p.id)return false;
+      growthReady=true;growthError='';return true;
+    }catch(err){
+      if(epoch===dataEpoch&&active()?.id===p.id){growthReady=false;growthError='成長設定を読み込めませんでした。再確認してください。';console.error('Growth load failed',err);}
+      return false;
+    }
+  }
+  async function changeGrowth(advance){
+    const p=active(),next=growthNext(),epoch=dataEpoch;
+    if(dataReplacing||growthBusy||!growthReady||!p||!next||points()<growthThreshold(next))return;
+    growthBusy=true;renderGrowth();
+    const old=growthRecord;
+    const value={...old,deferred:!advance};
+    if(advance){value.stage=next;value[next==='teen'?'teenAt':'adultAt']=DB.now();value.deferred=next==='teen'&&points()>=1000;}
+    try{
+      await flushCompanionSave();
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==p.id)return;
+      // Queue the separate committed write with other companion saves, so restore waits for it.
+      const job=saveChain.catch(()=>{}).then(()=>DB.comparePetGrowth(p.id,old,value,growthThreshold(next)));
+      saveChain=job;await job;
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==p.id)return;
+      growthRecord=value;growthReady=true;growthError='';growthOpen=false;
+      if(advance){clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;faceStep=0;paintCharacter();syncSleep();setFacingTimer();}
+    }catch(err){
+      if(epoch===dataEpoch&&active()?.id===p.id){growthReady=false;growthOpen=false;growthError='成長設定を保存できませんでした。再確認してください。';console.error('Growth save failed',err);}
+      // Do not leave the general save queue permanently rejected by a growth-only failure.
+      saveChain=saveChain.catch(()=>{});
+    }finally{
+      growthBusy=false;
+      if(!dataReplacing&&epoch===dataEpoch){renderGrowth();renderStats();renderCompanionChoices();void renderAlbum();}
+    }
+  }
+  function renderGrowth(){
+    const panel=$('petGrowthPanel'),p=active();if(!panel)return;
+    const next=growthNext(),eligible=!!p&&!!next&&points()>=growthThreshold(next);
+    const show=!!p&&(!!growthError||(growthReady&&eligible));panel.classList.toggle('hidden',!show);if(!show){growthSignature='';return;}
+    const error=$('petGrowthError'),choices=$('petGrowthChoices'),reopen=$('petGrowthReopen');
+    error.textContent=growthError;$('petGrowthRetry').classList.toggle('hidden',!growthError);
+    const expanded=growthReady&&eligible&&(!growthRecord.deferred||growthOpen);
+    choices.classList.toggle('hidden',!expanded);reopen.classList.toggle('hidden',!growthReady||!eligible||expanded);
+    const label=STAGE_NAMES[next]||'';
+    $('petGrowthTitle').textContent=growthError?'成長設定の確認':expanded?label+'へ成長できるようになりました！':'今の姿で過ごしています';
+    $('petGrowthHint').textContent=growthError?'家計データは変更していません。':expanded?'今の姿のまま過ごすこともできます。成長後は元の姿には戻せません。':'成長ポイント・愛情度・コインは今までどおり。いつでも成長を選べます。';
+    $('petGrowthAdvance').textContent=label+'へ成長する';reopen.textContent=label+'への成長を確認する';
+    for(const id of ['petGrowthAdvance','petGrowthHold','petGrowthReopen','petGrowthRetry'])$(id).disabled=growthBusy;
+    const signature=expanded?p.id+':'+petStage()+':'+next:'';
+    if(signature!==growthSignature){growthSignature=signature;$('petGrowthPreview').innerHTML=expanded?[petStage(),next].map((stage,i)=>'<div><span class="pet-choice-preview">'+characterHtml(false,{...p},'front',stage)+'</span><small>'+(i?'成長後':'現在')+'・'+STAGE_NAMES[stage]+'</small></div>').join(''):'';}
+  }
+  function petPersonality(pet){
+    if(!pet)return {id:'curious',name:'まだ探検中'};
+    const sum=Object.values(pet.traits).reduce((a,b)=>a+b,0);
+    if(sum<3)return {id:'curious',name:'まだ探検中'};
+    const top=Object.keys(pet.traits).sort((a,b)=>pet.traits[b]-pet.traits[a])[0];
+    return {id:top,name:({pet:'甘えんぼ',food:'食いしんぼ',play:'元気いっぱい',calm:'のんびり'})[top]};
+  }
+  function activeRewardFor(categories,pet=active()){
+    return !!pet&&Object.values(state.awards).some(a=>a.petId===pet.id&&a.items.some(x=>categories.includes(x.category)));
+  }
+  function persist(){
+    if(dataReplacing)return Promise.resolve();
+    const snapshot=JSON.parse(JSON.stringify(state)),rename=renamePending;
+    saveChain=saveChain.catch(()=>{}).then(()=>{
+      // Any snapshot enqueued during a name transaction adopts the name only if it committed.
+      if(rename?.committed){for(const p of [snapshot.activePet,...snapshot.collection])if(p?.id===rename.id)p.name=rename.name;}
+      return DB.put('settings',{key:KEY,value:snapshot},{preservePetNames:true});
+    });
+    return saveChain;
+  }
+  async function flushCompanionSave(){await saveChain;}
+  async function flushPendingSave(){await saveChain;await HAM.PetRoom?.flush();}
+  // Restore/reset must not leave a pre-restore companion in memory or allow stale async reward reads to save it.
+  async function replaceStoredData(task){
+    if(dataReplacing)throw new Error('育成データ更新中です。');
+    dataReplacing=true;dataEpoch++;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
+    clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
+    try{
+      await flushPendingSave();
+      await task();
+    }finally{
+      // Fail closed if the restored settings cannot be read.
+      state=fresh();
+      try{
+        const stored=await DB.get('settings',KEY);
+        state=normalize(stored&&stored.value);
+        resetGrowth();await loadGrowth();
+      }finally{
+        saveChain=Promise.resolve();faceStep=0;starterPreviewFacing='front';
+        if($('petAvatar'))$('petAvatar').innerHTML='';
+        if($('petNameInput'))$('petNameInput').value='';
+        setVisible();dataReplacing=false;HAM.PetRoom?.resume();
+        if(current==='pet'&&!state.enabled&&navigate)await navigate('home');
+        else onScreen(current);
+      }
+    }
+  }
+  function setVisible(){
+    document.body.classList.toggle('pet-game-enabled',!!state.enabled);
+    const nav=$('petNav');
+    if(nav)nav.classList.toggle('hidden',!state.enabled);
+    const button=$('petEnabled');
+    if(button)button.checked=state.enabled;
+    const hint=$('petEnableHint');
+    if(hint)hint.textContent=state.enabled?'育成中です。家計の集計は変わりません。':'OFF中は相棒の画面や訪問を表示しません。育成記録は保持されます。';
+  }
+  async function setEnabled(flag){
+    if(dataReplacing)return;
+    const epoch=dataEpoch;
+    state.enabled=!!flag;
+    if(!flag){closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();}
+    // No companion is created just by switching the optional game ON.
+    setVisible();
+    await persist();
+    if(epoch!==dataEpoch)return;
+    if(!state.enabled){hideVisitor();stopFacing();if(current==='pet'&&navigate)void navigate('home');}
+    else{setFacingTimer();if(current==='home')maybeVisit('home');syncSleep();}
+  }
+  function isEnabled(){return !!(state&&state.enabled);}
+  function points(){return petPoints();}
+  function level(p=points()){
+    let lv=1;while(lv<LEVEL_THRESHOLDS.length&&p>=LEVEL_THRESHOLDS[lv])lv++;
+    return lv;
+  }
+  function personality(){return petPersonality(active());}
+  function hasCategoryAward(categories){return activeRewardFor(categories);}
+  function actionAvailable(action){
+    return !!active()&&level()>=action.level&&(!action.categories||hasCategoryAward(action.categories));
+  }
+  function todayReset(){
+    const p=active();
+    if(p&&p.daily.date!==thisDay())p.daily={date:thisDay(),used:0,traitsUsed:0};
+  }
+  function affectionTier(pet=active()){return (pet?.affection||0)>=70?'bonded':(pet?.affection||0)>=30?'friendly':'shy';}
+  // Until the rear atlas matches the adopted illustrations, avoid the old-SVG rear in automatic turns.
+  // Direct draw(direction='back') remains available for QA and future rear-art integration.
+  const FACING=['front','left','back','right','front'];
+  function facing(){return FACING[faceStep%FACING.length];}
+  function characterHtml(small=false,pet=active(),direction=facing(),previewStage=null){
+    if(!pet)return '';
+    const trait=petPersonality(pet).id,tier=affectionTier(pet),type=pet.type;
+    const stage=previewStage||petStage(pet),drawMood=previewStage?'idle':mood;
+    const art=HAM.PetIllustration.draw({type,stage,direction,mood:drawMood,affection:pet.affection,trait});
+    return '<span class="pet-character '+(small?'pet-small ':'')+'pet-mood-'+safeText(drawMood)+
+      '" data-trait="'+safeText(trait)+'" data-bond="'+tier+
+      '" data-type="'+safeText(type)+'" data-growth="'+stage+
+      '" data-action="'+(pet===active()?safeText(visualAction):'')+'" data-facing="'+safeText(direction)+'" role="img" aria-label="'+safeText(pet.name)+'">'+
+      art+(stage==='baby'?'<span class="pet-play-ball-shadow" aria-hidden="true"></span><span class="pet-play-ball" aria-hidden="true"></span>':'')+(animatedStage(stage,pet)&&pet===active()&&(!small||current==='home')?'<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span>':'')+'</span>';
+  }
+  function moodMessage(){
+    if(sleepState==='drowsy')return '眠くなってきたみたい。';
+    if(sleepState==='sleep')return 'すやすや眠っている。';
+    if(sleepState==='wake')return '目を覚ましたみたい。';
+    if(mood==='pet')return 'もっとなでてほしそう。';
+    if(mood==='food')return 'おいしいものが大好き！';
+    if(mood==='play')return 'まだまだ遊べそう！';
+    if(mood==='calm')return 'まったり過ごしている。';
+    if(!active())return 'まずは一緒に過ごす相棒を選ぼう。';
+    if(active().affection>=70)return 'あなたを見つけると、嬉しそうに近づいてくる。';
+    if(active().affection>=30)return '少しずつ仲良くなってきたね。';
+    return 'のんびり過ごしている。';
+  }
+  function paintCharacter(){
+    if(!state.enabled)return;
+    const container=$('petAvatar'),pet=active();
+    if(container&&pet){
+      const existing=container.querySelector('.pet-character');
+      const stage=petStage(pet);
+      const caringBaby=animatedStage(stage)&&(['pet','food','calm'].includes(mood)||visualAction==='ball'||!!sleepState);
+      if(caringBaby)faceStep=0;
+      // Keep the node (and its running wander animation) when an action changes mood.
+      // Replacing innerHTML restarts the 15s wander at the center on every tap.
+      if(existing&&existing.dataset.type===pet.type&&existing.dataset.growth===stage){
+        for(const kind of ['idle','pet','food','play','calm'])
+          existing.classList.toggle('pet-mood-'+kind,kind===mood);
+        const bond=affectionTier(pet),trait=petPersonality(pet).id;
+        existing.dataset.action=visualAction;
+        existing.dataset.bond=bond;
+        existing.dataset.trait=trait;
+        let art=existing.querySelector('.pet-illustration');
+        // A care response looks toward the user without replacing the moving parent.
+        if(caringBaby&&!container.dataset.furnTravel&&art&&existing.dataset.facing!=='front'){
+          if(liveStage(stage,pet))changeTeenFacing(art,'front');else art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood,affection:pet.affection,trait});
+          existing.dataset.facing='front';
+          art=existing.querySelector('.pet-illustration');
+        }
+        if(art)art.dataset.artBond=bond;
+      }else container.innerHTML=characterHtml();
+      const ch=container.querySelector('.pet-character');
+      if(ch){
+        if(animatedStage(stage)&&sleepState){ch.dataset.sleepState=sleepState;ch.dataset.paused=String(sleepPaused);}
+        else{delete ch.dataset.sleepState;delete ch.dataset.paused;}
+      }
+    }
+    const room=$('petRoom');
+    if(room){
+      // Theme is derived from the existing companion type, not persisted.
+      room.dataset.roomType=pet&&PET_TYPES.some(t=>t.id===pet.type)?pet.type:'';
+      room.classList.toggle('pet-room-decorated',hasCategoryAward(['日用品','家電']));
+    }
+    refreshTeen();
+  }
+  function updateHomeLabel(){
+    const visitor=$('petVisitor');
+    if(!visitor||!visitor.classList.contains('pet-home-companion'))return;
+    const sleeping=!!sleepState;
+    visitor.setAttribute('aria-label',sleeping?'相棒を起こす':'相棒の部屋へ移動');
+    visitor.setAttribute('title',sleeping?'タップで起床・ドラッグで移動':'タップで相棒の部屋へ・ドラッグで移動');
+  }
+  function paintHomeSleep(){
+    const visitor=$('petVisitor'),pet=active();
+    if(!visitor||!visitor.classList.contains('pet-home-companion')||!pet)return;
+    const ch=visitor.querySelector('.pet-character'),stage=petStage(pet);
+    if(!ch)return;
+    if(animatedStage(stage)&&sleepState){
+      if(ch.dataset.facing!=='front'){
+        const art=ch.querySelector('.pet-illustration');
+        if(art){if(liveStage(stage,pet))changeTeenFacing(art,'front');else art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood:'idle',affection:pet.affection,trait:personality().id});}
+        ch.dataset.facing='front';
+      }
+      ch.dataset.sleepState=sleepState;ch.dataset.paused=String(sleepPaused);
+    }else{delete ch.dataset.sleepState;delete ch.dataset.paused;}
+    updateHomeLabel();refreshTeen();
+  }
+  function restartBabyCare(kind){
+    const ch=$('petAvatar')?.querySelector('.pet-character[data-growth="baby"]');
+    if(!ch||!ch.getAnimations)return;
+    // Flush CSS before restarting; canceled animations must not be revived.
+    for(const el of ch.querySelectorAll('span'))void getComputedStyle(el).animationName;
+    for(const animation of ch.getAnimations({subtree:true})){
+      const name=String(animation.animationName||'');
+      if(!/^(pet247-care-|brush250-|ball250-|pet24-play)/.test(name))continue;
+      const names=getComputedStyle(animation.effect.target).animationName.split(',').map(n=>n.trim());
+      if(!names.includes(name)){animation.cancel();continue;}
+      if(!prefersReducedMotion()){animation.currentTime=0;animation.play();}
+    }
+  }
+  function speak(text){
+    const el=$('petSpeech');
+    if(el)el.textContent=text||moodMessage();
+  }
+  async function interact(id){
+    if(dataReplacing||!isEnabled()||!active())return;
+    const epoch=dataEpoch;
+    const item=ACTIONS.find(x=>x.id===id);
+    if(!item||!actionAvailable(item))return;
+    if(sleepState){
+      if(current!=='pet'||sleepBlocked())return;
+      sleepQueued=id;sleepController?.wakeOnly();return;
+    }
+    const priorAdultReturn=adultReturn;
+    rememberAdultFacing();
+    clearSleep();
+    const approachPet=active().id;
+    if(current==='pet'&&window.__furnBeforeAction){
+      if(!await window.__furnBeforeAction(id,item.type)||epoch!==dataEpoch||current!=='pet'||!isEnabled()||active()?.id!==approachPet||sleepBlocked()){if(active()?.id===approachPet&&mood==='idle')adultReturn=priorAdultReturn;return;}
+    }
+    todayReset();
+    const p=active();
+    const gained=Math.min(item.gain,Math.max(0,DAILY_CAP-p.daily.used),Math.max(0,100-p.affection));
+    p.daily.used+=gained;p.affection+=gained;
+    if(p.daily.traitsUsed<12){
+      for(const k of Object.keys(p.traits))p.traits[k]=Math.round(p.traits[k]*0.985*100)/100;
+      p.traits[item.type]+=1;
+      p.daily.traitsUsed++;
+    }
+    p.lastAction=DB.now();clearTimeout(actionTimer);mood=item.type;
+    visualAction=['brush','ball'].includes(id)&&animatedStage()?id:'';
+    const sequence=++actionSequence;
+    await persist();
+    if(epoch!==dataEpoch||sequence!==actionSequence)return;
+    teenAction=liveStage()&&['pet','feed','rest','brush','ball'].includes(id)?id:'';teenActionStarted=performance.now();
+    paintCharacter();
+    if(item.type===mood)restartBabyCare(item.type);
+    const reply=visualAction==='brush'?HAM.PetIllustration.careReply(p.type):visualAction==='ball'?HAM.PetIllustration.ballReply(p.type):item.reply;
+    speak(reply+(gained?' 愛情度 +'+gained:''));
+    renderStats();
+    clearTimeout(actionTimer);
+    const duration=visualAction==='ball'?4100:visualAction==='brush'?2700:mood==='calm'&&(petStage()==='baby'||teenAction==='rest')?3200:1700;
+    actionTimer=setTimeout(()=>{mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();speak(moodMessage());syncSleep();},duration);
+  }
+  // Pointer events cover a tap or a sliding finger gesture on the character.
+  // One gesture triggers exactly one "pet" action; dragging does not farm affection.
+  function bindDirectPetting(){
+    const stage=$('petAvatar');
+    if(!stage)return;
+    stage.setAttribute('role','button');
+    stage.setAttribute('tabindex','0');
+    stage.setAttribute('aria-label','キャラクターを直接なでる');
+    let activePointer=null;
+    stage.addEventListener('pointerdown',e=>{
+      if(!isEnabled()||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
+      if(!e.target.closest('.pet-character'))return;
+      activePointer=e.pointerId;
+      e.preventDefault();
+      stage.classList.add('pet-stroking');
+      try{stage.setPointerCapture(e.pointerId);}catch(err){/* capture may be unavailable */ }
+      touchCompanion();
+    });
+    const release=e=>{
+      if(e.pointerId!==activePointer)return;
+      activePointer=null;
+      stage.classList.remove('pet-stroking');
+    };
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(type,release);
+    stage.addEventListener('keydown',e=>{
+      if(isEnabled()&&!e.repeat&&(e.key==='Enter'||e.key===' ')){
+        e.preventDefault();
+        touchCompanion();
+      }
+    });
+  }
+  function prepareMonthlyRecords(all,imports){
+    const byMonth={};
+    for(const tx of all){
+      const month=tx.month||String(tx.date||'').slice(0,7);
+      if(!/^\d{4}-\d{2}$/.test(month)||month>DB.currentMonth())continue;
+      if(!byMonth[month])byMonth[month]=[];
+      byMonth[month].push(tx);
+    }
+    return Object.keys(byMonth).sort().map(month=>{
+      const tx=byMonth[month];let income=0,expense=0,normalExpense=0,unclassified=false,hasExpense=false;
+      const cats={};
+      for(const row of tx){
+        const cat=row.category||'未分類';
+        if(row.kind==='income')income+=Number(row.amount)||0;
+        if(row.kind==='expense'){
+          const v=A.effExpense(row);
+          expense+=v;
+          if(!row.isOtherPersonExpense&&cat==='未分類'&&!(row.ownShare!=null&&Number(row.ownShare)===0&&Number(row.advanceShare)>0&&Number(row.advanceShare)===Number(row.amount)))unclassified=true;
+          if(v>0)hasExpense=true;
+          if(!row.isTemporaryExpense){normalExpense+=v;cats[cat]=(cats[cat]||0)+v;}
+        }
+        if(row.kind==='refund'){
+          const v=Number(row.amount)||0;
+          expense-=v;normalExpense-=v;cats[cat]=(cats[cat]||0)-v;
+          if(cat==='未分類')unclassified=true;
+        }
+      }
+      for(const key of Object.keys(cats))cats[key]=Math.max(0,cats[key]);
+      return {month,income,expense,normalExpense,cats,quality:A.cardCoverage(month,imports).complete&&!unclassified,
+        hasExpense};
+    });
+  }
+  function createAward(rec,past,prev){
+    const items=[];
+    if(past.length===3){
+      for(const cat of state.categories){
+        const values=past.map(x=>x.cats[cat]||0),average=values.reduce((a,b)=>a+b,0)/3;
+        const amount=rec.cats[cat]||0;
+        if(values.filter(v=>v>0).length<2||average<1500)continue;
+        const old=prev&&prev.items.find(x=>x.category===cat);
+        if(old&&amount<=old.target*1.05){
+          const previousBest=Number.isFinite(old.best)?old.best:old.target;
+          const better=amount<=previousBest*0.92&&previousBest-amount>=500;
+          items.push({category:cat,points:better?150:100,target:old.target,best:Math.min(previousBest,amount),kind:'maintain'});
+        }else if(average-amount>=500&&amount<=average*0.92){
+          items.push({category:cat,points:100,target:amount,best:amount,kind:'new'});
+        }
+      }
+    }
+    const bonus=rec.income>0&&rec.income-rec.expense>0?150:0;
+    return {earnedAt:DB.now(),items,bonus,points:bonus+items.reduce((s,x)=>s+x.points,0)};
+  }
+  // Read-only guidance. No new reward, saved setting, or DB query.
+  function challengeSnapshot(month,records,categories,awards,pet,done){
+    if(!pet||month<pet.startedMonth)return null;
+    const confirmed=awards[month];
+    if(confirmed)return {month,confirmed,otherPet:confirmed.petId!==pet.id};
+    const record=records.find(x=>x.month===month);
+    const past=records.filter(x=>x.month<month&&x.quality&&x.hasExpense).slice(-3);
+    const prev=awards[DB.prevMonth(month)]||null;
+    const rows=[];
+    if(past.length===3){
+      for(const cat of categories){
+        // Even if the user opted into these for existing rewards, do not encourage
+        // reducing essential or one-off spending in this optional guidance.
+        if(!DEFAULT_CATEGORIES.includes(cat)||['交通費','通信・光熱費'].includes(cat))continue;
+        const values=past.map(x=>x.cats[cat]||0),average=values.reduce((a,b)=>a+b,0)/3;
+        if(values.filter(v=>v>0).length<2||average<1500)continue;
+        const old=prev?.items.find(x=>x.category===cat);
+        const newTarget=Math.min(average-500,average*0.92);
+        const maintainTarget=old?old.target*1.05:null;
+        // The existing award accepts either maintaining the prior target or a new saving.
+        const target=Math.floor(Math.max(newTarget,maintainTarget??-Infinity));
+        const amount=record&&Object.hasOwn(record.cats,cat)?record.cats[cat]:null;
+        rows.push({category:cat,average,target,amount,maintainTarget:maintainTarget===null?null:Math.floor(maintainTarget),newTarget:Math.floor(newTarget)});
+      }
+    }
+    return {month,confirmed:null,past:past.map(x=>x.month),rows,hasRecord:!!record,quality:!!record?.quality,done:done.has(month)};
+  }
+  function renderChallenge(model){
+    const box=$('petChallenge'),body=$('petChallengeContent');if(!box||!body)return;
+    box.classList.toggle('hidden',!model);if(!model){body.textContent='';return;}
+    $('petChallengeMonth').textContent=model.month.replace('-','年')+'月';
+    const yen=n=>Math.round(n).toLocaleString('ja-JP')+'円';
+    if(model.confirmed){
+      const a=model.confirmed;
+      body.innerHTML='<p class="pet-challenge-status">'+(model.otherPet?'他の相棒で記録済み':'月次報酬記録済み')+'</p><p>獲得済み：'+a.points.toLocaleString('ja-JP')+' pt ／ '+Math.min(100,Math.floor(Math.max(0,a.points)/5))+' コイン</p><p class="muted">追加報酬はありません。家計修正は既存の月次報酬再判定に従います。</p>';return;
+    }
+    const status=!model.hasRecord?'今月の明細待ち':!model.done?'月末更新待ち':!model.quality?'明細取込・分類の確認待ち':'報酬判定待ち';
+    const rows=model.rows.map(r=>'<div class="pet-challenge-row"><strong>'+safeText(r.category)+'</strong><span>今月の入力済み '+(r.amount===null?'—':yen(r.amount))+'</span><span>節約・維持の目安 '+yen(r.target)+' 以下</span><small>比較平均 '+yen(r.average)+(r.maintainTarget===null?'':' ／ 維持 '+yen(r.maintainTarget)+' 以下')+'</small></div>').join('');
+    body.innerHTML='<p class="pet-challenge-status">'+status+'（未確定）</p><p class="muted">通常支出の入力済み金額と既存報酬の目安です。未入力・未取込の明細があるため、今月の達成判定ではありません。</p>'+(model.past.length<3?'<p>比較可能な月があと '+(3-model.past.length)+' か月必要です。家計管理を続けると目安が表示されます。</p>':rows?'<p class="muted">比較月：'+model.past.join('・')+'</p>'+rows:'<p>現在、表示できる節約目安はありません。</p>')+'<p class="muted">必要な支出は優先してください。黒字・節約の報酬は月末更新後、既存条件で確定します。新しい報酬や追加の入力はありません。</p>';
+  }
+  async function syncRewards(){
+    if(dataReplacing||!state.enabled||!active()){renderChallenge(null);return;}
+    const epoch=dataEpoch;
+    const [tx,imports,statuses]=await Promise.all([DB.getAll('transactions'),DB.getAll('cardImports'),DB.getAll('monthStatus')]);
+    if(dataReplacing||epoch!==dataEpoch)return;
+    const done=new Set(statuses.filter(x=>x.completedAt).map(x=>x.month));
+    const records=prepareMonthlyRecords(tx,imports);
+    let changed=false;
+    for(const r of records){
+      if(r.month<active().startedMonth||!done.has(r.month)||!r.quality||state.awards[r.month])continue;
+      const past=records.filter(x=>x.month<r.month&&x.quality&&x.hasExpense).slice(-3);
+      const prev=state.awards[DB.prevMonth(r.month)]||null;
+      state.awards[r.month]={...createAward(r,past,prev),petId:active().id};
+      changed=true;
+    }
+    if(changed)await persist();
+    if(!dataReplacing&&epoch===dataEpoch)renderChallenge(challengeSnapshot(DB.currentMonth(),records,state.categories,state.awards,active(),done));
+  }
+  async function rebuildRewards(){
+    const p=active();if(dataReplacing||!p)return;
+    const epoch=dataEpoch;
+    if(!confirm('現在の相棒に付与済みの月次報酬を再判定します。他の相棒の報酬履歴は変更しません。現在のポイントや解放項目が減る場合があります。実行しますか？'))return;
+    const [tx,imports,statuses]=await Promise.all([DB.getAll('transactions'),DB.getAll('cardImports'),DB.getAll('monthStatus')]);
+    if(dataReplacing||epoch!==dataEpoch)return;
+    const done=new Set(statuses.filter(x=>x.completedAt).map(x=>x.month));
+    const records=prepareMonthlyRecords(tx,imports);
+    const updated={...state.awards};
+    const owned=Object.keys(updated).filter(m=>updated[m].petId===p.id).sort();
+    for(const month of owned){
+      const r=records.find(x=>x.month===month);
+      const prior=updated[month];
+      if(!r||!done.has(month)||!r.quality){
+        updated[month]={...prior,items:[],bonus:0,points:0}; // Preserve ownership even after a data correction.
+        continue;
+      }
+      const past=records.filter(x=>x.month<month&&x.quality&&x.hasExpense).slice(-3);
+      const prev=updated[DB.prevMonth(month)]||null;
+      updated[month]={...createAward(r,past,prev),earnedAt:prior.earnedAt,petId:p.id};
+    }
+    state.awards=updated;
+    await persist();
+    await render();
+  }
+  async function choosePet(type){
+    if(dataReplacing||!state.enabled||active()||!PET_TYPES.some(t=>t.id===type))return;
+    const p=newPet(type);
+    const name=$('petNameInput')?.value.trim();
+    if(name)p.name=name.slice(0,30);
+    state.activePet=p;resetGrowth();
+    if($('petNameInput'))$('petNameInput').value='';
+    if(!state.startedMonth)state.startedMonth=p.startedMonth;
+    faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
+    await persist();
+    await loadGrowth();
+    setFacingTimer();
+    await render();
+  }
+  async function restartPet(){
+    if(dataReplacing||growthBusy||renamePending||!active())return;
+    if(!confirm('育成中の相棒とお別れして、最初から育て直しますか？ この子の愛情度・個性は保存されません。過去の月次報酬や図鑑は残り、同じ月の報酬は再取得できません。'))return;
+    clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
+    hideVisitor();stopFacing();
+    await persist();await render();
+  }
+  async function archivePet(){
+    const p=active();
+    if(dataReplacing||growthBusy||renamePending||!growthReady||!p||petStage()!=='adult')return;
+    if(!confirm('成長した相棒を図鑑に保存して、新しい相棒を迎えられる状態にしますか？ 保存後はこの子との育成を続けられません。'))return;
+    state.collection.push({...JSON.parse(JSON.stringify(p)),earnedPoints:petPoints(),
+      finalLevel:level(),completedAt:DB.now(),finalPersonality:personality().name});
+    clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
+    hideVisitor();stopFacing();
+    await persist();await render();
+  }
+  function closeRename(clearStatus=true){
+    renameOwner=null;const form=$('petRenameForm'),input=$('petRenameInput'),button=$('petRenameOpen');
+    if(form)form.classList.add('hidden');if(input)input.value='';if(button)button.setAttribute('aria-expanded','false');
+    if(clearStatus&&$('petRenameStatus'))$('petRenameStatus').textContent='';
+  }
+  function renderRename(){
+    const p=active(),busy=!!renamePending;
+    if(renameOwner&&renameOwner!==p?.id)closeRename();
+    for(const id of ['petRenameOpen','petRenameInput','petRenameSave','petRenameCancel'])if($(id))$(id).disabled=!p||busy;
+    // Do not permit a lifecycle change during the single pending name write.
+    for(const id of ['petArchive','petRestart'])if($(id))$(id).disabled=busy;
+  }
+  function openRename(){
+    const p=active(),form=$('petRenameForm'),input=$('petRenameInput');if(!p||!form||!input||renamePending||dataReplacing)return;
+    if(renameOwner===p.id&&!form.classList.contains('hidden')){closeRename();return;}
+    renameOwner=p.id;input.value=p.name;form.classList.remove('hidden');$('petRenameOpen').setAttribute('aria-expanded','true');$('petRenameStatus').textContent='';renderRename();input.focus();
+  }
+  async function saveRename(){
+    const p=active(),input=$('petRenameInput'),status=$('petRenameStatus'),epoch=dataEpoch;
+    if(!p||!input||!status||renameOwner!==p.id||renamePending||dataReplacing||!state.enabled)return;
+    const name=input.value.trim();if(!name||name.length>30){status.textContent='名前を1〜30文字で入力してください。';return;}
+    if(name===p.name){closeRename(false);status.textContent='名前は変更されていません。';return;}
+    const op={id:p.id,name,committed:false};renamePending=op;renderRename();status.textContent='保存中…';
+    const expected=p.name;
+    const job=saveChain.catch(()=>{}).then(async()=>{
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==op.id)throw new Error('相棒が変更されました。');
+      await DB.comparePetName(op.id,expected,name,normalize);
+      op.committed=true;if(active()?.id===op.id)active().name=name;
+    });
+    // Restore/backup waits for the operation; a rejected name write does not poison the general queue.
+    saveChain=job.catch(()=>{});
+    try{
+      await job;if(epoch!==dataEpoch||dataReplacing||active()?.id!==op.id)return;
+      closeRename(false);status.textContent='名前を保存しました。';
+      renderCompanionChoices();
+      for(const host of [$('petAvatar'),$('petVisitor')])host?.querySelector('.pet-character')?.setAttribute('aria-label',name);
+      void renderAlbum();
+    }catch(err){if(epoch===dataEpoch&&!dataReplacing&&active()?.id===op.id){status.textContent='名前を保存できませんでした。別画面で変更された場合は再読み込みしてください。';console.warn('Pet name save failed',err);}}
+    finally{if(renamePending===op)renamePending=null;renderRename();}
+  }
+  function renderCompanionChoices(){
+    const p=active();
+    if($('petChooser'))$('petChooser').classList.toggle('hidden',!!p);
+    if($('petActiveArea'))$('petActiveArea').classList.toggle('hidden',!p);
+    if($('petArchive'))$('petArchive').classList.toggle('hidden',!p||!growthReady||petStage()!=='adult');
+    if($('petRestart'))$('petRestart').classList.toggle('hidden',!p);
+    if($('petRecalculate'))$('petRecalculate').disabled=!p;
+    if($('petCurrentType'))$('petCurrentType').textContent=p?
+      p.name+'｜'+PET_TYPES.find(x=>x.id===p.type).label+'｜'+({baby:'幼体',teen:'中間体',adult:'成体'})[petStage()]:'';
+    renderRename();
+    if($('petTypeChoices'))$('petTypeChoices').innerHTML=p?'':PET_TYPES.map(t=>
+      '<button type="button" class="pet-choice" data-pet-type="'+t.id+'">'+
+      '<span class="pet-choice-preview">'+characterHtml(false,{type:t.id,name:t.label,traits:{pet:0,food:0,play:0,calm:0},affection:0},'front')+'</span>'+
+      '<strong>'+t.label+'</strong><small>'+t.hint+'</small></button>').join('');
+  }
+  function renderStarterGallery(){
+    const container=$('petStarterGallery');if(!container)return;
+    for(const [id,view] of [['petPreviewFront','front'],['petPreviewSide','left']]){
+      const button=$(id);if(!button)continue;
+      button.classList.toggle('is-active',starterPreviewFacing===view);
+      button.setAttribute('aria-pressed',String(starterPreviewFacing===view));
+    }
+    container.innerHTML=PET_TYPES.map(t=>'<div class="pet-choice pet-starter-card">'+
+      '<span class="pet-choice-preview">'+characterHtml(false,{
+        type:t.id,name:t.label,traits:{pet:0,food:0,play:0,calm:0},affection:0
+      },starterPreviewFacing)+'</span><strong>'+safeText(t.label)+'</strong></div>').join('');
+  }
+  // Album r1: derived view only. Never writes a reward, an achievement or a setting.
+  let albumSerial=0,albumSelected=null;
+  function clearAlbum(){albumSerial++;albumSelected=null;const el=$('petAlbumContent');if(el)el.textContent='';const box=$('petAlbum');if(box)box.open=false;}
+  function albumDate(raw){
+    if(typeof raw!=='string'||!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(raw)||!Number.isFinite(Date.parse(raw)))return '';
+    const day=raw.slice(0,10),d=new Date(day+'T00:00:00Z');
+    if(d.toISOString().slice(0,10)!==day)return '';
+    if(raw.length===10)return day;
+    const local=new Date(raw);return local.getFullYear()+'-'+String(local.getMonth()+1).padStart(2,'0')+'-'+String(local.getDate()).padStart(2,'0');
+  }
+  function albumModel(p,growth,awards,archived){
+    const rows=Object.entries(awards||{}).filter(([m,a])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&m<=DB.currentMonth()&&a?.petId===p.id).sort((a,b)=>b[0].localeCompare(a[0])).map(([month,a])=>({month,bonus:a.bonus>0,items:a.items.filter(x=>x.points>0),points:a.points}));
+    const events=[];const add=(label,date,stage)=>{if(date)events.push({label,date,stage});};
+    add('相棒を迎えた日',p.id==='legacy-companion'?'':albumDate(p.bornAt),'baby');
+    if(growth&&DB.validPetGrowth(growth)){
+      if(growth.stage!=='baby')add('中間体に成長',albumDate(growth.teenAt),'teen');
+      if(growth.stage==='adult')add('成体に成長',albumDate(growth.adultAt),'adult');
+    }
+    if(archived)add('図鑑に保存',albumDate(p.completedAt),'adult');
+    const black=rows.filter(r=>r.bonus),saved=rows.filter(r=>r.items.some(x=>x.kind==='new')),maintained=rows.filter(r=>r.items.some(x=>x.kind==='maintain'));
+    return {rows,events,black,saved,maintained};
+  }
+  async function renderAlbum(){
+    const box=$('petAlbum'),body=$('petAlbumContent'),select=$('petAlbumOwner');if(!box||!body||!select)return;
+    const serial=++albumSerial,epoch=dataEpoch;
+    const pets=[...(active()?[{p:active(),archived:false}]:[]),...state.collection.map(p=>({p,archived:true}))];
+    if(!pets.some(x=>x.p.id===albumSelected))albumSelected=pets[0]?.p.id||null;
+    box.classList.toggle('hidden',!state.enabled);$('petAlbumHint').textContent=pets.length?'一緒に過ごした記録':'相棒を迎えると記録が並びます';
+    if(!box.open){body.textContent='';return;}
+    select.replaceChildren();for(const x of pets){const opt=document.createElement('option');opt.value=x.p.id;opt.textContent=(x.archived?'歴代：':'現在：')+x.p.name;select.append(opt);}select.disabled=!pets.length;select.value=albumSelected||'';
+    const owner=pets.find(x=>x.p.id===albumSelected);if(!owner){body.innerHTML='<p class="muted">表示できる相棒の記録はまだありません。</p>';return;}
+    const {p,archived}=owner;let growth=null,unavailable=false;
+    body.innerHTML='<p class="muted">記録を確認しています。</p>';
+    if(archived){try{const row=await DB.get('settings',GROWTH_PREFIX+p.id);if(row){if(DB.validPetGrowth(row.value))growth=row.value;else unavailable=true;}}catch(_){unavailable=true;}}
+    else{growth=growthReady&&growthOwner===p.id?growthRecord:null;unavailable=!growthReady;}
+    if(serial!==albumSerial||epoch!==dataEpoch||dataReplacing||!state.enabled||!box.open)return;
+    const m=albumModel(p,growth,state.awards,archived),stage=archived?'adult':petStage(p),monthLabel=x=>x.replace('-','年')+'月';
+    const card=(icon,title,count,rows)=>'<div class="album-medal '+(count?'':'album-empty-medal')+'"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+(count?count+'か月・初回 '+monthLabel(rows[rows.length-1].month):'記録なし')+'</small></div></div>';
+    const dateLabel=d=>d.replace('-','年').replace('-','月')+'日';
+    body.innerHTML='<div class="album-hero"><span class="pet-archive-preview">'+characterHtml(false,p,'front',stage)+'</span><div><strong>'+safeText(p.name)+'</strong><small>'+STAGE_NAMES[stage]+'・'+(archived?'図鑑に保存済み':'現在の相棒')+'</small><small>月次報酬台帳 '+m.rows.length+'か月分</small></div></div>'+
+      '<h3>思い出</h3>'+(m.events.length?'<div class="album-timeline">'+m.events.map(e=>'<div class="album-event"><span class="pet-archive-preview">'+characterHtml(false,p,'front',e.stage)+'</span><div><strong>'+e.label+'</strong><small>'+dateLabel(e.date)+'</small></div></div>').join('')+'</div>':'<p class="muted">日付の記録はまだありません。</p>')+
+      '<p class="muted">'+(unavailable?'成長日の読込ができませんでした。再確認してください。':'日付が記録されている思い出のみ表示します。')+'</p><h3>記念カード・実績</h3><div class="album-medals">'+card('★','実収支プラス',m.black.length,m.black)+card('✧','節約の達成',m.saved.length,m.saved)+card('❖','節約水準の維持',m.maintained.length,m.maintained)+'</div>'+
+      '<h3>月ごとの記録</h3>'+(m.rows.length?'<div class="album-months">'+m.rows.map(r=>'<details><summary><strong>'+monthLabel(r.month)+'</strong><span>'+r.points.toLocaleString('ja-JP')+' pt</span></summary><p>'+([...(r.bonus?['実収支プラス']:[]),...r.items.map(i=>safeText(i.category)+(i.kind==='maintain'?'・維持':'・節約'))].join(' ／ ')||'現在の台帳に成果の記録なし')+'</p></details>').join('')+'</div>':'<p class="muted">月次報酬が記録されるとここに並びます。</p>')+
+      '<p class="muted">既存の報酬台帳に基づく記念表示です。報酬再判定で実績は変わります。記録月数は月末確定の保証ではありません。追加のポイント・コインや家具は獲得しません。</p>';
+  }
+  function renderArchives(){
+    if(!$('petArchiveList'))return;
+    if(!state.collection.length){
+      $('petArchiveList').innerHTML='<p class="muted">成体まで育てて図鑑に保存すると、ここに歴代の相棒が並びます。</p>';return;
+    }
+    $('petArchiveList').innerHTML=state.collection.map((p,i)=>
+      '<div class="pet-archive-entry"><span class="pet-archive-preview">'+characterHtml(false,p,'front')+'</span>'+
+      '<div><strong>'+safeText(p.name)+'</strong><small>'+safeText(PET_TYPES.find(t=>t.id===p.type)?.label||'相棒')+
+      '・Lv.'+Number(p.finalLevel||1)+'・愛情度'+Math.floor(p.affection)+'/100</small>'+
+      '<small>'+safeText(p.finalPersonality||petPersonality(p).name)+'｜'+safeText(String(p.completedAt||'').slice(0,10))+'</small></div></div>').join('');
+  }
+  function prefersReducedMotion(){return typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
+  function changeTeenFacing(art,dir){for(const d of ['front','left','back','right'])art.classList.toggle('pet-art-'+d,d===dir);art.dataset.artFacing=dir;}
+  // Independent furniture trial: reuse the same direction artwork as the ordinary turn timer.
+  window.__furnPose=function(dir){
+    if(current!=='pet'||!state?.enabled||!active())return;
+    if(!dir){paintCharacter();return;}
+    const ch=$('petAvatar')?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');
+    if(!ch||!art)return;
+    if(ch.dataset.facing!==dir){
+      if(liveStage(ch.dataset.growth,active()))changeTeenFacing(art,dir);
+      else art.outerHTML=HAM.PetIllustration.draw({type:active().type,stage:petStage(),direction:dir,mood:'idle',affection:active().affection,trait:personality().id});
+      ch.dataset.facing=dir;
+    }
+    refreshTeen();
+  };
+
+  function stopFacing(){if(facingTimer){clearInterval(facingTimer);facingTimer=null;}}
+  function setFacingTimer(){
+    stopFacing();
+    if(dataReplacing||!state?.enabled||!active()||!['home','pet','history'].includes(current)||document.hidden||document.body.classList.contains('app-locked')||prefersReducedMotion())return;
+    facingTimer=setInterval(()=>{
+      if(sleepState||mood!=='idle'||prefersReducedMotion()||document.querySelector('#petVisitor.pet-home-held'))return;
+      faceStep=(faceStep+1)%FACING.length;
+      document.querySelectorAll('#petAvatar .pet-character,#petVisitor .pet-character')
+        .forEach(el=>{
+          if(el.closest?.('#petAvatar[data-furn-travel]'))return;
+          el.dataset.facing=facing();
+          // Animate only the new illustration layer, not saved pet state.
+          const oldArt=el.querySelector('.pet-art');
+          if(oldArt&&active()){
+            if(liveStage(el.dataset.growth,active())){changeTeenFacing(oldArt,facing());return;}
+            oldArt.outerHTML=HAM.PetIllustration.draw({
+              type:active().type,stage:petStage(),direction:facing(),
+              mood,affection:active().affection,trait:personality().id
+            });
+            const newArt=el.querySelector('.pet-illustration');
+            if(newArt){
+              newArt.classList.add('pet-turning');
+              newArt.addEventListener('animationend',event=>{
+                if(event.target===newArt)newArt.classList.remove('pet-turning');
+              },{once:true});
+            }
+          }
+        });
+      refreshTeen();
+    },3500);
+  }
+  window.__furnEligibility=()=>({id:!dataReplacing&&state?.enabled?active()?.id||null:null,affection:active()?.affection||0,lv:level(),food:activeRewardFor(['食費']),daily:activeRewardFor(['日用品']),hobby:activeRewardFor(['趣味費','漫画・本','娯楽費']),awards:JSON.parse(JSON.stringify(state?.awards||{}))});
+  function renderStats(){
+    window.__furnRefreshState?.();
+    const p=active(),total=points(),lv=level(total),next=LEVEL_THRESHOLDS[lv]||null;
+    if($('petLevel'))$('petLevel').textContent='Lv. '+lv;
+    if($('petScore'))$('petScore').textContent=total.toLocaleString('ja-JP')+' pt';
+    if($('petAffection'))$('petAffection').textContent=Math.floor(p?.affection||0)+'/100';
+    if($('petAffectionBar'))$('petAffectionBar').style.width=(p?.affection||0)+'%';
+    if($('petProgressBar'))$('petProgressBar').style.width=next?((total-(LEVEL_THRESHOLDS[lv-1]||0))/(next-(LEVEL_THRESHOLDS[lv-1]||0))*100)+'%':'100%';
+    if($('petProgressText'))$('petProgressText').textContent=next?'次のLvまで '+(next-total)+' pt':'最高Lvに到達しました。';
+    renderGrowth();
+    if($('petPersonality'))$('petPersonality').textContent=personality().name;
+    todayReset();
+    if($('petDailyCap'))$('petDailyCap').textContent='今日の愛情 +'+(p?.daily.used||0)+'/'+DAILY_CAP;
+    if($('petActions'))$('petActions').innerHTML=ACTIONS.map(a=>{
+      const unlocked=actionAvailable(a);
+      const detail=a.categories?'（'+a.categories.join('・')+'の節約報酬）':('（Lv.'+a.level+'）');
+      return '<button type="button" data-pet-action="'+a.id+'" '+(unlocked?'':'disabled')+' class="pet-action">'+
+        '<span class="pet-action-icon">'+a.icon+'</span><span>'+a.label+'</span>'+
+        (unlocked?'':'<small>'+safeText(detail)+'</small>')+'</button>';
+    }).join('');
+    if($('petCatalog'))$('petCatalog').innerHTML=ACTIONS.map(a=>'<span class="pet-catalog-item '+(actionAvailable(a)?'is-open':'')+'">'+safeText(a.label)+(actionAvailable(a)?' ✓':' 🔒')+'</span>').join('');
+    if($('petAwards')){
+      const rows=Object.entries(state.awards).sort((a,b)=>b[0].localeCompare(a[0]));
+      $('petAwards').innerHTML=rows.length?rows.slice(0,8).map(([month,r])=>{
+        const titles=r.items.map(x=>safeText(x.category)+(x.kind==='maintain'?' 維持':' 節約')+' +'+x.points);
+        if(r.bonus)titles.push('実収支プラス +'+r.bonus);
+        return '<div class="pet-award-row"><strong>'+safeText(month)+'</strong><div>'+
+          (titles.length?titles.join(' / '):'報酬条件に該当する分類なし')+'</div><b>+'+r.points+' pt</b></div>';
+      }).join(''):'<p class="muted">対象月の月末更新とカードCSV・分類の確認が揃うと、月1回の成果がここに記録されます。</p>';
+    }
+  }
+  async function render(){
+    if(dataReplacing||!isEnabled())return;
+    const epoch=dataEpoch;
+    if(redrawBusy){rerender=true;return;}
+    redrawBusy=true;
+    try{
+      if(!active()||growthReady||await loadGrowth())await syncRewards();
+      if(dataReplacing||epoch!==dataEpoch)return;
+      if(!sleepEligible()||sleepOwner!==active()?.id||sleepStage!==petStage())clearSleep();
+      paintCharacter();
+      syncSleep();
+      renderStats();
+      renderCompanionChoices();
+      renderStarterGallery();
+      renderArchives();
+      void renderAlbum();
+      speak(moodMessage());
+      if($('petStartMonth'))$('petStartMonth').textContent=active()?.startedMonth||'-';
+      if($('petCategoryOptions'))$('petCategoryOptions').innerHTML=CATEGORY_LIST.map(cat=>
+        '<label class="pet-category-choice"><input type="checkbox" data-pet-category="'+safeText(cat)+'" '+
+        (state.categories.includes(cat)?'checked':'')+'><span>'+safeText(cat)+'</span></label>').join('');
+    }catch(err){
+      renderChallenge(null);
+      console.error('Pet game render failed',err);
+      if($('petSpeech'))$('petSpeech').textContent='育成データを確認できませんでした。家計データは変更していません。';
+    }finally{
+      redrawBusy=false;
+      if(rerender){rerender=false;void render();}
+    }
+  }
+  // Home placement is session-local UI state, never part of a saved companion.
+  function clampHomePosition(el,x,y){
+    const width=document.documentElement.clientWidth||global.innerWidth;
+    const height=document.documentElement.clientHeight||global.innerHeight;
+    const nav=document.querySelector('.bottom-nav');
+    const navTop=nav?nav.getBoundingClientRect().top:height;
+    const bottom=navTop>0&&navTop<height?navTop:height;
+    const w=el.offsetWidth,h=el.offsetHeight;
+    if(!w||!h)return null;
+    // Reserve the sprite's overhang and normal idle steps as well as the button box.
+    const minX=Math.min(24,Math.max(0,width-w)),minY=Math.min(16,Math.max(0,bottom-h));
+    const maxX=Math.max(minX,width-w-16),maxY=Math.max(minY,bottom-h-16);
+    return {x:Math.max(minX,Math.min(maxX,x)),y:Math.max(minY,Math.min(maxY,y))};
+  }
+  function applyHomePosition(el,x,y){
+    const p=clampHomePosition(el,x,y);
+    if(!p)return;
+    homePosition=p;
+    el.style.left=p.x+'px';el.style.top=p.y+'px';
+    el.style.right='auto';el.style.bottom='auto';
+  }
+  function restoreHomePosition(){
+    const el=$('petVisitor');
+    if(homePosition&&el&&el.classList.contains('pet-home-companion'))
+      applyHomePosition(el,homePosition.x,homePosition.y);
+  }
+  function bindHomeDrag(visitor){
+    let gesture=null,suppressClick=false;
+    visitor.addEventListener('pointerdown',e=>{
+      if(gesture||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
+      suppressClick=false;
+      const r=visitor.getBoundingClientRect();
+      gesture={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top,dragged:false};
+      visitor.classList.add('pet-home-held');
+      syncSleep();
+      try{visitor.setPointerCapture(e.pointerId);}catch(err){/* implicit capture may still apply */}
+    });
+    visitor.addEventListener('pointermove',e=>{
+      if(!gesture||gesture.id!==e.pointerId)return;
+      const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+      if(!gesture.dragged&&Math.hypot(dx,dy)<8)return;
+      gesture.dragged=true;suppressClick=true;
+      if(e.cancelable)e.preventDefault();
+      applyHomePosition(visitor,gesture.left+dx,gesture.top+dy);
+    });
+    const finish=e=>{
+      if(!gesture||gesture.id!==e.pointerId)return;
+      if(e.type==='pointerup'){
+        const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+        if(gesture.dragged||Math.hypot(dx,dy)>=8){
+          suppressClick=true;
+          applyHomePosition(visitor,gesture.left+dx,gesture.top+dy);
+        }
+      }else suppressClick=true;
+      const dragged=gesture.dragged||(e.type==='pointerup'&&suppressClick);
+      gesture=null;
+      visitor.classList.remove('pet-home-held');
+      syncSleep();
+      if(dragged&&sleepState){sleepQueued=null;sleepController?.wakeOnly();}
+      try{if(visitor.hasPointerCapture(e.pointerId))visitor.releasePointerCapture(e.pointerId);}catch(err){}
+    };
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])visitor.addEventListener(type,finish);
+    visitor.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' ')suppressClick=false;
+    });
+    visitor.addEventListener('click',e=>{
+      if(!suppressClick)return;
+      suppressClick=false;e.preventDefault();e.stopImmediatePropagation();
+    },true);
+    visitor.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+  function hideVisitor(){
+    if(visitTimer){clearTimeout(visitTimer);visitTimer=null;}
+    const el=$('petVisitor');if(el)el.remove();
+  }
+  function maybeVisit(name){
+    const existing=$('petVisitor');
+    if(name==='home'&&!dataReplacing&&state.enabled&&active()&&existing?.classList.contains('pet-home-companion')&&existing.dataset.petId===active().id&&existing.querySelector('.pet-character')?.dataset.growth===petStage()){paintHomeSleep();return;}
+    hideVisitor();
+    if(dataReplacing||!state.enabled||!active()||!['home','history'].includes(name))return;
+    if(document.body.classList.contains('app-locked')||document.querySelector('dialog[open]'))return;
+    const homeCompanion=name==='home';
+    // Keep a small, background-free companion on Home. Visits to History stay rare.
+    if(!homeCompanion&&(Date.now()-lastVisit<30*60*1000||Math.random()>0.22))return;
+    if(!homeCompanion)lastVisit=Date.now();
+    const visitor=document.createElement('button');
+    visitor.type='button';visitor.id='petVisitor';
+    visitor.className='pet-visitor '+(homeCompanion?'pet-home-companion':'pet-guest-companion');
+    visitor.setAttribute('aria-label','相棒の部屋へ移動');
+    visitor.setAttribute('title',homeCompanion?'タップで相棒の部屋へ・ドラッグで移動':'相棒の部屋へ');
+    visitor.dataset.petId=active().id;
+    visitor.innerHTML=characterHtml(true,active(),homeCompanion&&sleepState?'front':facing());
+    visitor.onclick=()=>{
+      if(homeCompanion&&sleepState){sleepQueued=null;sleepController?.wakeOnly();return;}
+      hideVisitor();if(navigate)void navigate('pet');
+    };
+    document.body.appendChild(visitor);
+    if(homeCompanion){bindHomeDrag(visitor);restoreHomePosition();paintHomeSleep();}
+    if(!homeCompanion)visitTimer=setTimeout(hideVisitor,6500);
+  }
+  function onScreen(name){
+    if(name!==current&&(visualAction==='ball'||(liveStage()&&teenAction))){clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();}
+    // Navigation is not a touch. Preserve the same controller and remaining time.
+    if(name!==current&&current==='pet'){sleepQueued=null;closeRename();}
+    current=name;
+    HAM.PetRoom?.onScreen(name);
+    if(name==='pet'){hideVisitor();paintCharacter();void render();}
+    else maybeVisit(name);
+    syncSleep();
+    setFacingTimer();
+  }
+  async function init(onNavigate){
+    if(initialized)return;
+    initialized=true;navigate=onNavigate;
+    const stored=await DB.get('settings',KEY);
+    state=normalize(stored&&stored.value);
+    await loadGrowth();
+    setVisible();
+    if($('petEnabled'))$('petEnabled').addEventListener('change',e=>{void setEnabled(e.target.checked);});
+    bindDirectPetting();
+    if($('petActions'))$('petActions').addEventListener('click',e=>{
+      const b=e.target.closest('[data-pet-action]');if(b)void interact(b.dataset.petAction);
+    });
+    if($('petCategoryOptions'))$('petCategoryOptions').addEventListener('change',e=>{
+      if(dataReplacing)return;
+      const input=e.target.closest('[data-pet-category]');
+      if(!input)return;
+      const cat=input.dataset.petCategory;
+      if(!CATEGORY_LIST.includes(cat))return;
+      state.categories=CATEGORY_LIST.filter(k=>k===cat?input.checked:state.categories.includes(k));
+      void persist();
+    });
+    if($('petAlbum'))$('petAlbum').addEventListener('toggle',()=>{if(state&&!dataReplacing)void renderAlbum();});
+    if($('petAlbumOwner'))$('petAlbumOwner').onchange=e=>{albumSelected=e.target.value;void renderAlbum();};
+    if($('petRecalculate'))$('petRecalculate').onclick=()=>void rebuildRewards();
+    if($('petRefresh'))$('petRefresh').onclick=()=>void render();
+    if($('petPreviewFront'))$('petPreviewFront').onclick=()=>{starterPreviewFacing='front';renderStarterGallery();};
+    if($('petPreviewSide'))$('petPreviewSide').onclick=()=>{starterPreviewFacing='left';renderStarterGallery();};
+    if($('petTypeChoices'))$('petTypeChoices').addEventListener('click',e=>{
+      const b=e.target.closest('[data-pet-type]');
+      if(b)void choosePet(b.dataset.petType);
+    });
+    if($('petRenameOpen'))$('petRenameOpen').onclick=openRename;
+    if($('petRenameCancel'))$('petRenameCancel').onclick=()=>{closeRename();$('petRenameOpen').focus();};
+    if($('petRenameForm'))$('petRenameForm').onsubmit=e=>{e.preventDefault();void saveRename();};
+    if($('petRestart'))$('petRestart').onclick=()=>void restartPet();
+    if($('petArchive'))$('petArchive').onclick=()=>void archivePet();
+    if($('petGrowthAdvance'))$('petGrowthAdvance').onclick=()=>void changeGrowth(true);
+    if($('petGrowthHold'))$('petGrowthHold').onclick=()=>void changeGrowth(false);
+    if($('petGrowthReopen'))$('petGrowthReopen').onclick=()=>{growthOpen=true;renderGrowth();};
+    if($('petGrowthRetry'))$('petGrowthRetry').onclick=async()=>{if(growthBusy)return;growthBusy=true;renderGrowth();try{await loadGrowth();}finally{growthBusy=false;}await render();};
+    document.addEventListener('visibilitychange',()=>{setFacingTimer();syncSleep();});
+    // The existing app lock toggles body class without navigating away.
+    if(typeof MutationObserver!=='undefined')new MutationObserver(()=>syncSleep()).observe(document.body,{attributes:true,attributeFilter:['class']});
+    global.addEventListener('resize',restoreHomePosition);
+    // Defaults are intentionally OFF; no extra persistent data is written until enabled.
+  }
+  HAM.PetGame={init,onScreen,render,isEnabled,setEnabled,flushPendingSave,flushCompanionSave,replaceStoredData,normalizeLegacyForRoom:value=>normalize(value),sleepSnapshot:()=>sleepController?.snapshot()||null,
+    _test:{prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,sleepSnapshot:()=>sleepController?.snapshot()||null}};
+})(window);
