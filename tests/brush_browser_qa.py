@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  for s in ['fantasy','fairy','yokai','dino','animal']:
   p.select_option('#species',s);p.click('#brushBtn');p.wait_for_timeout(50)
   ck(s+' brush displayed',p.locator('.pet-care-brush').evaluate('e=>getComputedStyle(e).display')=='block')
-  expected_tool={'fairy':'pet-care-hairbrush.svg','yokai':'pet-care-cloth.svg','dino':'pet-care-sponge.svg'}.get(s,'pet-care-brush.svg')
+  expected_tool={'fairy':'pet-care-hairbrush.svg','yokai':'pet-care-cloth.svg','dino':'pet-care-sponge.svg'}.get(s,'pet-care-brush-down.svg')
   ck(s+' correct tool',p.locator('.pet-care-brush').evaluate('(e,url)=>getComputedStyle(e).backgroundImage.includes(url)',p.evaluate('k=>urls[k]','assets/'+expected_tool)))
   ck(s+' correct path',p.locator('.pet-care-brush').evaluate('e=>getComputedStyle(e).animationName')=={'fairy':'brush250-hair','yokai':'brush250-cloth','dino':'brush250-sponge'}.get(s,'brush250-stroke'))
   ck(s+' correct reply',p.locator('#petSpeech').inner_text()==p.evaluate('s=>HAM.PetIllustration.careReply(s)',s))
