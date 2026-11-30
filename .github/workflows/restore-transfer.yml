@@ -1,0 +1,29 @@
+name: Restore verified candidate transfer
+on:
+  push:
+    branches: [transfer-v0260c1]
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reconstruct and verify exact tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=b00a982c7ec025fbda8d6c8890b20d720c02c365
+          work="$RUNNER_TEMP/verified-candidate"
+          git worktree add --detach "$work" "$base"
+          python transfer/restore.py "$PWD/transfer" "$work"
+          tree=$(git -C "$work" write-tree)
+          test "$tree" = "43145345f9bbb7c05e3a2e1e441de49da2db98f6"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          commit=$(printf 'Reconstructed v0.2.60-candidate.1 tree (verified byte-for-byte)\n' | git commit-tree "$tree" -p "$GITHUB_SHA")
+          git push origin "$commit:refs/heads/transfer-v0260c1"
+          echo "RESTORED_COMMIT $commit"
