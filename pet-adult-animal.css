@@ -1,0 +1,38 @@
+/* Adult animal only; common movement and sleep ownership stay in PetGame. */
+.pet-character[data-growth=adult][data-type=animal] .pet-illustration[data-adult-live=true]{animation:none!important;transform:none!important;overflow:visible!important}
+.pet-character[data-growth=adult][data-type=animal] .pet-illustration[data-adult-live=true] > :not(.adult-live){display:none!important}
+.pet-character .adult-live{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.adult-live canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform-origin:50% 94%}
+.adult-live[hidden]{display:none!important}
+.adult-live .adult-ball,.adult-live .adult-shadow,.adult-live .adult-heart,.adult-live .adult-moon{position:absolute;pointer-events:none;display:none}
+.adult-live .adult-ball{z-index:4;background:url(assets/pet-ball.svg?v=0260c1) center/contain no-repeat}
+.adult-live .adult-shadow{z-index:0;background:#324c3650;border-radius:50%;filter:blur(1px)}
+.adult-live .adult-heart,.adult-live .adult-moon{left:78%;top:23%;font-size:20px;line-height:1;color:#c85d76;text-shadow:0 0 2px #fff8;z-index:5}
+.adult-live .adult-moon{color:#b28b48}
+.adult-live[data-action=idle] canvas{animation:adult-breathe 4.2s ease-in-out infinite}
+.adult-live[data-action=pet] canvas{animation:adult-care-pet 1.55s ease-in-out both}
+.adult-live[data-action=feed] canvas{animation:adult-feed 1.65s ease-in-out both}
+.adult-live[data-action=rest] canvas{animation:adult-rest 3.05s ease-in-out both}
+.adult-live[data-action=brush] canvas{animation:adult-brush-lean 2.6s ease-in-out both}
+.adult-live[data-action=pet] .adult-heart{display:block;animation:adult-care-heart 1.36s 190ms ease-out both}
+.adult-live[data-action=brush] .adult-heart{display:block;animation:adult-brush-happy 2.6s ease-in-out both}
+.adult-live[data-action=rest] .adult-moon{display:block;animation:adult-rest-moon 3.05s ease-in-out both}
+.adult-live[data-sleep=drowsy] canvas{animation:adult-drowsy 3.6s ease-in-out both}
+.adult-live[data-sleep=sleep] canvas{animation:adult-sleep-breath 4.4s ease-in-out infinite}
+.adult-live[data-sleep=wake] canvas{animation:none}
+.adult-live[data-action]:not([data-action=idle]) canvas,.adult-live[data-sleep=drowsy] canvas{animation-delay:var(--adult-delay,0ms)}
+:is(#petAvatar:not([data-furn-travel]),#petVisitor.pet-home-companion) .pet-character[data-growth=adult][data-type=animal][data-sleep-state],#petAvatar .pet-character[data-growth=adult][data-adult-action]{animation-play-state:paused!important}
+.pet-character[data-growth=adult][data-type=animal] .pet-sleep-zzz{display:none!important;pointer-events:none;position:absolute;z-index:20;left:76%;top:27%;color:#546e80;font:700 20px/1.1 system-ui,sans-serif;text-shadow:0 1px 3px white;white-space:nowrap}
+.pet-character[data-growth=adult][data-type=animal][data-sleep-state=sleep] .pet-sleep-zzz{display:block!important;animation:sleep-zzz-float 4.4s ease-in-out infinite}
+.adult-live[data-paused=true] *,.pet-character[data-growth=adult][data-type=animal][data-paused=true] *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.adult-live *,.pet-character[data-growth=adult][data-type=animal] .pet-sleep-zzz{animation:none!important;transform:none!important;translate:none!important}.adult-live .adult-heart,.adult-live .adult-moon{display:none!important}}
+@keyframes adult-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.009,1.013)}}
+@keyframes adult-care-pet{0%,100%{transform:rotate(0) scale(1)}18%{transform:rotate(-1.7deg) scale(1.003,.992)}40%{transform:rotate(1deg) scale(1.002,.996)}62%{transform:rotate(-1deg) scale(1.003,.994)}80%{transform:rotate(0) scale(1)}}
+@keyframes adult-feed{0%,100%{transform:none}36%,55%,74%{transform:translateY(.5px) scale(1.002,.997)}45%,64%,83%{transform:none}}
+@keyframes adult-rest{0%,100%{transform:translateY(0)}20%,80%{transform:translateY(2px)}48%{transform:translateY(1px)}}
+@keyframes adult-drowsy{0%{transform:none}30%,64%,100%{transform:translateY(2px) rotate(-1.8deg)}48%{transform:translateY(1px)}}
+@keyframes adult-sleep-breath{0%,100%{transform:scale(1)}50%{transform:scale(1.008,1.022)}}
+@keyframes adult-brush-lean{0%,100%{transform:none}16%{transform:rotate(.6deg)}35%,71%{transform:rotate(1.6deg)}46%{transform:rotate(.4deg)}85%{transform:none}}
+@keyframes adult-care-heart{0%{opacity:0;transform:translateY(0) scale(.8)}18%{opacity:1;transform:translateY(-3px) scale(1)}70%{opacity:.8}100%{opacity:0;transform:translateY(-14px) scale(.9)}}
+@keyframes adult-brush-happy{0%,76%{opacity:0}85%,94%{opacity:1;transform:translateY(-3px)}100%{opacity:0;transform:translateY(-4px)}}
+@keyframes adult-rest-moon{0%,100%{opacity:0;transform:translateY(0)}18%,80%{opacity:.85;transform:translateY(-3px)}}

@@ -87,3 +87,6 @@
  .pet-stage .pet-character.pet-mood-pet[data-growth="baby"][data-action="brush"][data-type="yokai"] .pet-care-brush{animation:none!important;transform:translate(-1px,3px)}
  .pet-stage .pet-character.pet-mood-pet[data-growth="baby"][data-action="brush"][data-type="dino"] .pet-care-brush{animation:none!important;transform:translate(-4px,10px)}
 }
+
+/* Handle down: shared brush only, preserve stroke and other tools. */
+.pet-character[data-growth="baby"]:is([data-type="animal"],[data-type="fantasy"]) .pet-care-brush{--care-tool:url(assets/pet-care-brush-down.svg?v=0260c1)}
