@@ -87,7 +87,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0260c1_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0260_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/pet_room_browser_mock.py
       - run: python tests/build_challenge_standalone.py
@@ -100,7 +100,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0260c1.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0260.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -109,7 +109,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0260c1-qa
+          name: adult-v0260-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -118,7 +118,7 @@ jobs:
             AI_QA_0257*.json
             AI_QA_0258*.json
             AI_QA_0259*.json
-            AI_QA_0260c1*.json
+            AI_QA_0260*.json
             artifacts/adult_bed.png
             qa_*.json
             qa_*.png
