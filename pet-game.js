@@ -29,16 +29,21 @@
   let dataReplacing=false, dataEpoch=0;
   let renameOwner=null, renamePending=null;
   let visualAction='', actionSequence=0, teenAction='', teenActionStarted=0; // transient rendering only; never persisted
-  let homePosition=null;
+  let homePosition=null, adultReturn=null;
+  function rememberAdultFacing(){if(!adultAnimal()||adultReturn?.owner===active()?.id)return;const host=current==='home'?$('petVisitor'):$('petAvatar');adultReturn={owner:active()?.id,direction:host?.querySelector('.pet-character')?.dataset.facing||facing()};}
+  function restoreAdultFacing(){const saved=adultReturn;adultReturn=null;if(!saved||!adultAnimal()||saved.owner!==active()?.id)return;const d=saved.direction;faceStep=Math.max(0,FACING.indexOf(d));for(const host of [$('petAvatar'),$('petVisitor')]){const ch=host?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');if(ch?.dataset.type==='animal'&&ch.dataset.growth==='adult'&&art){changeTeenFacing(art,d);ch.dataset.facing=d;}}}
   // One transient sleep state shared by Home and the room. Never persisted.
   let sleepController=null,sleepOwner=null,sleepStage=null,sleepState='',sleepPaused=false,sleepQueued=null;
-  function animatedStage(stage=petStage()){return stage==='baby'||stage==='teen';}
+  function adultAnimal(stage=petStage(),pet=active()){return stage==='adult'&&pet?.type==='animal';}
+  function liveStage(stage=petStage(),pet=active()){return stage==='teen'||adultAnimal(stage,pet);}
+  function animatedStage(stage=petStage(),pet=active()){return stage==='baby'||liveStage(stage,pet);}
   function refreshTeen(){
-    if(!HAM.PetTeen)return;
     const host=current==='pet'?$('petAvatar'):current==='home'?$('petVisitor'):null;
     const ch=host?.querySelector('.pet-character');
-    if(dataReplacing||!state?.enabled||!active()||petStage()!=='teen'||ch?.dataset.growth!=='teen'||document.hidden||document.body.classList.contains('app-locked')){HAM.PetTeen.stop();return;}
-    HAM.PetTeen.update(ch,()=>{const travelling=current==='pet'&&!!host.dataset.furnTravel;return {action:!travelling&&current==='pet'&&mood!=='idle'?teenAction:'',started:teenActionStarted,sequence:actionSequence,sleep:!travelling&&sleepState?sleepController?.snapshot():null,held:!!document.querySelector('#petVisitor.pet-home-held')};});
+    if(dataReplacing||!state?.enabled||!active()||!liveStage()||ch?.dataset.growth!==petStage()||ch?.dataset.type!==active().type||document.hidden||document.body.classList.contains('app-locked')){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();return;}
+    const getState=()=>{const travelling=current==='pet'&&!!host.dataset.furnTravel;return {action:!travelling&&current==='pet'&&mood!=='idle'?teenAction:'',started:teenActionStarted,sequence:actionSequence,sleep:!travelling&&sleepState?sleepController?.snapshot():null,held:!!document.querySelector('#petVisitor.pet-home-held'),travelling};};
+    if(adultAnimal()){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.update(ch,getState);}
+    else {HAM.PetAdultAnimal?.stop();HAM.PetTeen?.update(ch,getState);}
   }
   function sleepEligible(){return !dataReplacing&&state?.enabled&&active()&&animatedStage();}
   function sleepVisible(){return ['home','pet'].includes(current);}
@@ -67,13 +72,14 @@
   function showSleep(snapshot){
     if(!sleepEligible()||mood!=='idle'){clearSleep();return;}
     const previous=sleepState;
+    if(!previous&&snapshot.state==='drowsy')rememberAdultFacing();
     const roomChar=$('petAvatar')?.querySelector('.pet-character');
     const phase=snapshot.bedPhase||'';
     if(roomChar&&phase==='second'&&roomChar.dataset.furnSleepPhase!=='second'){delete roomChar.dataset.sleepState;void roomChar.offsetWidth;for(const node of roomChar.querySelectorAll('span'))void getComputedStyle(node).animationName;}
     if(roomChar)roomChar.dataset.furnSleepPhase=phase;
     sleepState=['drowsy','sleep','wake'].includes(snapshot.state)?snapshot.state:'';
     sleepPaused=snapshot.paused;
-    if(sleepState)faceStep=0;
+    if(sleepState)faceStep=0;else if(previous)restoreAdultFacing();
     if(previous!==sleepState||sleepState){paintCharacter();paintHomeSleep();speak(moodMessage());}
     window.__furnSleepChanged?.();
     if(previous==='wake'&&!sleepState&&sleepQueued){
@@ -196,7 +202,7 @@
       saveChain=job;await job;
       if(dataReplacing||epoch!==dataEpoch||active()?.id!==p.id)return;
       growthRecord=value;growthReady=true;growthError='';growthOpen=false;
-      if(advance){clearSleep();HAM.PetTeen?.stop();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;faceStep=0;paintCharacter();syncSleep();setFacingTimer();}
+      if(advance){clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;faceStep=0;paintCharacter();syncSleep();setFacingTimer();}
     }catch(err){
       if(epoch===dataEpoch&&active()?.id===p.id){growthReady=false;growthOpen=false;growthError='成長設定を保存できませんでした。再確認してください。';console.error('Growth save failed',err);}
       // Do not leave the general save queue permanently rejected by a growth-only failure.
@@ -248,7 +254,7 @@
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
     dataReplacing=true;dataEpoch++;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
-    clearSleep();HAM.PetTeen?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
+    clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
       await task();
@@ -282,7 +288,7 @@
     if(dataReplacing)return;
     const epoch=dataEpoch;
     state.enabled=!!flag;
-    if(!flag){closeRename();clearAlbum();clearSleep();HAM.PetTeen?.stop();}
+    if(!flag){closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();}
     // No companion is created just by switching the optional game ON.
     setVisible();
     await persist();
@@ -319,7 +325,7 @@
       '" data-trait="'+safeText(trait)+'" data-bond="'+tier+
       '" data-type="'+safeText(type)+'" data-growth="'+stage+
       '" data-action="'+(pet===active()?safeText(visualAction):'')+'" data-facing="'+safeText(direction)+'" role="img" aria-label="'+safeText(pet.name)+'">'+
-      art+(stage==='baby'?'<span class="pet-play-ball-shadow" aria-hidden="true"></span><span class="pet-play-ball" aria-hidden="true"></span>':'')+(animatedStage(stage)&&pet===active()&&(!small||current==='home')?'<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span>':'')+'</span>';
+      art+(stage==='baby'?'<span class="pet-play-ball-shadow" aria-hidden="true"></span><span class="pet-play-ball" aria-hidden="true"></span>':'')+(animatedStage(stage,pet)&&pet===active()&&(!small||current==='home')?'<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span>':'')+'</span>';
   }
   function moodMessage(){
     if(sleepState==='drowsy')return '眠くなってきたみたい。';
@@ -354,7 +360,7 @@
         let art=existing.querySelector('.pet-illustration');
         // A care response looks toward the user without replacing the moving parent.
         if(caringBaby&&!container.dataset.furnTravel&&art&&existing.dataset.facing!=='front'){
-          if(stage==='teen'&&HAM.PetTeen)changeTeenFacing(art,'front');else art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood,affection:pet.affection,trait});
+          if(liveStage(stage,pet))changeTeenFacing(art,'front');else art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood,affection:pet.affection,trait});
           existing.dataset.facing='front';
           art=existing.querySelector('.pet-illustration');
         }
@@ -389,7 +395,7 @@
     if(animatedStage(stage)&&sleepState){
       if(ch.dataset.facing!=='front'){
         const art=ch.querySelector('.pet-illustration');
-        if(art){if(stage==='teen'&&HAM.PetTeen)changeTeenFacing(art,'front');else art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood:'idle',affection:pet.affection,trait:personality().id});}
+        if(art){if(liveStage(stage,pet))changeTeenFacing(art,'front');else art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood:'idle',affection:pet.affection,trait:personality().id});}
         ch.dataset.facing='front';
       }
       ch.dataset.sleepState=sleepState;ch.dataset.paused=String(sleepPaused);
@@ -422,10 +428,12 @@
       if(current!=='pet'||sleepBlocked())return;
       sleepQueued=id;sleepController?.wakeOnly();return;
     }
+    const priorAdultReturn=adultReturn;
+    rememberAdultFacing();
     clearSleep();
     const approachPet=active().id;
     if(current==='pet'&&window.__furnBeforeAction){
-      if(!await window.__furnBeforeAction(id,item.type)||epoch!==dataEpoch||current!=='pet'||!isEnabled()||active()?.id!==approachPet||sleepBlocked())return;
+      if(!await window.__furnBeforeAction(id,item.type)||epoch!==dataEpoch||current!=='pet'||!isEnabled()||active()?.id!==approachPet||sleepBlocked()){if(active()?.id===approachPet&&mood==='idle')adultReturn=priorAdultReturn;return;}
     }
     todayReset();
     const p=active();
@@ -441,7 +449,7 @@
     const sequence=++actionSequence;
     await persist();
     if(epoch!==dataEpoch||sequence!==actionSequence)return;
-    teenAction=petStage()==='teen'&&['pet','feed','rest','brush','ball'].includes(id)?id:'';teenActionStarted=performance.now();
+    teenAction=liveStage()&&['pet','feed','rest','brush','ball'].includes(id)?id:'';teenActionStarted=performance.now();
     paintCharacter();
     if(item.type===mood)restartBabyCare(item.type);
     const reply=visualAction==='brush'?HAM.PetIllustration.careReply(p.type):visualAction==='ball'?HAM.PetIllustration.ballReply(p.type):item.reply;
@@ -449,7 +457,7 @@
     renderStats();
     clearTimeout(actionTimer);
     const duration=visualAction==='ball'?4100:visualAction==='brush'?2700:mood==='calm'&&(petStage()==='baby'||teenAction==='rest')?3200:1700;
-    actionTimer=setTimeout(()=>{mood='idle';visualAction='';teenAction='';actionSequence++;paintCharacter();speak(moodMessage());syncSleep();},duration);
+    actionTimer=setTimeout(()=>{mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();speak(moodMessage());syncSleep();},duration);
   }
   // Pointer events cover a tap or a sliding finger gesture on the character.
   // One gesture triggers exactly one "pet" action; dragging does not farm affection.
@@ -780,7 +788,7 @@
     const ch=$('petAvatar')?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');
     if(!ch||!art)return;
     if(ch.dataset.facing!==dir){
-      if(ch.dataset.growth==='teen'&&HAM.PetTeen)changeTeenFacing(art,dir);
+      if(liveStage(ch.dataset.growth,active()))changeTeenFacing(art,dir);
       else art.outerHTML=HAM.PetIllustration.draw({type:active().type,stage:petStage(),direction:dir,mood:'idle',affection:active().affection,trait:personality().id});
       ch.dataset.facing=dir;
     }
@@ -801,7 +809,7 @@
           // Animate only the new illustration layer, not saved pet state.
           const oldArt=el.querySelector('.pet-art');
           if(oldArt&&active()){
-            if(el.dataset.growth==='teen'&&HAM.PetTeen){changeTeenFacing(oldArt,facing());return;}
+            if(liveStage(el.dataset.growth,active())){changeTeenFacing(oldArt,facing());return;}
             oldArt.outerHTML=HAM.PetIllustration.draw({
               type:active().type,stage:petStage(),direction:facing(),
               mood,affection:active().affection,trait:personality().id
@@ -981,7 +989,7 @@
     if(!homeCompanion)visitTimer=setTimeout(hideVisitor,6500);
   }
   function onScreen(name){
-    if(name!==current&&(visualAction==='ball'||(petStage()==='teen'&&teenAction))){clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;paintCharacter();}
+    if(name!==current&&(visualAction==='ball'||(liveStage()&&teenAction))){clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();}
     // Navigation is not a touch. Preserve the same controller and remaining time.
     if(name!==current&&current==='pet'){sleepQueued=null;closeRename();}
     current=name;
