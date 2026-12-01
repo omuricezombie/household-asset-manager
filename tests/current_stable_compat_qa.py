@@ -13,7 +13,7 @@ cases = [
     ("tests/hq_browser_qa.py", {
         "81a6dab04429c880d74a373d96833627ac4d1234": STABLE,
         "0.2.59": "0.2.60", "v=0259": "v=0260",
-        "AI_QA_0261c1.json": "AI_QA_0261c1_stable0260.json",
+        "AI_QA_0261c2.json": "AI_QA_0261c2_stable0260.json",
         "cache-diagnostics.json": "cache-diagnostics-stable0260.json",
     }),
 ]
