@@ -6,13 +6,13 @@ def ck(n,v):
  assert v,n
  checks.append(n);print('PASS',n,flush=True)
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN','/usr/bin/chromium'),args=['--no-sandbox']);c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1);p=c.new_page();p.set_default_timeout(5000);p.on('pageerror',lambda e:errors.append(str(e)))
+ b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN'),args=['--no-sandbox']);c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1);p=c.new_page();p.set_default_timeout(5000);p.on('pageerror',lambda e:errors.append(str(e)))
  def dialog(d):
   dialogs.append(d.message)
   if reject[0]:d.dismiss()
   else:d.accept()
  p.on('dialog',dialog)
- p.set_content(Path(os.environ.get('QA_HTML','/mnt/data/household_manage_menu_r1.html')).read_text(),wait_until='domcontentloaded');p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');
+ p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0263_manage_menu_qa.html')).read_text(),wait_until='domcontentloaded');p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');
  def active(k):return p.locator('[data-screen='+k+'].active').count()==1
  def wait(k):p.locator('[data-screen='+k+'].active').wait_for(state='visible')
  def opened():return p.locator('#manageMenu').evaluate('e=>e.open')
@@ -23,7 +23,7 @@ with sync_playwright() as pw:
  def go(k):p.locator('.bottom-nav [data-nav='+k+']').click();wait(k)
  def back(k):p.evaluate('history.back()');wait(k);shut()
  def snapshot():return p.evaluate("async()=>JSON.stringify(await Promise.all(['transactions','assetSnapshots','pointSnapshots','monthStatus','accounts'].map(async x=>(await HAM.DB.getAll(x)).map(v=>{if(x==='monthStatus')delete v.updatedAt;return v}))))")
- before=snapshot();ck('boot version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.62');ck('five visible buttons while pet OFF',p.locator('.bottom-nav button:visible').count()==5)
+ before=snapshot();ck('boot version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.63');ck('five visible buttons while pet OFF',p.locator('.bottom-nav button:visible').count()==5)
  ck('five columns OFF',p.locator('.bottom-nav').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==5)
  ck('14 px navigation text',p.locator('[data-nav=home]').evaluate('e=>getComputedStyle(e).fontSize')=='14px')
  ck('monthend and data only in sheet',p.locator('.bottom-nav [data-nav=monthend],.bottom-nav [data-nav=data]').count()==0)
@@ -39,6 +39,6 @@ with sync_playwright() as pw:
  for width in [320,390,760]:
   p.set_viewport_size({'width':width,'height':844});ck('tap widths '+str(width),p.locator('.bottom-nav button:visible').evaluate_all('es=>es.every(e=>e.getBoundingClientRect().width>=44&&e.getBoundingClientRect().height>=44)'));menu();ck('menu fits '+str(width),p.locator('#manageMenu').evaluate('e=>e.scrollWidth<=e.clientWidth+1'));close()
  go('home');p.locator('[data-go=monthend]').first.click();wait('monthend');ck('home monthend shortcut maintained',active('monthend'));go('home');ck('unrelated household data unchanged',snapshot()==before);ck('no unexpected exit confirmation',not any('終了しますか' in s for s in dialogs));ck('no page errors',not errors)
- menu();p.screenshot(path='/mnt/data/nav_work/menu_preview.png');p.evaluate("()=>{localStorage.setItem('ham-app-lock-v1',JSON.stringify({hash:'qa'}));window.dispatchEvent(new Event('pageshow'));}");p.wait_for_function('document.body.classList.contains("app-locked")&&!document.getElementById("manageMenu").open');ck('lock dismisses management menu',p.locator('#lockOverlay').is_visible());ck('no final page errors',not errors)
+ menu();p.screenshot(path='artifacts/menu_preview.png');p.evaluate("()=>{localStorage.setItem('ham-app-lock-v1',JSON.stringify({hash:'qa'}));window.dispatchEvent(new Event('pageshow'));}");p.wait_for_function('document.body.classList.contains("app-locked")&&!document.getElementById("manageMenu").open');ck('lock dismisses management menu',p.locator('#lockOverlay').is_visible());ck('no final page errors',not errors)
  b.close()
 Path('manage_menu_qa_result.json').write_text(json.dumps({'mode':'Chromium mobile viewport / real app nav / memory DB','count':len(checks),'checks':checks,'errors':errors},ensure_ascii=False,indent=2))
