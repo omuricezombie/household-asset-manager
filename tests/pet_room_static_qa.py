@@ -5,7 +5,7 @@ P=Path('.'); spec=json.loads(Path('tests/pet_room_provenance.json').read_text())
 def ck(n,v):
  assert v,n
  checks.append(n)
-def runtime(n):return not n.startswith(('tests/','.github/','artifacts/','AI_QA_','.git/')) and n not in ('.gitignore','hq-integration-qa.html') and not n.startswith(('README','RELEASE_'))
+def runtime(n):return not n.startswith(('tests/','.github/','artifacts/','AI_QA_','.git/')) and n not in ('.gitignore','hq-integration-qa.html','qa_analysis.json','qa_db_mock.json') and not n.startswith(('README','RELEASE_'))
 def sha(b):return hashlib.sha256(b).hexdigest()
 if local:
  B=Path(local);old={str(p.relative_to(B)) for p in B.rglob('*') if p.is_file() and '.git' not in p.relative_to(B).parts};prior=lambda n:(B/n).read_bytes()
