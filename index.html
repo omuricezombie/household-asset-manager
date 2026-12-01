@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0262">
-  <link rel="stylesheet" href="pet-game.css?v=0262">
-  <link rel="stylesheet" href="pet-hq.css?v=0262">
-  <link rel="stylesheet" href="pet-brush.css?v=0262">
-  <link rel="stylesheet" href="pet-ball.css?v=0262">
-  <link rel="stylesheet" href="pet-sleep.css?v=0262">
-  <link rel="stylesheet" href="pet-teen.css?v=0262">
-  <link rel="stylesheet" href="pet-adult-animal.css?v=0262">
-  <link rel="stylesheet" href="pet-adult-four.css?v=0262">
-  <link rel="stylesheet" href="pet-room.css?v=0262">
+  <link rel="stylesheet" href="styles.css?v=0263">
+  <link rel="stylesheet" href="pet-game.css?v=0263">
+  <link rel="stylesheet" href="pet-hq.css?v=0263">
+  <link rel="stylesheet" href="pet-brush.css?v=0263">
+  <link rel="stylesheet" href="pet-ball.css?v=0263">
+  <link rel="stylesheet" href="pet-sleep.css?v=0263">
+  <link rel="stylesheet" href="pet-teen.css?v=0263">
+  <link rel="stylesheet" href="pet-adult-animal.css?v=0263">
+  <link rel="stylesheet" href="pet-adult-four.css?v=0263">
+  <link rel="stylesheet" href="pet-room.css?v=0263">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.62</p>
+      <p class="sub">v0.2.63</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -93,6 +93,7 @@
         <div class="section-title-row"><h2>現金支出</h2><button class="text-btn" data-close-panel>閉じる</button></div>
         <label>金額<input id="cashAmount" class="big-input" type="text" inputmode="numeric" autocomplete="off"></label>
         <div id="cashPresets" class="chip-row"></div>
+        <button type="button" class="text-btn cash-preset-edit-link" data-input-panel="cash-presets">優先項目を編集</button>
         <details>
           <summary>詳細</summary>
           <label>日付<input id="cashDate" type="date"></label>
@@ -102,6 +103,16 @@
           <label class="checkbox-row"><input id="cashTemporary" type="checkbox"> 臨時支出として扱う</label>
         </details>
         <button id="cashSave" class="primary sticky-action">保存</button>
+      </div>
+
+      <div id="input-cash-presets" class="card input-panel hidden">
+        <div class="section-title-row"><h2>現金支出の優先項目</h2><button type="button" class="text-btn" data-close-panel>キャンセル</button></div>
+        <p class="muted">金額欄の下に表示するボタンです。表示名を押すと店舗・メモとカテゴリを入力します。「その他」は店舗・メモを空欄にします。過去の取引は変更しません。</p>
+        <div id="cashPresetEditorRows"></div>
+        <div class="button-grid two cash-preset-actions"><button type="button" id="cashPresetAdd">＋ 追加</button><button type="button" id="cashPresetReset">初期値に戻す</button></div>
+        <p id="cashPresetEditorError" role="status" class="warn"></p>
+        <button type="button" id="cashPresetEditorSave" class="primary sticky-action">設定を保存</button>
+        <p class="muted">保存せずに戻ると編集内容は破棄されます。</p>
       </div>
 
       <div id="input-income" class="card input-panel hidden">
@@ -458,14 +469,20 @@
   </main>
 
   <nav class="bottom-nav" aria-label="メイン">
-    <button class="active" data-nav="home">ホーム</button>
+    <button class="active" data-nav="home" aria-current="page">ホーム</button>
     <button data-nav="input">入力</button>
-    <button data-nav="monthend">月末</button>
     <button data-nav="history">分析</button>
     <button data-nav="correction">修正</button>
     <button id="petNav" data-nav="pet" class="hidden">相棒</button>
-    <button data-nav="data">データ</button>
+    <button type="button" id="manageNav" aria-label="管理メニュー" aria-haspopup="dialog" aria-controls="manageMenu" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2 .4.7 2.4 2 .9 2.2-1.1 1.5 1.5-1.1 2.2.9 2 2.4.7.4 2-.4 2-2.4.7-.9 2 1.1 2.2-1.5 1.5-2.2-1.1-2 .9-.7 2.4-2 .4-2-.4-.7-2.4-2-.9-2.2 1.1-1.5-1.5 1.1-2.2-.9-2-2.4-.7-.4-2 .4-2 2.4-.7.9-2-1.1-2.2 1.5-1.5 2.2 1.1 2-.9.7-2.4z" transform="translate(1 0) scale(.92)"/><circle cx="12" cy="12" r="3"/></svg></button>
   </nav>
+  <dialog id="manageMenu" aria-labelledby="manageMenuTitle">
+    <div class="dialog-card manage-menu-card">
+      <div class="section-title-row"><h2 id="manageMenuTitle">管理メニュー</h2><button type="button" id="manageMenuClose" class="text-btn" autofocus>閉じる</button></div>
+      <button type="button" class="manage-menu-item" data-nav="monthend"><span><strong>月末確認</strong><small>収支・資産残高・月末処理</small></span><span aria-hidden="true">›</span></button>
+      <button type="button" class="manage-menu-item" data-nav="data"><span><strong>データ管理</strong><small>CSV取込・バックアップ・各種設定</small></span><span aria-hidden="true">›</span></button>
+    </div>
+  </dialog>
 
   <dialog id="assetBreakdownDialog" aria-labelledby="assetBreakdownTitle">
     <div class="dialog-card">
@@ -511,22 +528,22 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="db.js?v=0262"></script>
-  <script src="dcard-import.js?v=0262"></script>
-  <script src="analysis.js?v=0262"></script>
-  <script src="pet-art.js?v=0262"></script>
-  <script src="pet-illustration.js?v=0262"></script>
-  <script src="sleep-controller.js?v=0262"></script>
-  <script src="teen-art-data.js?v=0262"></script>
-  <script src="pet-teen.js?v=0262"></script>
-  <script src="adult-animal-art-data.js?v=0262"></script>
-  <script src="pet-adult-animal.js?v=0262"></script>
-  <script src="adult-four-art-data.js?v=0262"></script>
-  <script src="pet-adult-four-core.js?v=0262"></script>
-  <script src="pet-adult-four.js?v=0262"></script>
-  <script src="pet-game.js?v=0262"></script>
-  <script src="pet-room-store.js?v=0262"></script>
-  <script src="pet-room.js?v=0262"></script>
-  <script src="app.js?v=0262"></script>
+  <script src="db.js?v=0263"></script>
+  <script src="dcard-import.js?v=0263"></script>
+  <script src="analysis.js?v=0263"></script>
+  <script src="pet-art.js?v=0263"></script>
+  <script src="pet-illustration.js?v=0263"></script>
+  <script src="sleep-controller.js?v=0263"></script>
+  <script src="teen-art-data.js?v=0263"></script>
+  <script src="pet-teen.js?v=0263"></script>
+  <script src="adult-animal-art-data.js?v=0263"></script>
+  <script src="pet-adult-animal.js?v=0263"></script>
+  <script src="adult-four-art-data.js?v=0263"></script>
+  <script src="pet-adult-four-core.js?v=0263"></script>
+  <script src="pet-adult-four.js?v=0263"></script>
+  <script src="pet-game.js?v=0263"></script>
+  <script src="pet-room-store.js?v=0263"></script>
+  <script src="pet-room.js?v=0263"></script>
+  <script src="app.js?v=0263"></script>
 </body>
 </html>
