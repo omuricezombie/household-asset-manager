@@ -1168,9 +1168,10 @@ async function renderHouseholdQuality(){
     <div><span>家賃（月平均）</span><strong>${formatYen(stats.rentAverage)}</strong></div>
     <div><span>仕送り（月平均）</span><strong>${formatYen(stats.remittanceAverage)}</strong></div>
     <div><span>リフレッシュ費（月平均）</span><strong>${formatYen(stats.refreshAverage)}</strong></div>
+    <div><span>漫画・本（月平均）</span><strong>${formatYen(stats.booksAverage)}</strong></div>
     <div><span>仕送り・リフレッシュ費以外（月平均）</span><strong>${formatYen(stats.otherAverage)}</strong></div>
     </div>
-    <p class="muted">「仕送り・リフレッシュ費以外」は家賃を含む内訳です。家計判断上これらを不要な支出とはみなしません。中央値は支出全体について計算しています。</p>`;
+    <p class="muted">「仕送り・リフレッシュ費以外」は家賃・漫画・本を含む内訳です。家計判断上これらを不要な支出とはみなしません。中央値は支出全体について計算しています。</p>`;
 }
 
 async function renderAnnualExpense(){
