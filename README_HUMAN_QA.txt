@@ -1,3 +1,11 @@
+v0.2.61 正式版 本番確認
+統合Human QA・妖精花びら小皿Human QA合格済み。追加Human QAは不要。
+https://omuricezombie.github.io/household-asset-manager/?v=0261
+本番反映後に、漫画・本（月平均）の表示を実データで確認するユーザー承認済み。
+既存家計データ・相棒・家具を維持。サイトデータ削除・再インストール不要。
+rollback基点 v0.2.60 / 45f6bd86afb4558aafb1815d82d92825598d5702。
+
+--- 以下は過去の確認履歴 ---
 v0.2.60 正式版 本番確認
 候補版統合Human QA・全CI合格。版表示、既存家計データ・相棒・家具の維持、代表操作を確認。成体でない場合は無理に成長させない。
 https://omuricezombie.github.io/household-asset-manager/?v=0260

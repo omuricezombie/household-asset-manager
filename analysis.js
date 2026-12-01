@@ -180,9 +180,11 @@
         -tx.filter(t=>t.kind==='refund'&&t.category==='仕送り').reduce((sum,t)=>sum+refundAmount(t),0);
       const refresh=tx.filter(t=>t.kind==='expense'&&t.category==='リフレッシュ費').reduce((sum,t)=>sum+effExpense(t),0)
         -tx.filter(t=>t.kind==='refund'&&t.category==='リフレッシュ費').reduce((sum,t)=>sum+refundAmount(t),0);
+      const books=tx.filter(t=>t.kind==='expense'&&t.category==='漫画・本').reduce((sum,t)=>sum+effExpense(t),0)
+        -tx.filter(t=>t.kind==='refund'&&t.category==='漫画・本').reduce((sum,t)=>sum+refundAmount(t),0);
       const rentAmount=tx.filter(t=>t.kind==='expense'&&t.category==='家賃').reduce((sum,t)=>sum+effExpense(t),0);
       const valid=coverage.complete&&income&&rent&&!unclassified.length;
-      results.push({month,coverage,unclassified:unclassified.length,income,rent,expense,remittance,refresh,rentAmount,
+      results.push({month,coverage,unclassified:unclassified.length,income,rent,expense,remittance,refresh,rentAmount,books,
         otherExpense:expense-remittance-refresh,
         sampleEligible:valid,transactionCount:tx.length});
     }
@@ -198,7 +200,7 @@
     };
     return {months:size,monthsList:sample.map(r=>r.month),average:mean('expense'),median:median('expense'),
       otherAverage:mean('otherExpense'),otherMedian:median('otherExpense'),
-      rentAverage:mean('rentAmount'),remittanceAverage:mean('remittance'),refreshAverage:mean('refresh')};
+      rentAverage:mean('rentAmount'),remittanceAverage:mean('remittance'),refreshAverage:mean('refresh'),booksAverage:mean('books')};
   }
 
   async function bankBalanceDelta(month){

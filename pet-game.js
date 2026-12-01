@@ -30,20 +30,22 @@
   let renameOwner=null, renamePending=null;
   let visualAction='', actionSequence=0, teenAction='', teenActionStarted=0; // transient rendering only; never persisted
   let homePosition=null, adultReturn=null;
-  function rememberAdultFacing(){if(!adultAnimal()||adultReturn?.owner===active()?.id)return;const host=current==='home'?$('petVisitor'):$('petAvatar');adultReturn={owner:active()?.id,direction:host?.querySelector('.pet-character')?.dataset.facing||facing()};}
-  function restoreAdultFacing(){const saved=adultReturn;adultReturn=null;if(!saved||!adultAnimal()||saved.owner!==active()?.id)return;const d=saved.direction;faceStep=Math.max(0,FACING.indexOf(d));for(const host of [$('petAvatar'),$('petVisitor')]){const ch=host?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');if(ch?.dataset.type==='animal'&&ch.dataset.growth==='adult'&&art){changeTeenFacing(art,d);ch.dataset.facing=d;}}}
+  function rememberAdultFacing(){if(!adultLive()||adultReturn?.owner===active()?.id)return;const host=current==='home'?$('petVisitor'):$('petAvatar');adultReturn={owner:active()?.id,direction:host?.querySelector('.pet-character')?.dataset.facing||facing()};}
+  function restoreAdultFacing(){const saved=adultReturn;adultReturn=null;if(!saved||!adultLive()||saved.owner!==active()?.id)return;const d=saved.direction;faceStep=Math.max(0,FACING.indexOf(d));for(const host of [$('petAvatar'),$('petVisitor')]){const ch=host?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');if(ch?.dataset.type===active()?.type&&ch.dataset.growth==='adult'&&art){changeTeenFacing(art,d);ch.dataset.facing=d;}}}
   // One transient sleep state shared by Home and the room. Never persisted.
   let sleepController=null,sleepOwner=null,sleepStage=null,sleepState='',sleepPaused=false,sleepQueued=null;
   function adultAnimal(stage=petStage(),pet=active()){return stage==='adult'&&pet?.type==='animal';}
-  function liveStage(stage=petStage(),pet=active()){return stage==='teen'||adultAnimal(stage,pet);}
+  function adultLive(stage=petStage(),pet=active()){return stage==='adult'&&(adultAnimal(stage,pet)||!!HAM.AdultFourArt?.SPECIES[pet?.type]);}
+  function liveStage(stage=petStage(),pet=active()){return stage==='teen'||adultLive(stage,pet);}
   function animatedStage(stage=petStage(),pet=active()){return stage==='baby'||liveStage(stage,pet);}
   function refreshTeen(){
     const host=current==='pet'?$('petAvatar'):current==='home'?$('petVisitor'):null;
     const ch=host?.querySelector('.pet-character');
-    if(dataReplacing||!state?.enabled||!active()||!liveStage()||ch?.dataset.growth!==petStage()||ch?.dataset.type!==active().type||document.hidden||document.body.classList.contains('app-locked')){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();return;}
+    if(dataReplacing||!state?.enabled||!active()||!liveStage()||ch?.dataset.growth!==petStage()||ch?.dataset.type!==active().type||document.hidden||document.body.classList.contains('app-locked')){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();return;}
     const getState=()=>{const travelling=current==='pet'&&!!host.dataset.furnTravel;return {action:!travelling&&current==='pet'&&mood!=='idle'?teenAction:'',started:teenActionStarted,sequence:actionSequence,sleep:!travelling&&sleepState?sleepController?.snapshot():null,held:!!document.querySelector('#petVisitor.pet-home-held'),travelling};};
-    if(adultAnimal()){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.update(ch,getState);}
-    else {HAM.PetAdultAnimal?.stop();HAM.PetTeen?.update(ch,getState);}
+    if(adultAnimal()){HAM.PetTeen?.stop();HAM.PetAdultFour?.stop();HAM.PetAdultAnimal?.update(ch,getState);}
+    else if(adultLive()){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.update(ch,getState);}
+    else {HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();HAM.PetTeen?.update(ch,getState);}
   }
   function sleepEligible(){return !dataReplacing&&state?.enabled&&active()&&animatedStage();}
   function sleepVisible(){return ['home','pet'].includes(current);}
@@ -202,7 +204,7 @@
       saveChain=job;await job;
       if(dataReplacing||epoch!==dataEpoch||active()?.id!==p.id)return;
       growthRecord=value;growthReady=true;growthError='';growthOpen=false;
-      if(advance){clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;faceStep=0;paintCharacter();syncSleep();setFacingTimer();}
+      if(advance){clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;faceStep=0;paintCharacter();syncSleep();setFacingTimer();}
     }catch(err){
       if(epoch===dataEpoch&&active()?.id===p.id){growthReady=false;growthOpen=false;growthError='成長設定を保存できませんでした。再確認してください。';console.error('Growth save failed',err);}
       // Do not leave the general save queue permanently rejected by a growth-only failure.
@@ -254,7 +256,7 @@
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
     dataReplacing=true;dataEpoch++;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
-    clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
+    clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
       await task();
@@ -288,7 +290,7 @@
     if(dataReplacing)return;
     const epoch=dataEpoch;
     state.enabled=!!flag;
-    if(!flag){closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();}
+    if(!flag){closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();}
     // No companion is created just by switching the optional game ON.
     setVisible();
     await persist();

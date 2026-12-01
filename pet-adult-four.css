@@ -1,0 +1,18 @@
+/* Only the four newly supported adult species. Keep fallback art until loaded. */
+.pet-character[data-growth=adult] .pet-illustration[data-four-live=true]{animation:none!important;transform:none!important;overflow:visible!important}
+.pet-character[data-growth=adult] .pet-illustration[data-four-live=true]>:not(.adult-four-live){display:none!important}
+.adult-four-live{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.adult-four-live[hidden],.adult-four-live [hidden]{display:none!important}
+.adult-four-live canvas{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 94%;pointer-events:none}
+.adult-four-live[data-species=fairy]{bottom:-8px}
+.adult-four-live:is([data-species=dino],[data-species=yokai]){top:-8px}
+.adult-four-live .four-ball,.adult-four-live .four-shadow{position:absolute;pointer-events:none}
+.adult-four-live .four-ball{z-index:4;object-fit:contain}
+.adult-four-live .four-shadow{z-index:0;background:#324c3650;border-radius:50%;filter:blur(1px)}
+.adult-four-live[data-sleep=sleep] canvas{animation:adult-sleep-breath 4.4s ease-in-out infinite}
+.pet-character[data-growth=adult]:not([data-type=animal]) .pet-sleep-zzz{display:none!important;pointer-events:none;position:absolute;z-index:20;left:76%;top:27%;color:#546e80;font:700 20px/1.1 system-ui,sans-serif;text-shadow:0 1px 3px white;white-space:nowrap}
+.pet-character[data-growth=adult]:not([data-type=animal])[data-sleep-state=sleep] .pet-sleep-zzz{display:block!important;animation:sleep-zzz-float 4.4s ease-in-out infinite}
+.adult-four-live[data-paused=true] *,.pet-character[data-growth=adult]:not([data-type=animal])[data-paused=true] *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.adult-four-live *,.pet-character[data-growth=adult]:not([data-type=animal]) .pet-sleep-zzz{animation:none!important;transform:none!important}}
+
+:is(#petAvatar:not([data-furn-travel]),#petVisitor.pet-home-companion) .pet-character[data-growth=adult]:not([data-type=animal])[data-sleep-state]{animation-play-state:paused!important}
