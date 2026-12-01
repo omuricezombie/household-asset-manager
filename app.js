@@ -1611,15 +1611,17 @@ function bindMonthSwipe(){
     if(currentScreen!=='home'&&currentScreen!=='history')return;
     if(document.body.classList.contains('app-locked')||e.touches.length!==1)return;
     const target=e.target;
-    // Only read-only, month-relative analysis cards are gesture surfaces.
-    // Their bar charts are static (not horizontally scrollable).
+    // All analysis surfaces share month navigation except interactive controls
+    // and tables that actually require native horizontal scrolling.
     const inAnalysis=currentScreen==='history';
-    if(inAnalysis&&!target.closest('[data-history-swipe]'))return;
+    if(inAnalysis&&!target.closest('[data-screen="history"]'))return;
     if(inAnalysis&&document.activeElement?.closest('[data-screen="history"]')&&document.activeElement.matches('input,select,textarea,[contenteditable]'))return;
     // Asset cards are buttons, but a horizontal gesture on them must still
     // navigate months. Other controls remain excluded as before.
     const metric=target.closest('#homeAssetSummary button[data-asset-breakdown]');
-    if(target.closest('button,input,select,textarea,a,summary,dialog,[role="button"],[contenteditable],.table-wrap,.month-picker')&&!metric)return;
+    if(target.closest('button,input,select,textarea,a,summary,dialog,[role="button"],[contenteditable],.month-picker')&&!metric)return;
+    const table=target.closest('.table-wrap');
+    if(table&&!metric&&(!inAnalysis||table.scrollWidth>table.clientWidth+1))return;
     if(!inAnalysis&&target.closest('.bar-list')&&!metric)return;
     const touch=e.touches[0];
     if(touch.clientX<26||touch.clientX>window.innerWidth-26)return;

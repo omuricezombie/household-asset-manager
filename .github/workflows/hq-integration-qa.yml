@@ -74,6 +74,13 @@ jobs:
           cd "$RUNNER_TEMP/ham-adult-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-correction-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0260_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.61 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0261-stable"
+          git archive 5add50eee677c6743cfbb2c782122c05f1fcf01b | tar -x -C "$RUNNER_TEMP/ham-v0261-stable"
+          cd "$RUNNER_TEMP/ham-v0261-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-adult-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0261_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: python tests/build_growth_standalone.py
       - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
@@ -84,7 +91,7 @@ jobs:
       - run: python tests/growth_choice_idb_qa.py
       - run: python tests/analysis_swipe_browser_qa.py
       - run: python tests/hq_browser_qa.py
-      - name: Current stable v0.2.60 IDB rollback and PWA upgrade
+      - name: Current stable v0.2.61 IDB rollback and PWA upgrade
         run: python tests/current_stable_compat_qa.py
       - run: python tests/build_brush_standalone.py
       - run: python tests/brush_browser_qa.py
@@ -96,7 +103,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0261_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0262_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -112,7 +119,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0261.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0262.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -121,7 +128,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0261-qa
+          name: adult-v0262-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -132,6 +139,7 @@ jobs:
             AI_QA_0259*.json
             AI_QA_0260*.json
             AI_QA_0261*.json
+            AI_QA_0262*.json
             qa-four-connect.json
             artifacts/adult_bed.png
             qa_*.json

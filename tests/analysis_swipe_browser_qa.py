@@ -21,11 +21,11 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(**launch);ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1)
  p=ctx.new_page();p.set_default_timeout(10000);p.on('pageerror',lambda e:errors.append(str(e)))
  if standalone:
-  p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0261_analysis_swipe_qa.html')).read_text(),wait_until='domcontentloaded')
+  p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0262_analysis_swipe_qa.html')).read_text(),wait_until='domcontentloaded')
   p.locator('.qa-note').evaluate('e=>e.remove()') # match production geometry for touch coordinates
  else:
-  p.goto(f'http://localhost:{server.server_port}/index.html?v=0261',wait_until='domcontentloaded')
- p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('boot expected version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.61')
+  p.goto(f'http://localhost:{server.server_port}/index.html?v=0262',wait_until='domcontentloaded')
+ p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('boot expected version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.62')
  if not standalone:
   p.add_script_tag(content=Path('tests/analysis_swipe_fixture.js').read_text());p.evaluate('seedAnalysisQA()')
   ck('isolated test IndexedDB schema',p.evaluate('HAM.DB.SCHEMA_VERSION')==2)
@@ -52,7 +52,7 @@ with sync_playwright() as pw:
  def pick(m):
   p.locator('#globalMonth').fill(m);p.locator('#globalMonth').dispatch_event('change');waitmonth(m)
  def readonly_data():
-  return p.evaluate('async()=>JSON.stringify(await Promise.all(["transactions","assetSnapshots","pointSnapshots","settings"].map(s=>HAM.DB.getAll(s))))')
+  return p.evaluate('async()=>JSON.stringify(await Promise.all(["transactions","assetSnapshots","pointSnapshots","settings","cardImports"].map(s=>HAM.DB.getAll(s))))')
  ck('selected month current',month()==current);before=readonly_data();ck('initial test expense rendered','12,000' in p.locator('#historyCategories').inner_text())
  gesture('#historyCategories .bar-item',130,0);waitmonth(prior);ck('native chart right -> previous',month()==prior);ck('previous chart recalculated','13,000' in p.locator('#historyCategories').inner_text());ck('merchant changed to previous','確認用食堂 2' in p.locator('#historyMerchants').inner_text());ck('same history screen',p.locator('[data-screen=history]').get_attribute('class').endswith('active'))
  gesture('#historyMerchants .bar-item',130,0);waitmonth(prior2);ck('native merchant right -> previous',month()==prior2)
@@ -69,8 +69,12 @@ with sync_playwright() as pw:
  gesture('#historyCategories .bar-item',130,0,stop='touchCancel');ck('cancel no month change',month()==current)
  # Native table horizontal movement must not be interpreted as month movement.
  table=p.locator('#historyMonthly').locator('xpath=../..');table.evaluate('e=>e.scrollLeft=0');gesture('#historyMonthly',-130,0);ck('horizontal table no month change',month()==current);ck('horizontal table still scrolls',table.evaluate('e=>e.scrollLeft')>0)
- gesture('#annualExpenseTotals',130,0);ck('annual totals excluded',month()==current)
- gesture('#livingCostCard',130,0);ck('annual quality analysis excluded',month()==current)
+ gesture('#annualExpenseTotals',130,0);waitmonth(prior);ck('annual totals swipe',month()==prior)
+ gesture('#annualExpenseCategories tr td',-130,0);waitmonth(current);ck('annual category table swipe',month()==current)
+ gesture('#livingCostCard h2',130,0);waitmonth(prior);ck('living cost swipe',month()==prior)
+ gesture('#livingCostBreakdown',-130,0);waitmonth(current);ck('living cost breakdown swipe',month()==current)
+ gesture('#householdQualityRows .quality-month-row',130,0);waitmonth(prior);ck('quality rows swipe',month()==prior)
+ gesture('#historyBankDelta tr td',-130,0);waitmonth(current);ck('bank table swipe',month()==current)
  p.locator('[data-nav=correction]').click();p.locator('#cashCorrectionDetails > summary').click();gesture('#historyCashEditList .cash-date-edit-row',130,0);ck('editable card excluded',month()==current)
  p.locator('#historyMerchantEditWrap summary').click();p.locator('#historyMerchantFilter').fill('確認用');p.locator('#historyMerchantFilter').evaluate('e=>e.blur()');p.wait_for_timeout(150);p.locator('[data-nav=history]').click();gesture('#historyCategories .bar-item',130,0);waitmonth(prior);ck('merchant filter retained',p.locator('#historyMerchantFilter').input_value()=='確認用');ck('merchant details open retained',p.locator('#historyMerchantEditWrap').evaluate('e=>e.open'))
  ck('swipes did not modify finance or settings',readonly_data()==before)
@@ -83,4 +87,4 @@ with sync_playwright() as pw:
  ck('no browser page errors',not errors)
  b.close()
 if server:server.shutdown()
-Path('AI_QA_0261_analysis_swipe.json').write_text(json.dumps({'mode':'standalone memory DB' if standalone else 'actual localhost IndexedDB','count':len(checks),'checks':checks,'errors':errors},ensure_ascii=False,indent=2));print('ANALYSIS SWIPE PASS',len(checks))
+Path('AI_QA_0262_analysis_swipe.json').write_text(json.dumps({'mode':'standalone memory DB' if standalone else 'actual localhost IndexedDB','count':len(checks),'checks':checks,'errors':errors},ensure_ascii=False,indent=2));print('ANALYSIS SWIPE PASS',len(checks))
