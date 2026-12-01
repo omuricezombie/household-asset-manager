@@ -121,6 +121,7 @@ async function showScreen(name,{push=true,panel=null,replace=false}={}){
   if(name!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
   const correctionTransition=currentScreen!==name&&(currentScreen==='correction'||name==='correction');
   if(currentScreen!==name&&analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;
+  if(currentScreen==='history'&&name!=='history'&&pendingAnalysisMonth)$('globalMonth').value=selectedMonth;
   currentScreen=name;
   rememberActiveTab(name);
   currentPanel=name==='input'?panel:null;
@@ -135,7 +136,7 @@ async function showScreen(name,{push=true,panel=null,replace=false}={}){
   if(currentPanel==='cash')$('cashAmount').focus();
   if(currentPanel==='cash-presets')await openCashPresetEditor();
   if(currentPanel==='advance')renderOutstanding();
-  if(name==='home')renderHome();if(name==='monthend')renderMonthEnd();if(name==='history')renderHistory();if(name==='correction'){await renderCorrections();}if(name==='data')renderData();
+  if(name==='home')renderHome();if(name==='monthend')renderMonthEnd();if(name==='history'&&pendingAnalysisMonth?.target!==selectedMonth)renderHistory();if(name==='correction'){await renderCorrections();}if(name==='data')renderData();
   if(correctionTransition)window.scrollTo(0,0);
   HAM.PetGame?.onScreen(name);
   if(push&&historyReady) history[replace?'replaceState':'pushState']({hamNav:'screen',screen:currentScreen,panel:currentPanel},'',location.href);
@@ -152,6 +153,7 @@ function updateNavSelection(name){
 }
 function displayManageMenu(){
   if(document.body.classList.contains('app-locked')||$('manageMenu').open)return;
+  if(analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;
   $('manageMenu').showModal();$('manageNav').setAttribute('aria-expanded','true');
 }
 function hideManageMenu(){
@@ -310,11 +312,11 @@ function renderExpenseDonut(categories){
   const hasNegative=Object.values(categories||{}).some(v=>v<0);
   $('homeExpenseDonut').innerHTML=`<div class="donut-layout"><div class="donut-figure"><svg viewBox="0 0 100 100" role="img" aria-label="支出カテゴリの構成比。合計 ${esc(formatYen(total))}"><circle r="42" cx="50" cy="50" fill="none" stroke="var(--line)" stroke-width="16"></circle>${circles}<text x="50" y="47" text-anchor="middle" class="donut-center-label">カテゴリ別</text><text x="50" y="60" text-anchor="middle" class="donut-center-total">100%</text></svg></div><div class="donut-legend">${legend}</div></div>${hasNegative?'<p class="finance-note">返金などで差引がマイナスとなったカテゴリは構成比の対象外です。</p>':''}<p class="finance-note">登録済みのプラスの支出をカテゴリ別に表示しています。立替の他人負担分は含みません。</p>`;
 }
-function renderMonthlyCashflow(summaries){
+function renderMonthlyCashflow(summaries,lookup=$){
   const rows=[...summaries].reverse();
   const max=Math.max(1,...rows.flatMap(x=>[x.income,x.expense]).filter(Number.isFinite));
   const html=rows.map(x=>`<div class="cashflow-month"><div class="cashflow-month-label">${esc(monthLabel(x.month))}</div><div class="cashflow-bar-row"><span>収入</span><div class="cashflow-track"><div class="cashflow-fill income" style="width:${Math.max(0,Math.min(100,x.income/max*100))}%"></div></div><strong>${formatYen(x.income)}</strong></div><div class="cashflow-bar-row"><span>支出</span><div class="cashflow-track"><div class="cashflow-fill expense" style="width:${Math.max(0,Math.min(100,x.expense/max*100))}%"></div></div><strong>${formatYen(x.expense)}</strong></div></div>`).join('');
-  $('historyCashflowChart').innerHTML=html+'<p class="finance-note">選択月を含む直近6か月。収入・支出は同じ尺度で比較しています（登録済みデータ）。</p>';
+  lookup('historyCashflowChart').innerHTML=html+'<p class="finance-note">選択月を含む直近6か月。収入・支出は同じ尺度で比較しています（登録済みデータ）。</p>';
 }
 function metric(label,value,delta='',tone='',breakdown=''){
   const tag=breakdown?'button':'div';
@@ -1224,13 +1226,13 @@ async function renderChecklist(){const st=await recomputeMonthStatus(selectedMon
 async function completeMonth(){if(!(await flushMonthEndEdits()))return;const st=await recomputeMonthStatus(selectedMonth);if(st.completionRate<100)return toast('未確認項目があります。');st.completedAt=DB.now();await DB.saveMonthStatus(st);toast(`${monthLabel(selectedMonth)}の更新を完了しました。`);await renderHome();}
 
 
-async function renderHouseholdQuality(){
-  const report=await A.householdQualityReport(selectedMonth);
+async function renderHouseholdQuality(month,lookup){
+  const report=await A.householdQualityReport(month);
   const stats=A.livingExpenseAnalysis(report);
   const eligible=report.rows.filter(r=>r.sampleEligible).length;
-  $('householdQualitySummary').textContent=
+  lookup('householdQualitySummary').textContent=
     report.rows.length+'か月中、分析対象 '+eligible+'か月。dカードの取込状況は請求書の支払月で判定し、実際の利用日による収支は変更しません。';
-  $('householdQualityRows').innerHTML=report.rows.map(r=>{
+  lookup('householdQualityRows').innerHTML=report.rows.map(r=>{
     const card=r.coverage.complete?'カード明細あり':
       r.coverage.pending?'カード締め待ち／一部未取込':'カード明細未取込（発行前を含む）';
     const months=r.coverage.checks.filter(x=>!x.imported).map(x=>x.paymentMonth+'月支払分').join('、');
@@ -1242,17 +1244,17 @@ async function renderHouseholdQuality(){
        <div class="muted">${esc(flags.length?flags.join('／'):'収入・家賃・分類の基本項目を確認')}</div></div>`;
   }).join('');
   if(!stats.months){
-    $('livingCostMetrics').innerHTML='<p class="muted">分析対象月がありません。カードの請求期間・収入・家賃・未分類を確認してください。</p>';
-    $('livingCostBreakdown').textContent='';
+    lookup('livingCostMetrics').innerHTML='<p class="muted">分析対象月がありません。カードの請求期間・収入・家賃・未分類を確認してください。</p>';
+    lookup('livingCostBreakdown').textContent='';
     return;
   }
-  $('livingCostMetrics').innerHTML=[
+  lookup('livingCostMetrics').innerHTML=[
     metric('月平均支出',stats.average,'対象 '+stats.months+'か月'),
     metric('支出中央値',stats.median,'対象月のみ'),
     metric('仕送り・リフレッシュ費を除く平均',stats.otherAverage,'家賃を含む'),
     metric('同じ条件の中央値',stats.otherMedian,'対象月のみ')
   ].join('');
-  $('livingCostBreakdown').innerHTML=`<p class="muted">対象月：${esc(stats.monthsList.map(m=>String(Number(m.slice(5,7)))+'月').join('、'))}</p>
+  lookup('livingCostBreakdown').innerHTML=`<p class="muted">対象月：${esc(stats.monthsList.map(m=>String(Number(m.slice(5,7)))+'月').join('、'))}</p>
     <div class="quality-average-rows">
     <div><span>家賃（月平均）</span><strong>${formatYen(stats.rentAverage)}</strong></div>
     <div><span>仕送り（月平均）</span><strong>${formatYen(stats.remittanceAverage)}</strong></div>
@@ -1263,38 +1265,55 @@ async function renderHouseholdQuality(){
     <p class="muted">「仕送り・リフレッシュ費以外」は家賃・漫画・本を含む内訳です。家計判断上これらを不要な支出とはみなしません。中央値は支出全体について計算しています。</p>`;
 }
 
-async function renderAnnualExpense(){
-  const report=await A.annualCumulative(selectedMonth);
-  const quality=await A.householdQualityReport(selectedMonth);
+async function renderAnnualExpense(month,lookup){
+  const report=await A.annualCumulative(month);
+  const quality=await A.householdQualityReport(month);
   const incomplete=quality.rows.some(row=>!row.sampleEligible);
   const average=value=>formatYen(Math.round(value/report.monthsCount));
-  $('annualExpenseTitle').textContent=report.year+'年 '+(report.monthsCount===12?'年間合計':'1〜'+Number(selectedMonth.slice(5,7))+'月累計');
-  $('annualExpenseTotals').innerHTML=[
+  lookup('annualExpenseTitle').textContent=report.year+'年 '+(report.monthsCount===12?'年間合計':'1〜'+Number(month.slice(5,7))+'月累計');
+  lookup('annualExpenseTotals').innerHTML=[
     metric('収入累計',report.income,'月平均 '+average(report.income)),
     metric('支出累計',report.expense,'月平均 '+average(report.expense)),
     metric('収支累計',report.saving,'月平均 '+average(report.saving))
   ].join('');
-  $('annualExpenseNote').textContent='月平均は1〜'+Number(selectedMonth.slice(5,7))+'月の'+report.monthsCount+'か月で累計を割った単純平均（円未満四捨五入）です。'+
+  lookup('annualExpenseNote').textContent='月平均は1〜'+Number(month.slice(5,7))+'月の'+report.monthsCount+'か月で累計を割った単純平均（円未満四捨五入）です。'+
     (incomplete?'データ充足条件を満たさない月があるため、累計・平均とも暫定値です。':'データ充足の基本条件は満たしていますが、現金支出等の未登録までは検知できません。')+
     ' 収支取引がある月は'+report.monthsWithEntries+'/'+report.monthsCount+'か月。未登録月は0円として計算します。分析対象月だけの平均・中央値は上の「生活費の実力分析」で確認してください。';
   const incomeRows=Object.entries(report.incomeCategories).filter(([,v])=>v!==0).sort((a,b)=>b[1]-a[1]);
-  $('annualIncomeCategories').innerHTML=incomeRows.length?incomeRows.map(([kind,amount])=>'<tr><td>'+esc(kind)+'</td><td><span class="annual-cumulative">'+formatYen(amount)+'</span><span class="annual-average">月平均 '+average(amount)+'</span></td><td>'+(report.income>0?(amount/report.income*100).toFixed(1)+'%':'—')+'</td></tr>').join(''):'<tr><td colspan="3">収入の登録がありません。</td></tr>';
+  lookup('annualIncomeCategories').innerHTML=incomeRows.length?incomeRows.map(([kind,amount])=>'<tr><td>'+esc(kind)+'</td><td><span class="annual-cumulative">'+formatYen(amount)+'</span><span class="annual-average">月平均 '+average(amount)+'</span></td><td>'+(report.income>0?(amount/report.income*100).toFixed(1)+'%':'—')+'</td></tr>').join(''):'<tr><td colspan="3">収入の登録がありません。</td></tr>';
   const rows=Object.entries(report.categories).filter(([,value])=>value!==0).sort((a,b)=>b[1]-a[1]);
-  $('annualExpenseCategories').innerHTML=rows.length?rows.map(([category,amount])=>
+  lookup('annualExpenseCategories').innerHTML=rows.length?rows.map(([category,amount])=>
     '<tr><td>'+esc(category)+'</td><td><span class="annual-cumulative">'+formatYen(amount)+'</span><span class="annual-average">月平均 '+average(amount)+'</span></td><td>'+
     (report.expense>0?(amount/report.expense*100).toFixed(1)+'%':'—')+'</td></tr>').join(''):
     '<tr><td colspan="3">登録済みの支出がありません。</td></tr>';
 }
 
-async function renderStockYearComparison(){
-  const x=await A.stockYearComparison(selectedMonth);
-  $('historyStockYoY').innerHTML=x.available?
+async function renderStockYearComparison(month,lookup){
+  const x=await A.stockYearComparison(month);
+  lookup('historyStockYoY').innerHTML=x.available?
     '<div class="metric-grid">'+metric('前年同月比',x.delta,'前年差（'+esc(x.previous)+'）')+
     metric('当月株式評価額',x.current,'前年 '+formatYen(x.prior))+'</div>'+
     '<p class="muted">前年差率：'+(x.rate===null?'算定不可':x.rate.toFixed(1)+'%')+'</p>':
     '<p class="muted">'+esc(x.reason)+'</p>';
 }
-async function renderHistory(){const months=[];let m=selectedMonth;for(let i=0;i<6;i++){months.push(m);m=DB.prevMonth(m);}const sums=[];for(const x of months)sums.push(await A.summary(x));$('historyMonthly').innerHTML=sums.map(s=>`<tr><td>${esc(s.month)}</td><td>${formatYen(s.income)}</td><td>${formatYen(s.expense)}</td><td>${formatYen(s.saving)}</td><td>${formatYen(s.assets.total)}</td></tr>`).join('');const cur=sums[0],prev=sums[1];renderMonthlyCashflow(sums);const bankDeltas=await Promise.all(months.map(m=>A.bankBalanceDelta(m)));$('historyBankDelta').innerHTML=bankDeltas.map((b,i)=>'<tr><td>'+esc(b.month.slice(2).replace('-', '/'))+'</td><td>'+(b.available?esc(A.formatSigned(b.delta)):'—')+'</td><td>'+formatYen(sums[i].saving)+'</td></tr>').join('');renderBars('historyCategories',A.objDiff(cur.categories,prev.categories).slice(0,8),true);const merch=Object.entries(cur.merchants).map(([key,value])=>({key,current:value,delta:value-(prev.merchants[key]||0)})).sort((a,b)=>b.current-a.current).slice(0,8);renderBars('historyMerchants',merch,false);const ml={breakfast:'朝',lunch:'昼',dinner:'夜',snack:'間食・飲料',other:'その他',unclassified:'未分類'};const meal=Object.entries(cur.meals).map(([k,v])=>({key:ml[k]||k,current:v,delta:v-(prev.meals[k]||0)})).filter(x=>x.current||x.delta);renderBars('historyMeals',meal,false);await renderAnnualExpense();await renderHouseholdQuality();await renderStockYearComparison();}
+// Prepare analysis content off-DOM; only the latest request can publish.
+let analysisRenderRequest=0;
+async function renderHistory(){
+  const month=selectedMonth, request=++analysisRenderRequest, staged=new Map();
+  const lookup=id=>{if(!staged.has(id))staged.set(id,$(id).cloneNode(false));return staged.get(id);};
+  try{
+  const months=[];let m=month;for(let i=0;i<6;i++){months.push(m);m=DB.prevMonth(m);}const sums=[];for(const x of months)sums.push(await A.summary(x));lookup('historyMonthly').innerHTML=sums.map(s=>`<tr><td>${esc(s.month)}</td><td>${formatYen(s.income)}</td><td>${formatYen(s.expense)}</td><td>${formatYen(s.saving)}</td><td>${formatYen(s.assets.total)}</td></tr>`).join('');const cur=sums[0],prev=sums[1];renderMonthlyCashflow(sums,lookup);const bankDeltas=await Promise.all(months.map(m=>A.bankBalanceDelta(m)));lookup('historyBankDelta').innerHTML=bankDeltas.map((b,i)=>'<tr><td>'+esc(b.month.slice(2).replace('-', '/'))+'</td><td>'+(b.available?esc(A.formatSigned(b.delta)):'—')+'</td><td>'+formatYen(sums[i].saving)+'</td></tr>').join('');renderBars('historyCategories',A.objDiff(cur.categories,prev.categories).slice(0,8),true,lookup);const merch=Object.entries(cur.merchants).map(([key,value])=>({key,current:value,delta:value-(prev.merchants[key]||0)})).sort((a,b)=>b.current-a.current).slice(0,8);renderBars('historyMerchants',merch,false,lookup);const ml={breakfast:'朝',lunch:'昼',dinner:'夜',snack:'間食・飲料',other:'その他',unclassified:'未分類'};const meal=Object.entries(cur.meals).map(([k,v])=>({key:ml[k]||k,current:v,delta:v-(prev.meals[k]||0)})).filter(x=>x.current||x.delta);renderBars('historyMeals',meal,false,lookup);await renderAnnualExpense(month,lookup);await renderHouseholdQuality(month,lookup);await renderStockYearComparison(month,lookup);
+  }catch(err){if(request!==analysisRenderRequest||selectedMonth!==month)return false;throw err;}
+  if(request!==analysisRenderRequest||selectedMonth!==month)return false;
+  // A single synchronous DOM commit and scroll correction, before the next paint.
+  for(const [id,node] of staged)$(id).replaceChildren(...node.childNodes);
+  if(pendingAnalysisMonth?.target===month&&!pendingAnalysisMonth.committed){
+    $('globalMonth').value=month;
+    pendingAnalysisMonth.committed=true;
+    restoreAnalysisSwipeAnchor(analysisSwipeAnchor);
+  }
+  return true;
+}
 const revisionRows=new WeakMap();
 function revisionEditor(t,locked,allowAmount){
   const own=t.ownShare==null?n(t.amount):n(t.ownShare),total=n(t.amount);
@@ -1389,7 +1408,7 @@ async function saveManualCashDateEdit(button){
     return false;
   }finally{button.disabled=false;}
 }
-function renderBars(id,rows,showDelta){const max=Math.max(1,...rows.map(x=>Math.abs(x.current)));$(id).innerHTML=rows.length?`<div class="bar-list">${rows.map(x=>`<div class="bar-item"><span>${esc(x.key)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.min(100,Math.abs(x.current)/max*100)}%"></span></span><span>${formatYen(x.current)}${showDelta?`<small class="${x.delta<=0?'good':'warn'}"> ${A.formatSigned(x.delta)}</small>`:''}</span></div>`).join('')}</div>`:'<p class="muted">表示できるデータがありません。</p>';}
+function renderBars(id,rows,showDelta,lookup=$){const max=Math.max(1,...rows.map(x=>Math.abs(x.current)));lookup(id).innerHTML=rows.length?`<div class="bar-list">${rows.map(x=>`<div class="bar-item"><span>${esc(x.key)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.min(100,Math.abs(x.current)/max*100)}%"></span></span><span>${formatYen(x.current)}${showDelta?`<small class="${x.delta<=0?'good':'warn'}"> ${A.formatSigned(x.delta)}</small>`:''}</span></div>`).join('')}</div>`:'<p class="muted">表示できるデータがありません。</p>';}
 
 
 let historicalRemitPlan=null;
@@ -1654,6 +1673,7 @@ function monthShift(month,direction){
 }
 // Preserve a stable analysis block, not the absolute document scroll coordinate.
 let analysisSwipeAnchor=null;
+let pendingAnalysisMonth=null;
 function captureAnalysisSwipeAnchor(target,y){
   const screen=target?.closest('[data-screen="history"]');
   if(!screen||!screen.classList.contains('active'))return null;
@@ -1680,15 +1700,25 @@ function restoreAnalysisSwipeAnchor(anchor){
 async function changeSelectedMonth(target,anchor=null){
   if(swipeBusy||target===selectedMonth||target>DB.currentMonth()||target<'2000-01')return false;
   swipeBusy=true;
-  if(currentScreen==='history'&&anchor){analysisSwipeAnchor=anchor;document.documentElement.classList.add('analysis-swipe-restoring');}
+  const previousMonth=selectedMonth, fromAnalysis=currentScreen==='history';
+  if(fromAnalysis)pendingAnalysisMonth={target,committed:false};
+  if(fromAnalysis&&anchor){analysisSwipeAnchor=anchor;document.documentElement.classList.add('analysis-swipe-restoring');}
   try{
     selectedMonth=target;
-    $('globalMonth').value=target;
+    if(!fromAnalysis)$('globalMonth').value=target;
     for(const id of ['cashDate','incomeDate','rentDate','advanceDate'])$(id).value=dateForSelected();
     if(currentScreen==='home'){await renderHome();refreshVisibleBreakdown();}
-    if(currentScreen==='history'){await renderHistory();if(analysisSwipeAnchor===anchor&&selectedMonth===target)restoreAnalysisSwipeAnchor(anchor);}
+    if(fromAnalysis)await renderHistory();
     return true;
-  }finally{analysisSwipeAnchor=null;document.documentElement.classList.remove('analysis-swipe-restoring');swipeBusy=false;}
+  }catch(err){
+    if(!fromAnalysis)throw err;
+    console.warn('Analysis month preparation failed',err);
+    if(pendingAnalysisMonth&&!pendingAnalysisMonth.committed&&selectedMonth===target&&currentScreen==='history'){
+      selectedMonth=previousMonth;$('globalMonth').value=previousMonth;analysisRenderRequest++;
+      for(const id of ['cashDate','incomeDate','rentDate','advanceDate'])$(id).value=dateForSelected();
+    }
+    toast('分析を更新できませんでした。再度お試しください。');return false;
+  }finally{if(pendingAnalysisMonth&&!pendingAnalysisMonth.committed&&selectedMonth===target)$('globalMonth').value=target;pendingAnalysisMonth=null;analysisSwipeAnchor=null;document.documentElement.classList.remove('analysis-swipe-restoring');swipeBusy=false;}
 }
 
 function bindBreakdownSwipe(){
@@ -1820,7 +1850,7 @@ function bind(){
   $('manageMenu').addEventListener('cancel',e=>{e.preventDefault();dismissManageMenu();});
   $('manageMenu').onclick=e=>{if(e.target===$('manageMenu'))dismissManageMenu();};
   $$('[data-nav]').forEach(b=>b.onclick=()=>b.closest('#manageMenu')?navigateManageMenu(b.dataset.nav):showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){d.open=true;d.scrollIntoView({block:'start'});}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
-  $('globalMonth').onchange=async()=>{if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
+  $('globalMonth').onchange=async()=>{if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}if(pendingAnalysisMonth){pendingAnalysisMonth=null;analysisRenderRequest++;if(analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
   for(const id of ['cashAmount','incomeAmount','rentAmount'])setupAmountInput($(id));
   setupAmountInput($('advanceTotal'),updateAdvanceCalc);
   setupAmountInput($('advanceOwn'),updateAdvanceCalc);
@@ -1898,6 +1928,7 @@ function checkUnlockIdle(){
 function showLock(){
   if(!lockConfig())return;
   clearUnlockSession();
+  if(analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;
   if($('manageMenu').open){hideManageMenu();if(history.state?.manageMenu){manageMenuDismissed=true;history.back();}}
   document.body.classList.add('app-locked');
   $('lockOverlay').classList.remove('hidden');
@@ -2016,7 +2047,7 @@ function setupLock(){
   for(const type of ['pointerdown','keydown']){
     document.addEventListener(type,()=>recordUnlockActivity(),{passive:true});
   }
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUnlockIdle();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;if(!document.hidden)checkUnlockIdle();});
   window.addEventListener('pageshow',()=>checkUnlockIdle());
   lockIdleTimer=setInterval(checkUnlockIdle,15000);
   updateLockSettings();
