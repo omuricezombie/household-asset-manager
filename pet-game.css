@@ -4,7 +4,7 @@
 .pet-toggle-row input{width:22px;height:22px;margin:0;flex:0 0 auto}
 .pet-toggle-row strong{display:block;font-size:15px}
 .pet-toggle-row small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px}
-body.pet-game-enabled .bottom-nav{grid-template-columns:repeat(7,minmax(0,1fr))}
+body.pet-game-enabled .bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
 .pet-game-dashboard{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pet-score-card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
 .pet-score-card strong{font-size:20px;display:block;margin:3px 0 6px;font-variant-numeric:tabular-nums}
@@ -117,7 +117,7 @@ body.app-locked .pet-visitor,body:has(dialog[open]) .pet-visitor{display:none}
 @keyframes pet-blink{0%,42%,45%,100%{transform:scaleY(1)}43%{transform:scaleY(.12)}}
 @keyframes pet-visit{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:390px){
-  .pet-game-enabled .bottom-nav button{font-size:12px;padding:9px 0}
+  .pet-game-enabled .bottom-nav button{font-size:14px;padding:9px 0}
   .pet-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .pet-award-row{grid-template-columns:1fr auto}.pet-award-row>div{grid-column:1/-1;grid-row:2}
 }

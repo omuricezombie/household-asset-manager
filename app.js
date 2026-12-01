@@ -106,7 +106,7 @@ function readRefreshTab(){
   if(!MAIN_TABS.has(name)||(name==='pet'&&!HAM.PetGame?.isEnabled()))return 'home';
   return name;
 }
-async function showScreen(name,{push=true,panel=null}={}){
+async function showScreen(name,{push=true,panel=null,replace=false}={}){
   if(name==='pet'&&!HAM.PetGame?.isEnabled())name='home';
   if(currentScreen==='correction'&&!confirmDiscardCorrection()){
     if(!push&&historyReady)history.pushState({hamNav:'screen',screen:'correction',panel:null},'',location.href);
@@ -116,6 +116,7 @@ async function showScreen(name,{push=true,panel=null}={}){
     if(!push&&historyReady)history.pushState({hamNav:'screen',screen:currentScreen,panel:currentPanel},'',location.href);
     return false;
   }
+  if(replace&&(!history.state?.manageMenu||document.body.classList.contains('app-locked')))return false;
   if(name==='input'&&currentScreen!=='input'&&push)resetInputToCurrentMonth();
   if(name!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
   const correctionTransition=currentScreen!==name&&(currentScreen==='correction'||name==='correction');
@@ -123,7 +124,7 @@ async function showScreen(name,{push=true,panel=null}={}){
   rememberActiveTab(name);
   currentPanel=name==='input'?panel:null;
   $$('.screen').forEach(x=>x.classList.toggle('active',x.dataset.screen===name));
-  $$('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===name));
+  updateNavSelection(name);
   $$('.input-panel').forEach(x=>x.classList.add('hidden'));
   if(currentPanel){
     const p=$(`input-${currentPanel}`);
@@ -136,18 +137,50 @@ async function showScreen(name,{push=true,panel=null}={}){
   if(name==='home')renderHome();if(name==='monthend')renderMonthEnd();if(name==='history')renderHistory();if(name==='correction'){await renderCorrections();}if(name==='data')renderData();
   if(correctionTransition)window.scrollTo(0,0);
   HAM.PetGame?.onScreen(name);
-  if(push&&historyReady) history.pushState({hamNav:'screen',screen:currentScreen,panel:currentPanel},'',location.href);
+  if(push&&historyReady) history[replace?'replaceState':'pushState']({hamNav:'screen',screen:currentScreen,panel:currentPanel},'',location.href);
   return true;
 }
 function openInputPanel(name,{push=true}={}){
   const panel=$(`input-${name}`)?name:null;
   showScreen('input',{push,panel});
 }
+let manageMenuBusy=false,manageMenuDismissed=false;
+function updateNavSelection(name){
+  $$('[data-nav]').forEach(x=>{const active=x.dataset.nav===name;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
+  const button=$('manageNav');const active=name==='monthend'||name==='data';button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+}
+function displayManageMenu(){
+  if(document.body.classList.contains('app-locked')||$('manageMenu').open)return;
+  $('manageMenu').showModal();$('manageNav').setAttribute('aria-expanded','true');
+}
+function hideManageMenu(){
+  if($('manageMenu').open)$('manageMenu').close();
+  $('manageNav').setAttribute('aria-expanded','false');
+}
+function openManageMenu(){
+  if(manageMenuBusy||manageMenuDismissed||!historyReady||history.state?.manageMenu||$('manageMenu').open||document.body.classList.contains('app-locked'))return;
+  history.pushState({hamNav:'screen',screen:currentScreen,panel:currentPanel,manageMenu:true},'',location.href);
+  displayManageMenu();
+}
+function dismissManageMenu(){
+  if(!$('manageMenu').open||manageMenuBusy)return;
+  manageMenuDismissed=true;hideManageMenu();
+  if(history.state?.manageMenu)history.back();else manageMenuDismissed=false;
+}
+async function navigateManageMenu(name){
+  if(manageMenuBusy||!$('manageMenu').open||document.body.classList.contains('app-locked'))return;
+  if(name===currentScreen){dismissManageMenu();return;}
+  manageMenuBusy=true;
+  try{
+    const ok=await showScreen(name,{replace:true});
+    if(ok)hideManageMenu();
+  }finally{manageMenuBusy=false;}
+}
 function setupNavigationHistory(initialScreen='home'){
   // Reload preserves the existing history entry, so Android Back still reaches
   // the actual previous in-app screen rather than an extra exit confirmation.
   if(history.state?.hamNav==='screen'){
-    history.replaceState({hamNav:'screen',screen:initialScreen,panel:null},'',location.href);
+    history.replaceState({hamNav:'screen',screen:initialScreen,panel:null,...(history.state.manageMenu?{manageMenu:true}:{})},'',location.href);
   }else{
     history.replaceState({hamNav:'exit-guard'},'',location.href);
     history.pushState({hamNav:'screen',screen:initialScreen,panel:null},'',location.href);
@@ -156,7 +189,14 @@ function setupNavigationHistory(initialScreen='home'){
   window.addEventListener('popstate',async e=>{
     const st=e.state;
     if(st?.hamNav==='screen'){
-      showScreen(st.screen||'home',{push:false,panel:st.panel||null});
+      const wasMenu=$('manageMenu').open||$('manageNav').getAttribute('aria-expanded')==='true';
+      hideManageMenu();
+      if(st.screen===currentScreen&&(st.panel||null)===currentPanel&&(wasMenu||st.manageMenu||manageMenuDismissed)){
+        manageMenuDismissed=false;if(st.manageMenu)displayManageMenu();return;
+      }
+      manageMenuDismissed=false;
+      const ok=await showScreen(st.screen||'home',{push:false,panel:st.panel||null});
+      if(ok&&st.manageMenu)displayManageMenu();
       return;
     }
     if(st?.hamNav==='exit-guard'){
@@ -1738,7 +1778,11 @@ function bind(){
   selectBreakdownMode(readBreakdownMode());
   $('assetBreakdownClose').onclick=()=>{$('assetBreakdownDialog').close();activeAssetBreakdownKind=null;};
   $('assetBreakdownDialog').onclick=e=>{if(e.target===$('assetBreakdownDialog'))$('assetBreakdownDialog').close();};
-  $$('[data-nav]').forEach(b=>b.onclick=()=>showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){d.open=true;d.scrollIntoView({block:'start'});}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
+  $('manageNav').onclick=openManageMenu;
+  $('manageMenuClose').onclick=dismissManageMenu;
+  $('manageMenu').addEventListener('cancel',e=>{e.preventDefault();dismissManageMenu();});
+  $('manageMenu').onclick=e=>{if(e.target===$('manageMenu'))dismissManageMenu();};
+  $$('[data-nav]').forEach(b=>b.onclick=()=>b.closest('#manageMenu')?navigateManageMenu(b.dataset.nav):showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){d.open=true;d.scrollIntoView({block:'start'});}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
   $('globalMonth').onchange=async()=>{if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
   for(const id of ['cashAmount','incomeAmount','rentAmount'])setupAmountInput($(id));
   setupAmountInput($('advanceTotal'),updateAdvanceCalc);
@@ -1817,6 +1861,7 @@ function checkUnlockIdle(){
 function showLock(){
   if(!lockConfig())return;
   clearUnlockSession();
+  if($('manageMenu').open){hideManageMenu();if(history.state?.manageMenu){manageMenuDismissed=true;history.back();}}
   document.body.classList.add('app-locked');
   $('lockOverlay').classList.remove('hidden');
   $('lockPin').value='';
@@ -1948,7 +1993,7 @@ function setupLock(){
 
 async function init(){
   try{
-    const roomDB=await DB.open();await DB.seed();try{HAM.PetRoom?.init(roomDB);}catch(err){console.error("Furniture init failed",err);}await HAM.PetGame.init(showScreen);selectedMonth=DB.currentMonth();$('globalMonth').value=selectedMonth;fillCategorySelect($('cashCategory'));fillMealSelect($('cashMealType'));$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderCashPresets();await renderRentDefaults();bind();const refreshTab=readRefreshTab();setupNavigationHistory(refreshTab);await renderAll();if(refreshTab!=='home')await showScreen(refreshTab,{push:false});else rememberActiveTab('home');await refreshCsvDraftControls();setupLock();document.body.classList.remove('app-booting');if(currentScreen==='home')HAM.PetGame?.onScreen('home');
+    const roomDB=await DB.open();await DB.seed();try{HAM.PetRoom?.init(roomDB);}catch(err){console.error("Furniture init failed",err);}await HAM.PetGame.init(showScreen);selectedMonth=DB.currentMonth();$('globalMonth').value=selectedMonth;fillCategorySelect($('cashCategory'));fillMealSelect($('cashMealType'));$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderCashPresets();await renderRentDefaults();bind();const refreshTab=readRefreshTab();setupNavigationHistory(refreshTab);await renderAll();if(refreshTab!=='home')await showScreen(refreshTab,{push:false});else rememberActiveTab('home');await refreshCsvDraftControls();setupLock();document.body.classList.remove('app-booting');if(history.state?.manageMenu){if(document.body.classList.contains('app-locked')){manageMenuDismissed=true;history.back();}else displayManageMenu();}if(currentScreen==='home')HAM.PetGame?.onScreen('home');
     if(location.protocol==='https:'||location.hostname==='localhost') navigator.serviceWorker?.register('service-worker.js',{updateViaCache:'none'}).catch(()=>{});
   }catch(e){console.error(e);document.body.classList.remove('app-booting');document.body.innerHTML=`<main><div class="card"><h1>起動エラー</h1><p>${esc(e.message)}</p></div></main>`;}
 }

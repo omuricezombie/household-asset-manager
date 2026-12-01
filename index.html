@@ -469,14 +469,20 @@
   </main>
 
   <nav class="bottom-nav" aria-label="メイン">
-    <button class="active" data-nav="home">ホーム</button>
+    <button class="active" data-nav="home" aria-current="page">ホーム</button>
     <button data-nav="input">入力</button>
-    <button data-nav="monthend">月末</button>
     <button data-nav="history">分析</button>
     <button data-nav="correction">修正</button>
     <button id="petNav" data-nav="pet" class="hidden">相棒</button>
-    <button data-nav="data">データ</button>
+    <button type="button" id="manageNav" aria-label="管理メニュー" aria-haspopup="dialog" aria-controls="manageMenu" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2 .4.7 2.4 2 .9 2.2-1.1 1.5 1.5-1.1 2.2.9 2 2.4.7.4 2-.4 2-2.4.7-.9 2 1.1 2.2-1.5 1.5-2.2-1.1-2 .9-.7 2.4-2 .4-2-.4-.7-2.4-2-.9-2.2 1.1-1.5-1.5 1.1-2.2-.9-2-2.4-.7-.4-2 .4-2 2.4-.7.9-2-1.1-2.2 1.5-1.5 2.2 1.1 2-.9.7-2.4z" transform="translate(1 0) scale(.92)"/><circle cx="12" cy="12" r="3"/></svg></button>
   </nav>
+  <dialog id="manageMenu" aria-labelledby="manageMenuTitle">
+    <div class="dialog-card manage-menu-card">
+      <div class="section-title-row"><h2 id="manageMenuTitle">管理メニュー</h2><button type="button" id="manageMenuClose" class="text-btn" autofocus>閉じる</button></div>
+      <button type="button" class="manage-menu-item" data-nav="monthend"><span><strong>月末確認</strong><small>収支・資産残高・月末処理</small></span><span aria-hidden="true">›</span></button>
+      <button type="button" class="manage-menu-item" data-nav="data"><span><strong>データ管理</strong><small>CSV取込・バックアップ・各種設定</small></span><span aria-hidden="true">›</span></button>
+    </div>
+  </dialog>
 
   <dialog id="assetBreakdownDialog" aria-labelledby="assetBreakdownTitle">
     <div class="dialog-card">
