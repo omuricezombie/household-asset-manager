@@ -84,6 +84,8 @@ jobs:
       - run: python tests/growth_choice_idb_qa.py
       - run: python tests/analysis_swipe_browser_qa.py
       - run: python tests/hq_browser_qa.py
+      - name: Current stable v0.2.60 IDB rollback and PWA upgrade
+        run: python tests/current_stable_compat_qa.py
       - run: python tests/build_brush_standalone.py
       - run: python tests/brush_browser_qa.py
       - run: python tests/fairy_face_qa.py
@@ -143,7 +145,7 @@ jobs:
             artifacts/album_empty.png
             artifacts/growth_choice_screen.png
             artifacts/challenge_screen.png
-            artifacts/cache-diagnostics.json
+            artifacts/cache-diagnostics*.json
             teen-art-manifest.json
             artifacts/brush-contact-internal.png
             artifacts/brush-fairy-*.png
