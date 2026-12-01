@@ -40,7 +40,11 @@ with sync_playwright() as pw:
   p.evaluate('''async({species,pts})=>{const D=HAM.DB;await HAM.PetGame.replaceStoredData(async()=>{await D.del('settings','petGrowthStageV1:qa-only');await D.put('settings',{key:'petGameStateV1',value:{version:2,enabled:true,startedMonth:'2026-11',activePet:{id:'qa-only',type:species,name:'QA synthetic',startedMonth:'2026-11',bornAt:D.now(),affection:30,traits:{pet:0,food:0,play:0,calm:0},daily:{date:D.ymd(),used:0,traitsUsed:0}},collection:[],awards:{'2026-11':{points:pts,bonus:0,items:[],petId:'qa-only'}}}})})}''',{'species':species,'pts':pts})
  seed('animal');p.click('[data-nav=pet]');p.wait_for_selector('[data-pet-action=brush]')
  for s in ['animal','fantasy','fairy','yokai','dino']:
-  seed(s);p.wait_for_timeout(80);p.click('[data-pet-action=brush]');p.wait_for_timeout(60)
+  seed(s);p.wait_for_timeout(80);p.click('[data-pet-action=brush]')
+  # Full cache/image decoding can outlast a fixed 60ms on CI; await the actual action.
+  try:p.wait_for_function('document.querySelector("#petAvatar .pet-character")?.dataset.action==="brush"',timeout=2000)
+  except Exception:
+   print('BRUSH_DIAGNOSTIC',s,p.evaluate('()=>({sleep:HAM.PetGame.sleepSnapshot(),avatar:document.querySelector("#petAvatar")?.innerHTML,speech:document.querySelector("#petSpeech")?.textContent})'),flush=True);raise
   ck('app '+s+' dedicated brush',p.locator('#petAvatar .pet-character').get_attribute('data-action')=='brush')
   ck('app '+s+' care button label',p.locator('[data-pet-action=brush]').inner_text().find('お手入れ')>=0)
   ck('app '+s+' reply',p.locator('#petSpeech').inner_text().startswith(p.evaluate('s=>HAM.PetIllustration.careReply(s)',s)))
