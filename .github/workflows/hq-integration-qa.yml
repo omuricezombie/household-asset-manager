@@ -67,6 +67,13 @@ jobs:
           cd "$RUNNER_TEMP/ham-correction-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-rename-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0259_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.60 adult provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-adult-stable"
+          git archive 7472e8db3d9eb87e0dcbe97a5ef4e39b032676c8 | tar -x -C "$RUNNER_TEMP/ham-adult-stable"
+          cd "$RUNNER_TEMP/ham-adult-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-correction-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0260_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: python tests/build_growth_standalone.py
       - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
@@ -87,8 +94,10 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0260_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0261c1_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
+      - run: python tests/adult_four_connect_browser_qa.py
+      - run: node tests/qa_books_average.cjs
       - run: python tests/pet_room_browser_mock.py
       - run: python tests/build_challenge_standalone.py
       - run: python tests/monthly_challenge_browser_qa.py
@@ -100,7 +109,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0260.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0261c1.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -109,7 +118,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0260-qa
+          name: adult-v0261c1-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -119,6 +128,8 @@ jobs:
             AI_QA_0258*.json
             AI_QA_0259*.json
             AI_QA_0260*.json
+            AI_QA_0261c1*.json
+            qa-four-connect.json
             artifacts/adult_bed.png
             qa_*.json
             qa_*.png

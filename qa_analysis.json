@@ -1,0 +1,20 @@
+{
+  "count": 15,
+  "checks": [
+    "sum only own portion",
+    "full advance zero actual expense",
+    "wallet keeps total cash paid",
+    "wallet actual movement preserved",
+    "outstanding correct",
+    "full advance excluded household quality",
+    "full advance excluded monthly review",
+    "full advance excluded pet quality",
+    "partial own unclassified still counts",
+    "pending not expensed",
+    "ordinary unclassified still counts",
+    "unclassified refund still counts",
+    "historical full advances no longer block outlook",
+    "historical full advances no longer block review comparison",
+    "full-only month not spending evidence"
+  ]
+}

@@ -6,7 +6,7 @@ checks=[];errors=[];warnings=[]
 def ck(n,v):
  if not v:raise AssertionError(n)
  checks.append(n); print('PASS',n,flush=True)
-html=Path(sys.argv[1] if len(sys.argv)>1 else 'artifacts/household_v0260_teen_human_qa.html').read_text()
+html=Path(sys.argv[1] if len(sys.argv)>1 else 'artifacts/household_v0261c1_teen_human_qa.html').read_text()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox']);p=b.new_page(viewport={'width':390,'height':844});p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:warnings.append(m.text) if m.type in ['error','warning'] else None)
  p.clock.install();p.set_content(html,wait_until='domcontentloaded',timeout=30000);p.wait_for_function('window.__qaReady===true');
@@ -42,8 +42,8 @@ with sync_playwright() as pw:
  # repeated action, interrupt, leave screen, reduce, adult and baby boundaries
  seed('animal');action('ball');advance(700);action('ball');advance(700);ck('repeat ball remains active',p.locator('#petAvatar .teen-live').get_attribute('data-action')=='ball');action('brush');ck('ball interrupted by brush',p.locator('#petAvatar .teen-ball').evaluate('e=>getComputedStyle(e).display')=='none');nav('input');ck('exit cancels transient renderer',not p.evaluate('HAM.PetTeen._test.running()'));nav('pet');p.wait_for_function('document.querySelector("#petAvatar .teen-live")?.dataset.action==="idle"');ck('return idle',True)
  p.emulate_media(reduced_motion='reduce');action('ball');ck('reduced ball no animation',p.locator('#petAvatar .teen-ball').evaluate('e=>getComputedStyle(e).animationName')=='none');advance(4100);idle();p.emulate_media(reduced_motion='no-preference');
- seed('dino',1000);ck('adult unchanged renderer',p.locator('#petAvatar .pet-character').get_attribute('data-growth')=='adult' and not p.locator('#petAvatar .teen-live').count() and snap() is None)
+ seed('dino',1000);p.wait_for_function('document.querySelector("#petAvatar .pet-illustration")?.dataset.fourLive==="true"');ck('adult uses dedicated renderer',p.locator('#petAvatar .pet-character').get_attribute('data-growth')=='adult' and not p.locator('#petAvatar .teen-live').count() and snap()['state']=='idle')
  seed('animal',100);ck('baby renderer unchanged',p.locator('#petAvatar .pet-character').get_attribute('data-growth')=='baby' and not p.locator('#petAvatar .teen-live').count() and snap()['state']=='idle');click('ball');ck('baby ball class',p.locator('#petAvatar .pet-character').get_attribute('data-action')=='ball');advance(4100);state('idle')
  ck('no JS errors',not errors);ck('no console errors/warnings',not warnings);b.close()
 report={'count':len(checks),'checks':checks,'errors':errors,'warnings':warnings,'scope':'real Chromium; actual candidate PetGame + CSS + asset bytes, in-memory synthetic DB, accelerated clocks; no real IndexedDB/SW/URL'}
-Path('AI_QA_0260_teen_live_browser.json').write_text(json.dumps(report,indent=2,ensure_ascii=False));print('TEEN LIVE BROWSER PASS',len(checks))
+Path('AI_QA_0261c1_teen_live_browser.json').write_text(json.dumps(report,indent=2,ensure_ascii=False));print('TEEN LIVE BROWSER PASS',len(checks))

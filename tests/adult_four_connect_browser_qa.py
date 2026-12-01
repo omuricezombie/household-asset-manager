@@ -39,7 +39,7 @@ HAM.DB.comparePetGrowth=async(id,expected,value,minPoints=0)=>{
 const transactionDB={transaction(name,mode){if(name!=='settings')throw Error(name);let finish;const prev=tail;tail=new Promise(r=>finish=r);let aborted=false,staged=null,requests=[];const tx={objectStore(){return {get(k){let r={};requests.push([k,r]);return r},put(v){if(mode!=='readwrite')throw Error('readonly');staged=copy(v)}}},abort(){aborted=true}};prev.then(()=>{try{for(const [k,r] of requests){if(aborted)break;r.result=copy(records.get(k));r.onsuccess?.()}if(aborted)tx.onabort?.();else if(staged&&failNext){failNext=false;tx.onabort?.();}else{if(staged)records.set(staged.key,staged);tx.oncomplete?.()}}finally{finish()}});return tx;}};
 '''
 js=[fixture]+[(P/n).read_text() for n in ['pet-art.js','pet-illustration.js','sleep-controller.js','teen-art-data.js','pet-teen.js','adult-animal-art-data.js','pet-adult-animal.js','adult-four-art-data.js','pet-adult-four-core.js','pet-adult-four.js','pet-game.js','pet-room-store.js','pet-room.js']]
-js=[x.replace("im.src=p+'?v=0261c1'","im.src=blobPaths[p]||p+'?v=0261c1'").replace("im.src=p+'?v=0260'","im.src=blobPaths[p]||p+'?v=0260'").replace("im.src=url+'?v=0260'","im.src=blobPaths[url]||url+'?v=0260'") for x in js]
+js=[x.replace("im.src=p+'?v=0261c1'","im.src=blobPaths[p]||p+'?v=0261c1'").replace("im.src=url+'?v=0261c1'","im.src=blobPaths[url]||url+'?v=0261c1'") for x in js]
 for i,x in enumerate(js):
  if 'function createSleepController(' in x:js[i]=x+"\nconst savedController=createSleepController;createSleepController=opts=>{const ctl=savedController({...opts,short:false});window.__adultQaController=ctl;return ctl};"
 # Resolve inline artwork URLs using the same mutation approach as the independent prototype.
@@ -49,7 +49,7 @@ html=html.replace('</body>', '\n'.join('<script>'+s+'</script>' for s in js)+'</
 
 
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or '/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage']);p=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);p.set_default_timeout(15000);p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:print(m.type,m.text[:300],flush=True) if 'Adult four artwork load failed' in m.text else None);p.clock.install();p.set_content(html,wait_until='domcontentloaded',timeout=60000);p.wait_for_function('window.ready && document.querySelector("#petAvatar .pet-illustration")?.dataset.fourLive==="true"');
+ b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or None,args=['--no-sandbox','--disable-dev-shm-usage']);p=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);p.set_default_timeout(15000);p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:print(m.type,m.text[:300],flush=True) if 'Adult four artwork load failed' in m.text else None);p.clock.install();p.set_content(html,wait_until='domcontentloaded',timeout=60000);p.wait_for_function('window.ready && document.querySelector("#petAvatar .pet-illustration")?.dataset.fourLive==="true"');
  def advance(ms):p.clock.fast_forward(ms+40)
  def state(v):p.wait_for_function('(v)=>HAM.PetGame.sleepSnapshot()?.state===v',arg=v)
  def act(a):p.evaluate('(a)=>document.querySelector(`[data-pet-action=${a}]`).click()',a);p.wait_for_function('(a)=>document.querySelector("#petAvatar .adult-four-live")?.dataset.action===a',arg=a)
