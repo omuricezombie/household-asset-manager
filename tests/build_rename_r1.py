@@ -25,14 +25,14 @@ HAM.DB.comparePetName=async(id,expected,name,normalize)=>{if(nameGate)await name
 window.nameTest={fail:()=>{failName=true},hold:()=>{nameGate=new Promise(r=>nameRelease=r)},release:()=>{nameGate=null;nameRelease?.()}};
 const transactionDB=""")
 exec(s)
-html=html.replace('<p class="sub">v0.2.64</p>','<p class="sub">相棒の名前変更｜v0.2.64 統合確認</p>')
+html=html.replace('<p class="sub">v0.2.65</p>','<p class="sub">相棒の名前変更｜v0.2.65 統合確認</p>')
 html=html.replace('</body>', '''<script>
-const banner=document.createElement('section');banner.className='card';banner.style.cssText='margin:12px;padding:12px';banner.innerHTML=`<strong>相棒の名前変更｜v0.2.64 統合確認</strong><p class="muted">架空データのみ。現在の相棒は動物風、歴代は妖精風の代表画像。実データ・IndexedDB・本番保存に接続しません。試験用の他種族画像は省略しています。</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button data-album-mode="normal">通常の記録</button><button data-album-mode="corrected">報酬訂正後</button><button data-album-mode="early">記録が少ない相棒</button><button data-album-mode="noactive">歴代の相棒のみ</button></div><button id="jumpAlbum" style="width:100%;margin-top:8px">思い出・記念品を開く</button><p id="albumFixtureStatus" class="muted"></p>`;
+const banner=document.createElement('section');banner.className='card';banner.style.cssText='margin:12px;padding:12px';banner.innerHTML=`<strong>相棒の名前変更｜v0.2.65 統合確認</strong><p class="muted">架空データのみ。現在の相棒は動物風、歴代は妖精風の代表画像。実データ・IndexedDB・本番保存に接続しません。試験用の他種族画像は省略しています。</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button data-album-mode="normal">通常の記録</button><button data-album-mode="corrected">報酬訂正後</button><button data-album-mode="early">記録が少ない相棒</button><button data-album-mode="noactive">歴代の相棒のみ</button></div><button id="jumpAlbum" style="width:100%;margin-top:8px">思い出・記念品を開く</button><p id="albumFixtureStatus" class="muted"></p>`;
 document.querySelector('[data-screen="pet"]').prepend(banner);
 const openAlbum=()=>{const el=document.querySelector('#petAlbum');el.open=true;el.scrollIntoView({block:'start'});};
 window.albumFixture=async mode=>{seedGrowth(mode);await qa.replace(albumSeed(mode),null);document.querySelector('#albumFixtureStatus').textContent='試験状態：'+mode;openAlbum();};
 for(const b of banner.querySelectorAll('[data-album-mode]'))b.onclick=()=>void albumFixture(b.dataset.albumMode);
 document.querySelector('#jumpAlbum').onclick=openAlbum;
 </script></body>''')
-(r/'household_rename_0264.html').write_text(html)
+(r/'household_rename_0265.html').write_text(html)
 print('preview bytes',len(html.encode()))
