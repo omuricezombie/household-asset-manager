@@ -120,6 +120,7 @@ async function showScreen(name,{push=true,panel=null,replace=false}={}){
   if(name==='input'&&currentScreen!=='input'&&push)resetInputToCurrentMonth();
   if(name!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
   const correctionTransition=currentScreen!==name&&(currentScreen==='correction'||name==='correction');
+  if(currentScreen!==name&&analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;
   currentScreen=name;
   rememberActiveTab(name);
   currentPanel=name==='input'?panel:null;
@@ -1651,17 +1652,43 @@ function monthShift(month,direction){
   const d=new Date(year,mon-1+direction,1);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 }
-async function changeSelectedMonth(target){
+// Preserve a stable analysis block, not the absolute document scroll coordinate.
+let analysisSwipeAnchor=null;
+function captureAnalysisSwipeAnchor(target,y){
+  const screen=target?.closest('[data-screen="history"]');
+  if(!screen||!screen.classList.contains('active'))return null;
+  const card=target.closest('.card');
+  // Direct children of each card survive renderHistory's innerHTML updates.
+  // This also distinguishes income and expense tables in the annual card.
+  let block=card||target.closest('.history-swipe-hint');
+  if(card){let node=target;while(node&&node!==card&&node.parentElement!==card)node=node.parentElement;if(node&&node!==card)block=node;}
+  if(!block)return null;
+  const rect=block.getBoundingClientRect();
+  const offset=Math.max(0,Math.min(rect.height,y-rect.top));
+  return {block,card,offset,viewportY:rect.top+offset,cancelled:false};
+}
+function restoreAnalysisSwipeAnchor(anchor){
+  if(!anchor||anchor.cancelled||currentScreen!=='history'||document.hidden||document.body.classList.contains('app-locked')||$('manageMenu')?.open)return;
+  let block=anchor.block,rect=block.getBoundingClientRect(),offset=anchor.offset;
+  if(!block.isConnected||rect.height<1){block=anchor.card?.querySelector('h2')||anchor.card;if(!block?.isConnected)return;rect=block.getBoundingClientRect();offset=0;}
+  if(rect.height<1)return;
+  // A shorter or empty section cannot preserve a point that no longer exists.
+  // Keep the comparison within that section rather than jumping into the next one.
+  offset=Math.min(offset,Math.max(0,rect.height-1));
+  window.scrollTo({top:window.scrollY+rect.top+offset-anchor.viewportY,behavior:'instant'});
+}
+async function changeSelectedMonth(target,anchor=null){
   if(swipeBusy||target===selectedMonth||target>DB.currentMonth()||target<'2000-01')return false;
   swipeBusy=true;
+  if(currentScreen==='history'&&anchor){analysisSwipeAnchor=anchor;document.documentElement.classList.add('analysis-swipe-restoring');}
   try{
     selectedMonth=target;
     $('globalMonth').value=target;
     for(const id of ['cashDate','incomeDate','rentDate','advanceDate'])$(id).value=dateForSelected();
     if(currentScreen==='home'){await renderHome();refreshVisibleBreakdown();}
-    if(currentScreen==='history')await renderHistory();
+    if(currentScreen==='history'){await renderHistory();if(analysisSwipeAnchor===anchor&&selectedMonth===target)restoreAnalysisSwipeAnchor(anchor);}
     return true;
-  }finally{swipeBusy=false;}
+  }finally{analysisSwipeAnchor=null;document.documentElement.classList.remove('analysis-swipe-restoring');swipeBusy=false;}
 }
 
 function bindBreakdownSwipe(){
@@ -1694,7 +1721,15 @@ function bindBreakdownSwipe(){
 function bindMonthSwipe(){
   const main=$('appMain');
   if(!main)return;
+  let pendingAnchorTouch=null;
+  main.addEventListener('touchmove',e=>{
+    if(!analysisSwipeAnchor||!pendingAnchorTouch)return;
+    const t=e.touches[0];if(e.touches.length!==1||!t||Math.abs(t.clientY-pendingAnchorTouch.y)>16&&Math.abs(t.clientY-pendingAnchorTouch.y)>Math.abs(t.clientX-pendingAnchorTouch.x))analysisSwipeAnchor.cancelled=true;
+  },{passive:true});
+  main.addEventListener('wheel',e=>{if(analysisSwipeAnchor&&e.deltaY)analysisSwipeAnchor.cancelled=true;},{passive:true});
   main.addEventListener('touchstart',e=>{
+    pendingAnchorTouch=analysisSwipeAnchor&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
+    if(analysisSwipeAnchor&&e.touches.length>1)analysisSwipeAnchor.cancelled=true;
     swipeTouchStart=null;
     if(currentScreen!=='home'&&currentScreen!=='history')return;
     if(document.body.classList.contains('app-locked')||e.touches.length!==1)return;
@@ -1713,9 +1748,10 @@ function bindMonthSwipe(){
     if(!inAnalysis&&target.closest('.bar-list')&&!metric)return;
     const touch=e.touches[0];
     if(touch.clientX<26||touch.clientX>window.innerWidth-26)return;
-    swipeTouchStart={x:touch.clientX,y:touch.clientY,time:Date.now(),metric,screen:currentScreen,id:touch.identifier};
+    swipeTouchStart={x:touch.clientX,y:touch.clientY,time:Date.now(),metric,screen:currentScreen,id:touch.identifier,target};
   },{passive:true});
   main.addEventListener('touchend',e=>{
+    pendingAnchorTouch=null;
     const start=swipeTouchStart;swipeTouchStart=null;
     if(!start||e.changedTouches.length!==1||e.touches.length!==0)return;
     if(currentScreen!==start.screen||document.body.classList.contains('app-locked'))return;
@@ -1725,7 +1761,8 @@ function bindMonthSwipe(){
     const dx=touch.clientX-start.x,dy=touch.clientY-start.y;
     if(Math.abs(dx)<90||Math.abs(dx)<Math.abs(dy)*1.6||Date.now()-start.time>1300)return;
     if(start.metric)swipeMetricClickGuard={metric:start.metric,time:Date.now()};
-    void changeSelectedMonth(monthShift(selectedMonth,dx<0?1:-1));
+    const anchor=start.screen==='history'?captureAnalysisSwipeAnchor(start.target,start.y):null;
+    void changeSelectedMonth(monthShift(selectedMonth,dx<0?1:-1),anchor);
   },{passive:true});
   // An asset card's synthetic click after a swipe must not open its details.
   main.addEventListener('click',e=>{
@@ -1737,7 +1774,7 @@ function bindMonthSwipe(){
       e.stopImmediatePropagation();
     }
   },true);
-  main.addEventListener('touchcancel',()=>{swipeTouchStart=null;},{passive:true});
+  main.addEventListener('touchcancel',()=>{if(analysisSwipeAnchor&&pendingAnchorTouch)analysisSwipeAnchor.cancelled=true;pendingAnchorTouch=null;swipeTouchStart=null;},{passive:true});
 }
 function bind(){
   bindCashPresetEditor();
