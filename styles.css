@@ -293,3 +293,6 @@ button.metric-tappable:active{border-color:var(--line);transform:none}
 #manageMenuClose{min-height:44px;min-width:48px}
 .manage-menu-item{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;min-height:64px;width:100%;margin-top:8px;padding:12px 14px;background:var(--bg)}
 .manage-menu-item span:first-child{min-width:0}.manage-menu-item strong{display:block;font-size:16px}.manage-menu-item small{display:block;font-size:12px;color:var(--muted);margin-top:4px;white-space:normal}.manage-menu-item span:last-child{font-size:24px}.manage-menu-item.active{border-color:var(--primary)}
+
+/* During a month swipe, explicit block restoration owns scroll anchoring. */
+html.analysis-swipe-restoring{overflow-anchor:none}
