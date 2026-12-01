@@ -273,3 +273,15 @@ button.metric-tappable:active{border-color:var(--line);transform:none}
 [data-screen="correction"] > .card > details > summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
 [data-screen="correction"] > .card > details > summary::before{content:"▸";margin-right:8px}
 [data-screen="correction"] > .card > details[open] > summary::before{content:"▾"}
+
+/* Cash quick-entry preset editor; uses existing input-panel navigation. */
+.cash-preset-edit-link{display:block;margin:-4px 0 8px auto;min-height:44px;font-size:13px}
+.cash-preset-editor-row{padding:10px 0;border-bottom:1px solid var(--line)}
+.cash-preset-editor-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.cash-preset-editor-fields label{min-width:0;margin:0;font-size:13px}
+.cash-preset-editor-fields input,.cash-preset-editor-fields select{min-width:0;padding:10px 8px}
+.cash-preset-editor-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.cash-preset-editor-buttons button{min-height:44px;padding:7px 4px;font-size:13px}
+.cash-preset-editor-buttons button:disabled{opacity:.4}
+.cash-preset-actions{margin-top:14px}
+#cashPresets button{max-width:100%;overflow-wrap:anywhere}

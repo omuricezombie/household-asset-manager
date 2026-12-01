@@ -192,13 +192,7 @@
     const m=await get('meta','app');
     if(!m) await put('meta',{key:'app',schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,createdAt:now(),updatedAt:now()});
     else if(m.schemaVersion!==SCHEMA_VERSION) throw new Error(`schemaVersion ${m.schemaVersion} は未対応です。`);
-    if(!await get('settings','cashPresets')) await put('settings',{key:'cashPresets',value:[
-      {label:'コインランドリー',category:'洗濯'},
-      {label:'貸本',category:'貸本'},
-      {label:'リフレッシュ費',category:'リフレッシュ費'},
-      {label:'食費',category:'食費'},
-      {label:'その他',category:'未分類'}
-    ]});
+    if(!await get('settings','cashPresets')) await put('settings',{key:'cashPresets',value:defaultCashPresets()});
     if(!await get('settings','reminderDay')) await put('settings',{key:'reminderDay',value:10});
     if(!(await getAll('accounts')).length){await bulkPut('accounts',[
       {id:'cash-wallet',name:'財布現金',category:'cash',active:true,sortOrder:20,createdAt:now()},
@@ -207,6 +201,14 @@
     ]);}
     if(!(await getAll('pointAccounts')).length) await put('pointAccounts',{id:'dpoint',name:'dポイント',active:true,sortOrder:10,createdAt:now()});
   }
+
+  function defaultCashPresets(){return [
+      {label:'コインランドリー',category:'洗濯'},
+      {label:'貸本',category:'貸本'},
+      {label:'リフレッシュ費',category:'リフレッシュ費'},
+      {label:'食費',category:'食費'},
+      {label:'その他',category:'未分類'}
+    ];}
 
   async function touchMeta(){const m=await get('meta','app')||{key:'app',createdAt:now()};m.schemaVersion=SCHEMA_VERSION;m.appVersion=APP_VERSION;m.updatedAt=now();await put('meta',m);}
 
@@ -248,5 +250,5 @@
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
 })(window);

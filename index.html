@@ -93,6 +93,7 @@
         <div class="section-title-row"><h2>現金支出</h2><button class="text-btn" data-close-panel>閉じる</button></div>
         <label>金額<input id="cashAmount" class="big-input" type="text" inputmode="numeric" autocomplete="off"></label>
         <div id="cashPresets" class="chip-row"></div>
+        <button type="button" class="text-btn cash-preset-edit-link" data-input-panel="cash-presets">優先項目を編集</button>
         <details>
           <summary>詳細</summary>
           <label>日付<input id="cashDate" type="date"></label>
@@ -102,6 +103,16 @@
           <label class="checkbox-row"><input id="cashTemporary" type="checkbox"> 臨時支出として扱う</label>
         </details>
         <button id="cashSave" class="primary sticky-action">保存</button>
+      </div>
+
+      <div id="input-cash-presets" class="card input-panel hidden">
+        <div class="section-title-row"><h2>現金支出の優先項目</h2><button type="button" class="text-btn" data-close-panel>キャンセル</button></div>
+        <p class="muted">金額欄の下に表示するボタンです。表示名を押すと店舗・メモとカテゴリを入力します。「その他」は店舗・メモを空欄にします。過去の取引は変更しません。</p>
+        <div id="cashPresetEditorRows"></div>
+        <div class="button-grid two cash-preset-actions"><button type="button" id="cashPresetAdd">＋ 追加</button><button type="button" id="cashPresetReset">初期値に戻す</button></div>
+        <p id="cashPresetEditorError" role="status" class="warn"></p>
+        <button type="button" id="cashPresetEditorSave" class="primary sticky-action">設定を保存</button>
+        <p class="muted">保存せずに戻ると編集内容は破棄されます。</p>
       </div>
 
       <div id="input-income" class="card input-panel hidden">
