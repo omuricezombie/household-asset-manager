@@ -306,3 +306,7 @@ html.analysis-swipe-restoring{overflow-anchor:none}
 .manual-pay-row{margin-top:10px}.manual-pay-note{font-size:12px;line-height:1.5}.cash-revision fieldset{border:0;padding:0;margin:0;min-width:0}.cash-revision fieldset label{display:block}.cash-revision fieldset .checkbox-row{display:flex}#manualExpenseError:empty{display:none}#manualExpenseError{overflow-wrap:anywhere}
 .manual-pay-details{margin:8px 0}.manual-pay-details summary{padding:8px 0;color:var(--muted);font-size:13px;cursor:pointer}.manual-pay-details summary strong{color:var(--text)}#manualCsvHint{margin:4px 0 8px}.cash-revision .cash-revision{margin-top:8px}
 .r7-summary{padding:12px 0;display:grid;gap:8px}.r7-summary button{width:100%}
+
+/* Analysis-to-correction link: retain chart row sizing and swipe surface. */
+.meal-revise-link{font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px;border:0;background:transparent;padding:6px 0;min-height:28px;text-align:left;box-shadow:none}
+#mealCorrectionDetails,#advanceHistoryDetails{scroll-margin-top:130px}
