@@ -7,7 +7,7 @@ def ck(n,v):
  checks.append(n);print('PASS',n,flush=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),args=['--no-sandbox','--disable-dev-shm-usage']);p=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,timezone_id='Asia/Tokyo');p.set_default_timeout(10000);p.on('pageerror',lambda e:errors.append(str(e)))
- p.set_content(Path('artifacts/household_rename_0266.html').read_text(),wait_until='domcontentloaded',timeout=30000)
+ p.set_content(Path('artifacts/household_rename_0267.html').read_text(),wait_until='domcontentloaded',timeout=30000)
  p.wait_for_function('window.ready && document.querySelector("#petAlbumHint").textContent.includes("一緒")')
  ck('initially collapsed',not p.locator('#petAlbum').evaluate('(x)=>x.open'))
  before=p.evaluate('JSON.stringify(qa.pet())');store=p.evaluate('JSON.stringify([...qa.records])');p.locator('#jumpAlbum').click();p.wait_for_function('document.querySelector("#petAlbumContent").textContent.includes("こむぎ")');c=p.locator('#petAlbumContent');t=lambda:c.inner_text()

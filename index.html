@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0266">
-  <link rel="stylesheet" href="pet-game.css?v=0266">
-  <link rel="stylesheet" href="pet-hq.css?v=0266">
-  <link rel="stylesheet" href="pet-brush.css?v=0266">
-  <link rel="stylesheet" href="pet-ball.css?v=0266">
-  <link rel="stylesheet" href="pet-sleep.css?v=0266">
-  <link rel="stylesheet" href="pet-teen.css?v=0266">
-  <link rel="stylesheet" href="pet-adult-animal.css?v=0266">
-  <link rel="stylesheet" href="pet-adult-four.css?v=0266">
-  <link rel="stylesheet" href="pet-room.css?v=0266">
+  <link rel="stylesheet" href="styles.css?v=0267">
+  <link rel="stylesheet" href="pet-game.css?v=0267">
+  <link rel="stylesheet" href="pet-hq.css?v=0267">
+  <link rel="stylesheet" href="pet-brush.css?v=0267">
+  <link rel="stylesheet" href="pet-ball.css?v=0267">
+  <link rel="stylesheet" href="pet-sleep.css?v=0267">
+  <link rel="stylesheet" href="pet-teen.css?v=0267">
+  <link rel="stylesheet" href="pet-adult-animal.css?v=0267">
+  <link rel="stylesheet" href="pet-adult-four.css?v=0267">
+  <link rel="stylesheet" href="pet-room.css?v=0267">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.66</p>
+      <p class="sub">v0.2.67</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -252,6 +252,8 @@
 
     <section class="screen" data-screen="correction">
       <div class="card"><h2>取引修正</h2><p class="muted">上部の対象月を選び、修正したい項目を開いてください。変更は保存ボタンで確定します。</p></div>
+      <div class="card"><details id="mealCorrectionDetails"><summary>食費の食事区分を修正</summary><p class="muted" id="mealCorrectionCount"></p><p class="muted">手入力・取込済みCSVの自己負担分を表示します。金額と費目は変更しません。月末確認済みの場合は再確認が必要になることがあります。</p><label class="checkbox-row"><input type="checkbox" id="mealCorrectionAll"> 分類済みの食費も表示</label><div id="mealCorrectionRows"></div></details></div>
+      <div class="card"><details id="advanceHistoryDetails"><summary>全額立替の目的・メモを修正</summary><p class="muted">返金済み・CSV照合済みも変更できます。立替の目的・店名・メモは履歴用です。自己負担の費目・金額・返金履歴・月末確認・報酬には影響しません。</p><div id="advanceHistoryRows"></div></details></div>
       <div class="card"><details id="manualOrdinaryDetails"><summary>手入力の通常支出を修正（現金・カード等）</summary><p class="muted">現金・カード・電子マネー等で手入力した通常支出をまとめて修正できます。支払方法を変更しても取引ID・確認済み資産残高は維持し、財布の推計だけ再計算します。dカードCSVと同じ取引の場合は、明細を選択して確認したうえで統合できます。</p><div id="manualOrdinaryRows"></div></details></div>
       <div class="card">
         <details id="cashCorrectionDetails"><summary>現金支出の立替・その他の修正</summary>
@@ -560,22 +562,22 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=0266"></script>
-  <script src="dcard-import.js?v=0266"></script>
-  <script src="analysis.js?v=0266"></script>
-  <script src="pet-art.js?v=0266"></script>
-  <script src="pet-illustration.js?v=0266"></script>
-  <script src="sleep-controller.js?v=0266"></script>
-  <script src="teen-art-data.js?v=0266"></script>
-  <script src="pet-teen.js?v=0266"></script>
-  <script src="adult-animal-art-data.js?v=0266"></script>
-  <script src="pet-adult-animal.js?v=0266"></script>
-  <script src="adult-four-art-data.js?v=0266"></script>
-  <script src="pet-adult-four-core.js?v=0266"></script>
-  <script src="pet-adult-four.js?v=0266"></script>
-  <script src="pet-game.js?v=0266"></script>
-  <script src="pet-room-store.js?v=0266"></script>
-  <script src="pet-room.js?v=0266"></script>
-  <script src="app.js?v=0266"></script>
+    <script src="db.js?v=0267"></script>
+  <script src="dcard-import.js?v=0267"></script>
+  <script src="analysis.js?v=0267"></script>
+  <script src="pet-art.js?v=0267"></script>
+  <script src="pet-illustration.js?v=0267"></script>
+  <script src="sleep-controller.js?v=0267"></script>
+  <script src="teen-art-data.js?v=0267"></script>
+  <script src="pet-teen.js?v=0267"></script>
+  <script src="adult-animal-art-data.js?v=0267"></script>
+  <script src="pet-adult-animal.js?v=0267"></script>
+  <script src="adult-four-art-data.js?v=0267"></script>
+  <script src="pet-adult-four-core.js?v=0267"></script>
+  <script src="pet-adult-four.js?v=0267"></script>
+  <script src="pet-game.js?v=0267"></script>
+  <script src="pet-room-store.js?v=0267"></script>
+  <script src="pet-room.js?v=0267"></script>
+  <script src="app.js?v=0267"></script>
 </body>
 </html>
