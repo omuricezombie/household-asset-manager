@@ -36,8 +36,8 @@ with sync_playwright() as pw:
  ck('offline no overflow',p.evaluate('document.documentElement.scrollWidth<=innerWidth'))
  # Actual app: real public API, synthetic IndexedDB in isolated browser context only.
  p.goto('http://localhost:8766/index.html');p.wait_for_function('window.HAM?.PetGame&&!document.body.classList.contains("app-booting")')
- def seed(species,pts=100):
-  p.evaluate('''async({species,pts})=>{const D=HAM.DB;await HAM.PetGame.replaceStoredData(async()=>{await D.del('settings','petGrowthStageV1:qa-only');await D.put('settings',{key:'petGameStateV1',value:{version:2,enabled:true,startedMonth:'2026-11',activePet:{id:'qa-only',type:species,name:'QA synthetic',startedMonth:'2026-11',bornAt:D.now(),affection:30,traits:{pet:0,food:0,play:0,calm:0},daily:{date:D.ymd(),used:0,traitsUsed:0}},collection:[],awards:{'2026-11':{points:pts,bonus:0,items:[],petId:'qa-only'}}}})})}''',{'species':species,'pts':pts})
+ def seed(species,pts=100,affection=30):
+  p.evaluate('''async({species,pts,affection})=>{const D=HAM.DB;await HAM.PetGame.replaceStoredData(async()=>{await D.del('settings','petGrowthStageV1:qa-only');await D.put('settings',{key:'petGameStateV1',value:{version:2,enabled:true,startedMonth:'2026-11',activePet:{id:'qa-only',type:species,name:'QA synthetic',startedMonth:'2026-11',bornAt:D.now(),affection,traits:{pet:0,food:0,play:0,calm:0},daily:{date:D.ymd(),used:0,traitsUsed:0}},collection:[],awards:{'2026-11':{points:pts,bonus:0,items:[],petId:'qa-only'}}}})})}''',{'species':species,'pts':pts,'affection':affection})
  seed('animal');p.click('[data-nav=pet]');p.wait_for_selector('[data-pet-action=brush]')
  for s in ['animal','fantasy','fairy','yokai','dino']:
   seed(s);p.wait_for_timeout(80);p.click('[data-pet-action=brush]')
@@ -57,7 +57,9 @@ with sync_playwright() as pw:
   ck('app '+s+' rapid final brush',p.locator('#petAvatar .pet-character').get_attribute('data-action')=='brush')
   p.click('[data-pet-action=feed]');p.wait_for_timeout(40);ck('app '+s+' switch hides',p.locator('#petAvatar .pet-care-brush').evaluate('e=>getComputedStyle(e).display')=='none')
   p.click('[data-pet-action=brush]');p.wait_for_timeout(2800);ck('app '+s+' idle return',p.locator('#petAvatar .pet-mood-idle').count()==1 and p.locator('#petAvatar .pet-character').get_attribute('data-action')=='')
- seed('dino',0);p.wait_for_timeout(50);ck('Lv1 brush locked',p.locator('[data-pet-action=brush]').is_disabled())
+ seed('dino',0,19);p.wait_for_timeout(50);ck('Lv1 brush locked below affection 20',p.locator('[data-pet-action=brush]').is_disabled())
+ seed('dino',0,20);p.wait_for_timeout(50);ck('Lv1 brush unlocked at affection 20',p.locator('[data-pet-action=brush]').is_enabled())
+ seed('dino',100,0);p.wait_for_timeout(50);ck('legacy level unlock brush at affection zero',p.locator('[data-pet-action=brush]').is_enabled())
  seed('dino',450);p.wait_for_function('document.querySelector("#petAvatar .pet-illustration")?.dataset.teenLive==="true"');p.click('[data-pet-action=brush]');p.wait_for_function('document.querySelector("#petAvatar .teen-live")?.dataset.action==="brush"');ck('teen dedicated brush',p.locator('#petAvatar .pet-character').get_attribute('data-action')=='brush' and p.locator('#petAvatar .pet-character').get_attribute('data-growth')=='teen')
  seed('fairy');p.wait_for_timeout(50);p.click('[data-pet-action=brush]');p.click('[data-nav=home]');p.click('[data-nav=pet]');p.wait_for_timeout(2850);ck('navigation returns idle',p.locator('#petAvatar .pet-mood-idle').count()==1)
  p.evaluate('async()=>{await navigator.serviceWorker.ready}');p.wait_for_function('navigator.serviceWorker.controller')

@@ -33,7 +33,7 @@ with sync_playwright() as pw:
    if a=='ball':advance(800);ck(k+' ball faces right',c.get_attribute('data-direction')=='right');advance(d-800)
    else:advance(d)
    idle();state('idle');ck(k+' '+a+' return',layer.get_attribute('data-action')=='idle')
-  ck(k+' original reward total cap',save()['activePet']['affection']==40 and save()['activePet']['daily']['used']==10);ck(k+' points unchanged',save()['awards']==before['awards']);
+  ck(k+' bond daily cap from affection 30',save()['activePet']['affection']==35 and save()['activePet']['daily']['used']==5);ck(k+' points unchanged',save()['awards']==before['awards']);
   # sleep / home sharing: same normal state machine with shortened QA idle/sleep durations.
   before=save();advance(snap()['remaining']);state('drowsy');ck(k+' drowsy',ch.get_attribute('data-sleep-state')=='drowsy');advance(3600);state('sleep');ck(k+' sleep marker',ch.get_attribute('data-sleep-state')=='sleep');ck(k+' zzz',ch.locator('.pet-sleep-zzz').evaluate('e=>getComputedStyle(e).display')=='block');ck(k+' accepted sleep pose',c.get_attribute('data-sleep-pose')==str(k in ['animal','fairy']).lower());ck(k+' sleep renderer no interval',p.evaluate('!HAM.PetTeen._test.running()'))
   remain=snap()['remaining'];nav('home');p.wait_for_function('document.querySelector("#petVisitor .pet-illustration")?.dataset.teenLive==="true"');ck(k+' home same sleep',p.locator('#petVisitor .pet-character').get_attribute('data-sleep-state')=='sleep' and abs(snap()['remaining']-remain)<2000);ck(k+' home size',p.locator('#petVisitor .teen-live canvas').bounding_box()['width']<128)
