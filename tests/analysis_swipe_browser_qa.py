@@ -73,7 +73,11 @@ with sync_playwright() as pw:
  gesture('#annualExpenseCategories tr td',-130,0);waitmonth(current);ck('annual category table swipe',month()==current)
  gesture('#livingCostCard h2',130,0);waitmonth(prior);ck('living cost swipe',month()==prior)
  gesture('#livingCostBreakdown',-130,0);waitmonth(current);ck('living cost breakdown swipe',month()==current)
- gesture('#householdQualityRows .quality-month-row',130,0);waitmonth(prior);ck('quality rows swipe',month()==prior)
+ # The detailed quality rows are intentionally collapsed by default. Open via the real UI before swiping.
+ details=p.locator('#householdQualityDetails');
+ if not details.evaluate('e=>e.open'):details.locator(':scope > summary').click()
+ p.locator('#householdQualityRows .quality-month-row').first.wait_for(state='visible')
+ gesture('#householdQualityRows .quality-month-row',130,0);waitmonth(prior);ck('quality rows swipe',month()==prior);ck('quality details retained',details.evaluate('e=>e.open'))
  gesture('#historyBankDelta tr td',-130,0);waitmonth(current);ck('bank table swipe',month()==current)
  p.locator('[data-nav=correction]').click();p.locator('#manualOrdinaryDetails > summary').click();gesture('#manualOrdinaryRows [data-manual-ordinary-id]',130,0);ck('editable card excluded',month()==current)
  p.locator('#historyMerchantEditWrap summary').click();p.locator('#historyMerchantFilter').fill('確認用');p.locator('#historyMerchantFilter').evaluate('e=>e.blur()');p.wait_for_timeout(150);p.locator('[data-nav=history]').click();gesture('#historyCategories .bar-item',130,0);waitmonth(prior);ck('merchant filter retained',p.locator('#historyMerchantFilter').input_value()=='確認用');ck('merchant details open retained',p.locator('#historyMerchantEditWrap').evaluate('e=>e.open'))
