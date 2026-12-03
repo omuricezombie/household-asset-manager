@@ -6,27 +6,28 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0265">
-  <link rel="stylesheet" href="pet-game.css?v=0265">
-  <link rel="stylesheet" href="pet-hq.css?v=0265">
-  <link rel="stylesheet" href="pet-brush.css?v=0265">
-  <link rel="stylesheet" href="pet-ball.css?v=0265">
-  <link rel="stylesheet" href="pet-sleep.css?v=0265">
-  <link rel="stylesheet" href="pet-teen.css?v=0265">
-  <link rel="stylesheet" href="pet-adult-animal.css?v=0265">
-  <link rel="stylesheet" href="pet-adult-four.css?v=0265">
-  <link rel="stylesheet" href="pet-room.css?v=0265">
+  <link rel="stylesheet" href="styles.css?v=0266">
+  <link rel="stylesheet" href="pet-game.css?v=0266">
+  <link rel="stylesheet" href="pet-hq.css?v=0266">
+  <link rel="stylesheet" href="pet-brush.css?v=0266">
+  <link rel="stylesheet" href="pet-ball.css?v=0266">
+  <link rel="stylesheet" href="pet-sleep.css?v=0266">
+  <link rel="stylesheet" href="pet-teen.css?v=0266">
+  <link rel="stylesheet" href="pet-adult-animal.css?v=0266">
+  <link rel="stylesheet" href="pet-adult-four.css?v=0266">
+  <link rel="stylesheet" href="pet-room.css?v=0266">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.65</p>
+      <p class="sub">v0.2.66</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
     </label>
   </header>
+
 
   <main id="appMain">
     <section class="screen active" data-screen="home">
@@ -34,7 +35,7 @@
       <div class="card">
         <div class="section-title-row"><h2>今月</h2><button class="text-btn" data-go="history">詳細</button></div>
         <div id="homeMonthlySummary" class="metric-grid"></div>
-        <p id="homeBalanceNote" class="finance-note"></p>
+        <p id="homeBalanceNote" class="finance-note"></p><div id="homeGoalCompare" class="hidden" aria-live="polite"></div>
       </div>
       <div class="card" id="homeBankDeltaCard"><h2>銀行預金の前月比</h2><div id="homeBankDelta"></div><p class="muted">銀行残高の増減には資金移動も含まれます。実質貯蓄額そのものではありません。DC・株式・財布現金は対象外です。</p></div>
       <div class="card">
@@ -82,7 +83,7 @@
       <div class="card">
         <h2>クイック入力</h2>
         <div class="button-grid two">
-          <button class="primary" data-input-panel="cash">現金支出</button>
+          <button class="primary" data-input-panel="cash">支出を入力</button>
           <button data-input-panel="income">収入</button>
           <button data-input-panel="rent">家賃</button>
           <button data-input-panel="advance">立替・返金</button>
@@ -90,10 +91,11 @@
       </div>
 
       <div id="input-cash" class="card input-panel hidden">
-        <div class="section-title-row"><h2>現金支出</h2><button class="text-btn" data-close-panel>閉じる</button></div>
+        <div class="section-title-row"><h2>支出を入力</h2><button class="text-btn" data-close-panel>閉じる</button></div>
         <label>金額<input id="cashAmount" class="big-input" type="text" inputmode="numeric" autocomplete="off"></label>
         <div id="cashPresets" class="chip-row"></div>
         <button type="button" class="text-btn cash-preset-edit-link" data-input-panel="cash-presets">優先項目を編集</button>
+        <details id="manualPaymentDetails" class="manual-pay-details"><summary>支払方法：<strong id="manualPaySummary">現金</strong></summary><label class="manual-pay-row">支払方法<select id="manualPaymentMethod"></select></label><div id="manualFundingWrap" class="hidden"><label>支払元<select id="manualFundingSource"></select></label></div><p class="muted manual-pay-note" id="manualPaymentNote"></p></details><p id="manualCsvHint" class="muted manual-pay-note hidden">dカードの請求明細に載る支出はCSVで登録するため、手入力は不要です。</p><p class="warn" role="status" id="manualExpenseError"></p>
         <details>
           <summary>詳細</summary>
           <label>日付<input id="cashDate" type="date"></label>
@@ -106,7 +108,7 @@
       </div>
 
       <div id="input-cash-presets" class="card input-panel hidden">
-        <div class="section-title-row"><h2>現金支出の優先項目</h2><button type="button" class="text-btn" data-close-panel>キャンセル</button></div>
+        <div class="section-title-row"><h2>支出入力の優先項目</h2><button type="button" class="text-btn" data-close-panel>キャンセル</button></div>
         <p class="muted">金額欄の下に表示するボタンです。表示名を押すと店舗・メモとカテゴリを入力します。「その他」は店舗・メモを空欄にします。過去の取引は変更しません。</p>
         <div id="cashPresetEditorRows"></div>
         <div class="button-grid two cash-preset-actions"><button type="button" id="cashPresetAdd">＋ 追加</button><button type="button" id="cashPresetReset">初期値に戻す</button></div>
@@ -165,7 +167,7 @@
         </div>
         <p id="csvDraftSaveStatus" class="muted hidden" role="status" aria-live="polite"></p>
         <div id="csvPreview" class="hidden"></div>
-        <div id="csvAdvanceMatches" class="hidden"></div>
+        <div id="csvOrdinaryMatches" class="hidden"></div><div id="csvAdvanceMatches" class="hidden"></div>
         <div id="csvReview" class="hidden"></div>
         <div id="csvMeals" class="hidden"></div>
         <details id="csvMerchantEditWrap" class="hidden csv-merchant-review">
@@ -192,48 +194,38 @@
       </div>
       <div class="card">
         <h2>確認項目</h2>
-        <div id="monthEndChecklist"></div>
+        <div id="r7MonthNote" class="alert hidden"></div><div id="monthEndChecklist"></div>
         <button id="completeMonthButton" class="primary">この月の更新を完了</button>
       </div>
     </section>
 
     <section class="screen" data-screen="history">
       <p class="history-swipe-hint muted" data-history-swipe>分析画面を左右にスワイプして月を切替（横スクロールする表を除く）</p>
-      <div class="card">
-        <h2 data-history-swipe>月次推移</h2>
-        <div class="table-wrap"><table><thead><tr><th>月</th><th>収入</th><th>支出</th><th>収支</th><th>総資産</th></tr></thead><tbody id="historyMonthly"></tbody></table></div>
+      <h3 class="analysis-group-heading" data-history-swipe>家計の全体像</h3>
+<div class="card" data-history-swipe>
+        <h2>収入・支出の推移（6か月）</h2>
+        <p class="muted">登録済みの収支です。未入力・未取込の明細がある月は実際の金額と異なる場合があります。</p><div id="historyCashflowChart"></div>
       </div>
-      <div class="card" id="householdQualityCard">
-        <h2>月別データの充足状況</h2>
-        <p class="muted">カードは15日締め・翌月10日支払い。利用日で集計し、請求期間のCSV取込は別に確認します。入力完了チェックとは別の参考判定です。</p>
-        <div id="householdQualitySummary" class="muted"></div>
-        <div id="householdQualityRows"></div>
-      </div>
-      <div class="card" id="livingCostCard">
+<div class="card" id="livingCostCard">
         <h2>生活費の実力分析</h2>
         <p class="muted">利用月のカード明細・収入・家賃が揃い、未分類がない月だけで平均と中央値を算出。未収録の現金支出など、登録外の支出は検知できません。</p>
         <div id="livingCostMetrics" class="metric-grid"></div>
         <div id="livingCostBreakdown"></div>
       </div>
-      <div class="card" id="historyBankDeltaCard"><h2 data-history-swipe>銀行預金の前月比（直近6か月）</h2><p class="muted">両月の銀行月末残高が確認済みの月だけ表示。資金移動がある場合、銀行増減と家計収支は一致しません。</p><div class="table-wrap"><table><thead><tr><th>月</th><th>銀行増減</th><th>家計収支</th></tr></thead><tbody id="historyBankDelta"></tbody></table></div></div>
-      <div class="card" data-history-swipe>
-        <h2>収入・支出の推移（6か月）</h2>
-        <div id="historyCashflowChart"></div>
-      </div>
-      <div class="card" data-history-swipe>
+<h3 class="analysis-group-heading" data-history-swipe>支出の分析</h3>
+<div class="card" data-history-swipe>
         <h2>カテゴリ比較</h2>
         <div id="historyCategories"></div>
       </div>
-      <div class="card" data-history-swipe>
-        <h2>店舗</h2>
-        <div id="historyMerchants"></div>
-      </div>
-      <div class="card" data-history-swipe>
+<div class="card" data-history-swipe>
         <h2>食費（朝・昼・夜）</h2>
         <div id="historyMeals"></div>
       </div>
-      <div class="card" data-history-swipe><h2>株式評価額の前年同月比</h2><div id="historyStockYoY"></div><p class="muted">前年同月との差額です。入金・売買による増減を含み、運用利回りや確定利益ではありません。DCは含みません。</p></div>
-      <div class="card" id="annualExpenseCard">
+<div class="card" data-history-swipe>
+        <h2>店舗</h2>
+        <div id="historyMerchants"></div>
+      </div>
+<div class="card" id="annualExpenseCard">
         <h2 id="annualExpenseTitle">年間累計</h2>
         <p id="annualExpenseNote" class="muted"></p>
         <div id="annualExpenseTotals" class="metric-grid"></div>
@@ -242,12 +234,27 @@
         <h3>支出内訳の累計</h3>
         <div class="table-wrap"><table><thead><tr><th>支出カテゴリ</th><th>累計／月平均</th><th>構成比</th></tr></thead><tbody id="annualExpenseCategories"></tbody></table></div>
       </div>
+<h3 class="analysis-group-heading" data-history-swipe>資産の分析</h3>
+<div class="card" id="historyBankDeltaCard"><h2 data-history-swipe>銀行預金の前月比（直近6か月）</h2><p class="muted">両月の銀行月末残高が確認済みの月だけ表示。資金移動がある場合、銀行増減と家計収支は一致しません。</p><div class="table-wrap"><table><thead><tr><th>月</th><th>銀行増減</th><th>家計収支</th></tr></thead><tbody id="historyBankDelta"></tbody></table></div></div>
+<div class="card" data-history-swipe><h2>株式評価額の前年同月比</h2><div id="historyStockYoY"></div><p class="muted">前年同月との差額です。入金・売買による増減を含み、運用利回りや確定利益ではありません。DCは含みません。</p></div>
+<h3 class="analysis-group-heading" data-history-swipe>詳細データ・確認</h3>
+<div class="card">
+        <h2 data-history-swipe>月次推移</h2>
+        <div class="table-wrap"><table><thead><tr><th>月</th><th>収入</th><th>支出</th><th>収支</th><th>総資産</th></tr></thead><tbody id="historyMonthly"></tbody></table></div>
+      </div>
+<div class="card" id="householdQualityCard">
+        <h2>月別データの充足状況</h2>
+        <p class="muted">カードは15日締め・翌月10日支払い。利用日で集計し、請求期間のCSV取込は別に確認します。入力完了チェックとは別の参考判定です。</p>
+        <div id="householdQualitySummary" class="muted"></div>
+        <details id="householdQualityDetails"><summary>月別の詳細を確認する</summary><div id="householdQualityRows"></div></details>
+      </div>
     </section>
 
     <section class="screen" data-screen="correction">
       <div class="card"><h2>取引修正</h2><p class="muted">上部の対象月を選び、修正したい項目を開いてください。変更は保存ボタンで確定します。</p></div>
+      <div class="card"><details id="manualOrdinaryDetails"><summary>手入力の通常支出を修正（現金・カード等）</summary><p class="muted">現金・カード・電子マネー等で手入力した通常支出をまとめて修正できます。支払方法を変更しても取引ID・確認済み資産残高は維持し、財布の推計だけ再計算します。dカードCSVと同じ取引の場合は、明細を選択して確認したうえで統合できます。</p><div id="manualOrdinaryRows"></div></details></div>
       <div class="card">
-        <details id="cashCorrectionDetails"><summary>手入力の現金支出を修正</summary>
+        <details id="cashCorrectionDetails"><summary>現金支出の立替・その他の修正</summary>
         <p class="muted">対象月の現金支出の立替・分類・支払方法、通常支出の日付を修正できます。支払方法変更後の非現金立替は下の「登録済みの非現金立替を修正」から修正できます。支払総額・取引ID・確認済み資産残高は変更しません。</p>
         <div id="historyCashEditList"></div>
         </details>
@@ -278,6 +285,30 @@
           <p class="muted">明細は残し、自己負担の集計から除外・解除します。返金管理とは連動しません。</p>
           <div id="historyOtherExpenseList"></div>
         </details>
+      </div>
+    </section>
+
+        <section class="screen" data-screen="profile">
+      <div class="card"><div class="section-title-row"><h2>家計管理設定</h2><button type="button" id="profileBack">戻る</button></div><p class="muted">普段の支出の登録方法や、月末に確認する項目、分析で見たい費目を選びます。自分の生活に合わせて変更できます。設定を変えても、登録済みの取引・資産残高は消えません。</p><p class="profile-example"><strong>すぐに使い始められます。</strong> 設定はすべて任意です。まずは入力を始め、必要になったときに設定を変えてください。</p><p id="profileError" class="muted" role="alert"></p></div>
+      <div id="profileEditor" class="hidden">
+        <div class="card"><h2>主な入力方法</h2><p class="muted">普段の支出をどのように登録するかを選びます。選択によって月末の確認方法や分析対象月の条件が変わります。</p><div class="badge" id="profileFrom"></div><label class="profile-check profile-mode"><span><strong>dカードCSV＋手入力</strong><small>dカードの利用明細をCSVでまとめて取り込み、現金などは個別に入力する方におすすめです。</small><small class="profile-example">例：買い物はdカード、コインランドリーは現金で支払う。</small></span><input type="radio" name="profileMode" value="dcard"></label><label class="profile-check profile-mode"><span><strong>手入力中心</strong><small>支出を自分で登録する方におすすめです。dカードCSVの取込は必須ではなく、月末に収支の入力内容を確認します。</small><small class="profile-example">例：週末にレシートを見ながら支出をまとめて入力する。</small></span><input type="radio" name="profileMode" value="manual"></label><p class="muted"><span id="profileApplyExplanation">入力方法と月末確認項目の変更は翌月から適用します。今月までの確認条件や過去の分析対象月が途中で変わらないようにするためです。</span></p></div>
+        <div class="card"><h2>月末に確認する項目</h2><p class="muted">毎月の更新で確認する項目を選びます。自分が管理していない項目はOFFにできます。OFFにしても登録済みの残高や支出は削除されず、集計からも除外されません。</p><div id="profileRequired"></div></div>
+        <div class="card"><h2>分析の優先表示</h2><p class="muted">分析の「生活費の実力分析」で、よく確認する費目の月平均を個別に表示するための設定です。上から順に表示します。</p><p class="profile-example">例：食費・教育費を追加して、毎月の平均支出をすぐ比較する。削除しても、その費目の支出は消えません。</p><div id="profile-priority-rows"></div><div class="profile-add"><select id="profile-priority-select" aria-label="優先費目"></select><button id="profile-priority-add" type="button">追加</button></div></div>
+        <div class="card"><h2>特定の支出を除いた参考生活費</h2><p class="muted">一時的な負担や特定の支出を除いたら生活費がいくらになるか、参考として表示します。指定した費目も実際の支出・収支には含まれます。節約対象を指定する機能ではありません。</p><div class="profile-example"><strong>計算例</strong><br>月平均支出 22万円 − 仕送り 5万円 ＝ 参考生活費 17万円<br>実際の支出は22万円のままです。</div><div id="profile-exclude-rows"></div><div class="profile-add"><select id="profile-exclude-select" aria-label="参考値から除く費目"></select><button id="profile-exclude-add" type="button">追加</button></div></div>
+        <div class="card"><h2>いつから設定が変わるか</h2><p class="muted"><span id="profileApplyDetails">保存後、入力方法・月末確認項目は翌月分から、分析の表示設定は即時反映します。今月までの確認条件はそのままです。</span></p><details><summary id="profileCurrentTitle">今月の確認条件（変更なし）</summary><div id="profileCurrent"></div></details><div class="profile-next"><h3 id="profileNextTitle">翌月の確認条件</h3><div id="profileNext"></div></div></div>
+        <div class="card"><h2>クイック入力</h2><p class="muted">よく登録する支出を入力画面のボタンに登録できます。例えば「食費」「コインランドリー」などを選ぶと、費目や店舗メモを簡単に入力できます。</p><button type="button" id="profileQuick">優先項目を編集 ›</button><p class="muted">既存のクイック入力設定を開きます。家計管理設定の未保存の変更は破棄されます。</p></div>
+        <div class="card"><details id="profileGoals"><summary><strong>生活費・貯蓄の目標（任意）</strong> <span id="profileGoalSummary" class="muted"></span></summary>
+<p class="muted">目標は自分で決める任意の金額です。空欄なら従来どおり過去実績を自動で比較します。設定するとホームで目標と登録済み実績を優先表示し、同じ範囲の過去3比較月平均を参考に残します。平均は目標ではありません。自動で目標を決めたり、育成報酬を変更したりしません。<span id="profileGoalApply">変更は翌月分から適用します。</span></p>
+<label>月間生活費目標（円）<input id="profileExpenseGoal" type="text" inputmode="numeric" autocomplete="off" placeholder="未設定（例：220000）"></label>
+<label>生活費として比較する範囲<select id="profileGoalBasis"><option value="all">すべての実支出（臨時支出を含む）</option><option value="normal">通常支出のみ（臨時支出を除く）</option><option value="selected">選んだ費目の実支出</option></select></label>
+<div id="profileGoalCategories" class="hidden"><p class="muted">対象に含める費目を選んでください。臨時支出も含みます。未分類の支出は選択費目には含まれません。</p><div id="profileGoalCategoryRows"></div></div>
+<p class="profile-example">例：通常支出の目標22万円、登録額18万円、過去平均23万円なら、目標までの差は4万円、平均との差は−5万円です。臨時支出を除くなら平均・見通しも同じ範囲で計算します。差額は使える残高ではありません。</p>
+<label>月間貯蓄目標（円）<input id="profileSavingGoal" type="text" inputmode="numeric" autocomplete="off" placeholder="未設定（例：50000）"></label>
+<p class="muted">実収入から実支出を引いた実質貯蓄額と比較します。例えば収入30万円・支出24万円なら6万円です。口座間の資金移動や株式の評価額変動は含めません。月途中・未確認の金額は暫定で、過去平均は比較可能な月が3か月揃った場合に表示します。</p></details></div>
+<div class="card"><details id="profileAnalysisOptions"><summary><strong>分析画面の表示設定（任意）</strong> <span id="profileAnalysisSummary" class="muted"></span></summary><p class="muted">普段見ない分析カードを非表示にできます。データや計算結果は消えません。必要なときに再表示できます。データ充足状況は確認のため常に表示します。</p><div id="profileAnalysisChecks"></div><button type="button" id="profileShowAll">すべて表示に戻す</button></details></div>
+<div class="card"><details id="profilePaymentOptions"><summary><strong>普段使う支払方法（任意）</strong> <span id="profilePaymentSummary" class="muted">現金</span></summary><p class="muted">手入力する支出の初期値です。毎回選ばずに登録でき、入力時に変更することもできます。dカードCSV併用の場合は従来の現金を初期値とする運用がおすすめです。CSVに載る支出は手入力しません。</p><label>支払方法<select id="profilePaymentMethod"></select></label><div id="profilePaymentFundingWrap" class="hidden"><label>支払元<select id="profilePaymentFunding"></select></label></div><p class="muted" id="profilePaymentNote"></p><p class="profile-example">例：普段の買い物が他社クレジットカードなら、支払方法「クレジットカード」、支払元「dカード以外のクレジットカード」を設定。保存後の次の入力から初期値になります。過去の支出・月末条件は変わりません。</p></details></div>
+<div class="card"><details id="profileReminderOptions"><summary><strong>前月分の更新案内（任意）</strong> <span id="profileReminderSummary" class="muted"></span></summary><p class="muted">前月の家計・資産残高に未確認項目が残っている場合、ホームに案内を表示し始める日です。家計の締め日・入力期限・集計・育成報酬には影響しません。スマートフォンへの通知も行いません。</p><label>毎月の案内開始日<select id="profileReminderDay"></select></label><p class="profile-example">例：10日に設定すると、12月10日以降に11月分の未確認項目を案内します。</p><div class="profile-example"><strong>ホーム画面での表示例</strong><p>11月分の更新が残っています</p><small>未確認：銀行・株式<br>月末更新を開く</small></div></details></div>
+<div class="card"><button type="button" id="profileReset">初期値に戻す</button><p class="muted">「初期値に戻す」はこの画面の設定を標準の内容に戻す操作です。取引・資産残高・クイック入力設定は消えません。保存するまで変更は反映されません。戻る・他画面への移動で未保存の変更は破棄します。</p><button type="button" class="primary sticky-action" id="profileSave" disabled>設定を保存</button><p id="profileSaved" class="muted" role="status"></p></div>
       </div>
     </section>
 
@@ -480,6 +511,7 @@
     <div class="dialog-card manage-menu-card">
       <div class="section-title-row"><h2 id="manageMenuTitle">管理メニュー</h2><button type="button" id="manageMenuClose" class="text-btn" autofocus>閉じる</button></div>
       <button type="button" class="manage-menu-item" data-nav="monthend"><span><strong>月末確認</strong><small>収支・資産残高・月末処理</small></span><span aria-hidden="true">›</span></button>
+      <button type="button" class="manage-menu-item" data-nav="profile"><span><strong>家計管理設定</strong><small>入力方式・月末確認・分析表示</small></span><span aria-hidden="true">›</span></button>
       <button type="button" class="manage-menu-item" data-nav="data"><span><strong>データ管理</strong><small>CSV取込・バックアップ・各種設定</small></span><span aria-hidden="true">›</span></button>
     </div>
   </dialog>
@@ -528,22 +560,22 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="db.js?v=0265"></script>
-  <script src="dcard-import.js?v=0265"></script>
-  <script src="analysis.js?v=0265"></script>
-  <script src="pet-art.js?v=0265"></script>
-  <script src="pet-illustration.js?v=0265"></script>
-  <script src="sleep-controller.js?v=0265"></script>
-  <script src="teen-art-data.js?v=0265"></script>
-  <script src="pet-teen.js?v=0265"></script>
-  <script src="adult-animal-art-data.js?v=0265"></script>
-  <script src="pet-adult-animal.js?v=0265"></script>
-  <script src="adult-four-art-data.js?v=0265"></script>
-  <script src="pet-adult-four-core.js?v=0265"></script>
-  <script src="pet-adult-four.js?v=0265"></script>
-  <script src="pet-game.js?v=0265"></script>
-  <script src="pet-room-store.js?v=0265"></script>
-  <script src="pet-room.js?v=0265"></script>
-  <script src="app.js?v=0265"></script>
+    <script src="db.js?v=0266"></script>
+  <script src="dcard-import.js?v=0266"></script>
+  <script src="analysis.js?v=0266"></script>
+  <script src="pet-art.js?v=0266"></script>
+  <script src="pet-illustration.js?v=0266"></script>
+  <script src="sleep-controller.js?v=0266"></script>
+  <script src="teen-art-data.js?v=0266"></script>
+  <script src="pet-teen.js?v=0266"></script>
+  <script src="adult-animal-art-data.js?v=0266"></script>
+  <script src="pet-adult-animal.js?v=0266"></script>
+  <script src="adult-four-art-data.js?v=0266"></script>
+  <script src="pet-adult-four-core.js?v=0266"></script>
+  <script src="pet-adult-four.js?v=0266"></script>
+  <script src="pet-game.js?v=0266"></script>
+  <script src="pet-room-store.js?v=0266"></script>
+  <script src="pet-room.js?v=0266"></script>
+  <script src="app.js?v=0266"></script>
 </body>
 </html>

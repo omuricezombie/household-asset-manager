@@ -42,10 +42,10 @@ try:
         p.evaluate('b=>HAM.DB.restoreBackup(b)',old_backup);ck('old JSON restores without creating room key',p.evaluate('async()=>!(await HAM.DB.get("settings",PetRoomStore.KEY))&&(await s.load()).wallet.balance===300'))
         p.evaluate('b=>HAM.DB.restoreBackup(b)',backup);ck('new JSON restores exact room',p.evaluate('async()=> (await s.load()).state.rooms.a.bg==="stars"'))
         ck('invalid furniture backup rejected before writes',p.evaluate('''async b=>{b=structuredClone(b);b.stores.settings.find(x=>x.key===PetRoomStore.KEY).value.version=99;b.integrity.dataHash=await HAM.DB.sha256Text(HAM.DB.stableStringify(b.stores));try{await HAM.DB.restoreBackup(b);return false}catch{return (await s.load()).state.version===1&&(await HAM.DB.get('transactions','qa-synthetic-income')).amount===1234}}''',backup))
-        p.goto(url+'/qa-room-old');p.evaluate('HAM.DB.open()');ck('rollback old code reads finance and exports room key',p.evaluate('''async()=>{const b=await HAM.DB.buildBackup();return b.appVersion==='0.2.53'&&b.stores.settings.some(x=>x.key==='petRoomRewardsV1')&&(await HAM.DB.get('transactions','qa-synthetic-income')).amount===1234}'''))
-        p.evaluate('HAM.DB.put("settings",{key:"qaSentinel",value:"rollback edited"})');old_after=p.evaluate('HAM.DB.buildBackup()');p.goto(url+'/qa-room');p.evaluate('async()=>{window.s=PetRoomStore.create(await HAM.DB.open())}');p.evaluate('b=>HAM.DB.restoreBackup(b)',old_after);ck('upgrade again retains room and old-version edits',p.evaluate('''async()=> (await s.load()).state.rooms.a.bg==='stars'&&(await HAM.DB.get('settings','qaSentinel')).value==='rollback edited' '''))
+        p.goto(url+'/qa-room-old');ck('old DB open blocked',p.evaluate("()=>HAM.DB.open().then(()=>false,e=>e.name==='VersionError')"));ck('old JSON rejects new backup',p.evaluate('b=>HAM.DB.validateBackup(b).then(()=>false,()=>true)',backup))
+        p.goto(url+'/qa-room');p.evaluate('async()=>{window.s=PetRoomStore.create(await HAM.DB.open())}');ck('reopen retains room and finance',p.evaluate('''async()=> (await s.load()).state.rooms.a.bg==='stars'&&(await HAM.DB.get('transactions','qa-synthetic-income')).amount===1234 '''))
         browser.close()
 finally:
     server.shutdown();server.server_close()
-    (ROOT/'AI_QA_0265_room_idb.json').write_text(json.dumps({'checks':checks,'environment':'real Chromium IndexedDB; actual old/new db.js; synthetic data'},ensure_ascii=False,indent=2))
+    (ROOT/'AI_QA_0266_room_idb.json').write_text(json.dumps({'checks':checks,'environment':'real Chromium IndexedDB; actual old/new db.js; synthetic data'},ensure_ascii=False,indent=2))
 print('TOTAL',len(checks))

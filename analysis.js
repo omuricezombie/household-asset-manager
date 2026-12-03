@@ -165,13 +165,16 @@
     return {month,checks,complete:checks.every(x=>x.imported),pending:checks.some(x=>!x.imported&&!x.closed),
       missing:checks.some(x=>!x.imported&&x.closed)};
   }
+  async function profileEvidence(month){return HAM.ProfileClose?.model ? await HAM.ProfileClose.model(month) : null;}
+  const validExpenseEvidence=(p,legacy)=>p?p.qualified:legacy;
+  const hasExpenseEvidence=(p,legacy)=>legacy||!!(p?.past&&p.proof);
   async function householdQualityReport(throughMonth){
     const year=String(throughMonth).slice(0,4),last=Number(String(throughMonth).slice(5,7));
     const all=await DB().getAll('transactions'),imports=await DB().getAll('cardImports');
     const today=DB().ymd(),results=[];
     for(let m=1;m<=last;m++){
       const month=year+'-'+String(m).padStart(2,'0'),tx=all.filter(t=>t.month===month);
-      const coverage=cardCoverage(month,imports,today);
+      const coverage=cardCoverage(month,imports,today),p=await profileEvidence(month);
       const unclassified=tx.filter(t=>(t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)))&&(!t.category||t.category==='未分類'));
       const income=tx.some(t=>t.kind==='income'),rent=tx.some(t=>t.kind==='expense'&&t.category==='家賃');
       const expense=tx.filter(t=>t.kind==='expense').reduce((sum,t)=>sum+effExpense(t),0)
@@ -183,10 +186,11 @@
       const books=tx.filter(t=>t.kind==='expense'&&t.category==='漫画・本').reduce((sum,t)=>sum+effExpense(t),0)
         -tx.filter(t=>t.kind==='refund'&&t.category==='漫画・本').reduce((sum,t)=>sum+refundAmount(t),0);
       const rentAmount=tx.filter(t=>t.kind==='expense'&&t.category==='家賃').reduce((sum,t)=>sum+effExpense(t),0);
-      const valid=coverage.complete&&income&&rent&&!unclassified.length;
+      const valid=p?p.qualified&&(!p.policy.required.includes('income')||income||p.proof)&&(!p.policy.required.includes('rent')||rent||p.proof):coverage.complete&&income&&rent&&!unclassified.length;
       results.push({month,coverage,unclassified:unclassified.length,income,rent,expense,remittance,refresh,rentAmount,books,
         otherExpense:expense-remittance-refresh,
-        sampleEligible:valid,transactionCount:tx.length});
+        sampleEligible:valid,transactionCount:tx.length,profile:p?{mode:p.policy.mode,proof:p.proof,covered:p.covered,blockers:p.blockers,required:p.policy.required,past:p.past}:null,
+        categories:tx.reduce((o,t)=>{if(t.kind==='expense'||t.kind==='refund'){const k=t.category||'未分類';o[k]=(o[k]||0)+(t.kind==='refund'?-refundAmount(t):effExpense(t));}return o;},{})});
     }
     return {throughMonth,rows:results,sample:results.filter(r=>r.sampleEligible)};
   }
@@ -267,19 +271,19 @@
     const current=await summary(month),previous=await summary(DB().prevMonth(month));
     const status=await DB().getMonthStatus(month);
     const today=DB().ymd(),imports=await DB().getAll('cardImports');
-    const coverage=cardCoverage(month,imports,today);
+    const coverage=cardCoverage(month,imports,today),p=await profileEvidence(month);
     const unclassified=current.transactions.filter(t=>
       (t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)))&&
       (!t.category||t.category==='未分類')).length;
     const sample=[];
     let cursor=DB().prevMonth(month);
     for(let i=0;i<12&&sample.length<3;i++){
-      const c=cardCoverage(cursor,imports,today);
+      const c=cardCoverage(cursor,imports,today),pastProfile=await profileEvidence(cursor);
       const tx=await monthTransactions(cursor);
       const unclassifiedPast=tx.some(t=>
         (t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)))&&
         (!t.category||t.category==='未分類'));
-      if(c.complete&&!unclassifiedPast&&tx.some(t=>t.kind==='expense'&&!isFullAdvance(t))){
+      if(validExpenseEvidence(pastProfile,c.complete&&!unclassifiedPast)&&hasExpenseEvidence(pastProfile,tx.some(t=>t.kind==='expense'&&!isFullAdvance(t)))){
         sample.push(await summary(cursor));
       }
       cursor=DB().prevMonth(cursor);
@@ -295,8 +299,9 @@
       .filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,4)
       .map(([category,amount])=>({category,amount,share:current.expense>0?amount/current.expense:0}));
     const assetDelta=await bankBalanceDelta(month);
-    return {month,completed:!!status?.completedAt,completedAt:status?.completedAt||null,
-      csvComplete:coverage.complete,coverage,unclassified,provisional:!coverage.complete||unclassified>0,
+    return {month,completed:p?p.completed:!!status?.completedAt,completedAt:status?.completedAt||null,
+      csvComplete:coverage.complete,coverage,unclassified,provisional:p?!p.qualified:!coverage.complete||unclassified>0,
+      profile:p?{mode:p.policy.mode,proof:p.proof,blockers:p.blockers,covered:p.covered}:null,
       income:current.income,expense:current.expense,normal:current.normal,temporary:current.temporary,
       saving:current.saving,previousExpense:previous.expense,previousSaving:previous.saving,
       previousAvailable:previous.transactions.some(t=>['income','expense','refund'].includes(t.kind)),
@@ -316,16 +321,17 @@
       sampleMonths:[],coveredToDate:false,reason:null,isCurrent:month===currentMonth};
     const imports=await DB().getAll('cardImports');
     const today=DB().ymd();
+    const p=await profileEvidence(month);out.profileMode=p?.policy.mode||null;
     const sample=[];
     let cursor=DB().prevMonth(month);
     for(let i=0;i<12&&sample.length<3;i++){
       const m=cursor;
       const tx=await monthTransactions(m);
-      const complete=cardCoverage(m,imports,today).complete;
+      const complete=cardCoverage(m,imports,today).complete,pastProfile=await profileEvidence(m);
       // Keep the existing household data-quality safeguards but do not require
       // a salary (e.g. after retirement) to compare expense patterns.
       const unclassified=tx.some(t=>t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)&&(!t.category||t.category==='未分類'));
-      if(complete&&tx.some(t=>t.kind==='expense'&&!isFullAdvance(t))&&!unclassified){
+      if(validExpenseEvidence(pastProfile,complete&&!unclassified)&&hasExpenseEvidence(pastProfile,tx.some(t=>t.kind==='expense'&&!isFullAdvance(t)))){
         const normal=tx.filter(t=>t.kind==='expense'&&!t.isTemporaryExpense)
           .reduce((v,t)=>v+effExpense(t),0)
           -tx.filter(t=>t.kind==='refund').reduce((v,t)=>v+refundAmount(t),0);
@@ -352,8 +358,8 @@
     // The forecast is a *conditional* scenario, not a full-coverage total.
     out.forecast=cur.normal+remainingAvg;
     const cc=cardCoverage(month,imports,today);
-    out.coveredToDate=cc.checks.slice(0,day<=15?1:2).every(x=>x.imported);
-    if(!out.coveredToDate)out.reason='当日までのdカード利用を含む請求CSVが未登録です。';
+    out.coveredToDate=p?.policy.mode==='manual'?false:cc.checks.slice(0,day<=15?1:2).every(x=>x.imported)&&!p?.blockers.length;
+    if(!out.coveredToDate)out.reason=p?.policy.mode==='manual'?'手入力の登録漏れは月途中に自動確認できません。':p?.blockers.length?p.blockers.join('／'):'当日までのdカード利用を含む請求CSVが未登録です。';
     return out;
   }
   async function insights(month){
@@ -378,7 +384,7 @@
         }else{
           const change=outlook.forecast-outlook.baseline;
           const comparison=change>0?`平均より約 ${formatYen(Math.round(change))} 高い`:change<0?`平均より約 ${formatYen(Math.round(-change))} 低い`:'平均とほぼ同じ';
-          out.push({tone:'neutral',text:`月末の参考試算：${estimate}（${comparison}計算）。dカード明細に未取込期間があるため、実際に平均を超えるかはまだ判断できません。`});
+          out.push({tone:'neutral',text:`月末の参考試算：${estimate}（${comparison}計算）。${outlook.profileMode==='manual'?'手入力の登録漏れは自動確認できないため':'明細の充足が未確認のため'}、実際に平均を超えるかはまだ判断できません。`});
         }
       }else if(!outlook.isCurrent){
         out.push({tone:'neutral',text:'過去月のため予測は行わず、登録済み実績を表示しています。'});

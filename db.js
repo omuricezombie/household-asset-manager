@@ -1,10 +1,11 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.65';
-  const SCHEMA_VERSION=2;
+  const APP_VERSION='0.2.66';
+  const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
+  const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
-  const DB_VERSION=1;
+  const DB_VERSION=2; // Version fence; existing stores and indexes are retained.
   const STORES=['meta','settings','accounts','assetSnapshots','transactions','cardImports','paymentPlans','pointAccounts','pointSnapshots','categoryRules','monthStatus'];
   let db=null;
 
@@ -24,8 +25,11 @@
 
   function open(){return new Promise((resolve,reject)=>{
     const r=indexedDB.open(DB_NAME,DB_VERSION);
+    let cancelled=false,upgradeError=null;
+    r.onblocked=()=>{cancelled=true;reject(new Error('旧バージョンの画面が開いています。他のタブ・アプリを閉じてから再起動してください。データは削除しないでください。'));};
     r.onupgradeneeded=e=>{
       const d=e.target.result;
+      if(cancelled){r.transaction.abort();return;}
       if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta',{keyPath:'key'});
       if(!d.objectStoreNames.contains('settings')) d.createObjectStore('settings',{keyPath:'key'});
       if(!d.objectStoreNames.contains('accounts')){const s=d.createObjectStore('accounts',{keyPath:'id'});s.createIndex('category','category');s.createIndex('active','active');}
@@ -37,8 +41,19 @@
       if(!d.objectStoreNames.contains('pointSnapshots')){const s=d.createObjectStore('pointSnapshots',{keyPath:['month','pointAccountId']});s.createIndex('month','month');s.createIndex('pointAccountId','pointAccountId');}
       if(!d.objectStoreNames.contains('categoryRules')){const s=d.createObjectStore('categoryRules',{keyPath:'id'});s.createIndex('matchType','matchType');s.createIndex('enabled','enabled');}
       if(!d.objectStoreNames.contains('monthStatus')) d.createObjectStore('monthStatus',{keyPath:'month'});
+      // Upgrade metadata in the same version-change transaction; never clear finance or reward stores.
+      const meta=r.transaction.objectStore('meta'),request=meta.get('app');
+      request.onsuccess=()=>{
+        const row=request.result;
+        if(!row)return; // Empty / historical metadata-less DB: seed handles it.
+        if(row.schemaVersion!==LEGACY_SCHEMA_VERSION&&row.schemaVersion!==SCHEMA_VERSION){
+          upgradeError=new Error(`schemaVersion ${row.schemaVersion} は未対応です。`);r.transaction.abort();return;
+        }
+        if(row.schemaVersion===LEGACY_SCHEMA_VERSION)meta.put({...row,schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,updatedAt:now()});
+      };
     };
-    r.onsuccess=()=>{db=r.result;resolve(db);};r.onerror=()=>reject(r.error);
+    r.onsuccess=()=>{const opened=r.result;if(cancelled){opened.close();return;}db=opened;opened.onversionchange=()=>{opened.close();if(db===opened)db=null;};resolve(db);};
+    r.onerror=()=>{if(!cancelled)reject(upgradeError||r.error);};
   });}
   function ensure(){if(!db)throw new Error('DB未初期化');return db;}
   function store(name,mode='readonly'){return ensure().transaction(name,mode).objectStore(name);}
@@ -59,6 +74,7 @@
         if(typeof p?.id==='string'&&typeof p.name==='string'&&p.name===p.name.trim()&&p.name.length>0&&p.name.length<=30)names.set(p.id,p.name);
       }
       const value=JSON.parse(JSON.stringify(row.value));
+      if(Number(raw?.version)>=2&&Number(value.version)>=2)value.awards=JSON.parse(JSON.stringify(raw.awards||{}));
       for(const p of [value.activePet,...(Array.isArray(value.collection)?value.collection:[])])if(p&&names.has(p.id))p.name=names.get(p.id);
       s.put({...row,value});
     }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
@@ -70,12 +86,18 @@
   function getByIndex(name,indexName,key){return reqP(store(name).index(indexName).get(key));}
 
   async function bulkPut(name,values){if(!values.length)return;const tx=ensure().transaction(name,'readwrite');const s=tx.objectStore(name);values.forEach(v=>s.put(v));await txP(tx);}
-  async function atomicChanges(puts,deletes={},advanceGuard=null){
-    const names=[...new Set([...Object.keys(puts),...Object.keys(deletes)])];
+  async function atomicChanges(puts,deletes={},advanceGuard=null,expectedStores=null){
+    const names=[...new Set([...Object.keys(puts),...Object.keys(deletes),...Object.keys(expectedStores||{})])];
     if(!names.length)return;
     for(const name of names)if(!STORES.includes(name))throw new Error('不明な保存先: '+name);
     const tx=ensure().transaction(names,'readwrite'),done=txP(tx);done.catch(()=>{});
     try{
+      if(expectedStores){
+        for(const [name,expected] of Object.entries(expectedStores)){
+          const actual=await reqP(tx.objectStore(name).getAll());
+          if(stableStringify(actual)!==stableStringify(expected))throw new Error('他の操作でデータが変更されました。画面を開き直してください。');
+        }
+      }
       if(advanceGuard){
         const current=await reqP(tx.objectStore('transactions').getAll());
         const matching=advanceImportCandidates(current,advanceGuard.rows);
@@ -87,6 +109,18 @@
       }
     }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
     await done;
+  }
+  async function householdEvidence(){
+    const names=['transactions','monthStatus','settings','cardImports','accounts','assetSnapshots','pointAccounts','pointSnapshots','paymentPlans','categoryRules'];
+    const tx=ensure().transaction(names,'readonly'),done=txP(tx);done.catch(()=>{});
+    const rows=await Promise.all(names.map(name=>reqP(tx.objectStore(name).getAll())));await done;
+    return Object.fromEntries(names.map((name,i)=>[name,rows[i]]));
+  }
+  async function commitRewardLedger(expected,owner,awards,normalizeState){
+    const row=expected.settings.find(r=>r.key==='petGameStateV1'),raw=row?.value;
+    const old=Number(raw?.version)>=2?raw:typeof normalizeState==='function'?normalizeState(raw):null;
+    if(!old||Number(old.version)<2||old.activePet?.id!==owner||old.enabled!==true)throw new Error('相棒の状態が変更されました。');
+    await atomicChanges({settings:[{...row,value:{...old,awards}}]}, {}, null, expected);
   }
   // A separate settings key survives old petGameStateV1 normalization during rollback.
   const GROWTH_PREFIX='petGrowthStageV1:';
@@ -190,7 +224,19 @@
   function registerAdvanceRepayment(row){return editTransactionAtomically(row.linkedTransactionId,(t,all)=>advanceRepaymentRevision(t,row,all));}
   async function seed(){
     const m=await get('meta','app');
-    if(!m) await put('meta',{key:'app',schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,createdAt:now(),updatedAt:now()});
+    if(!m){
+      const tx=ensure().transaction(STORES,'readwrite'),done=txP(tx);done.catch(()=>{});
+      try{
+        const rows=await Promise.all(STORES.map(name=>reqP(tx.objectStore(name).getAll())));
+        if(rows.every(r=>!r.length)){
+          const at=now(),month=currentMonth(),s=tx.objectStore('settings');
+          tx.objectStore('meta').put({key:'app',schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,createdAt:at,updatedAt:at});
+          s.put({key:'householdProfileV1',value:{version:1,policies:[{from:month,mode:'manual',required:[]}],display:{priority:['食費','日用品'],exclude:[]}}});
+          s.put({key:'householdStartV1',value:{month}});s.put({key:'cashPresets',value:[{label:'食費',category:'食費'},{label:'日用品',category:'日用品'},{label:'交通費',category:'交通費'},{label:'その他',category:'未分類'}]});
+          s.put({key:'reminderDay',value:10});tx.objectStore('accounts').put({id:'cash-wallet',name:'財布現金',category:'cash',active:true,sortOrder:20,createdAt:at});
+        }else if(!rows[0].some(r=>r.key==='app')){tx.objectStore('meta').put({key:'app',schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,createdAt:now(),updatedAt:now()});}
+      }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}await done;
+    }
     else if(m.schemaVersion!==SCHEMA_VERSION) throw new Error(`schemaVersion ${m.schemaVersion} は未対応です。`);
     if(!await get('settings','cashPresets')) await put('settings',{key:'cashPresets',value:defaultCashPresets()});
     if(!await get('settings','reminderDay')) await put('settings',{key:'reminderDay',value:10});
@@ -199,7 +245,7 @@
       {id:'stock-total',name:'株式',category:'stock',active:true,sortOrder:30,createdAt:now()},
       {id:'dc-total',name:'DC',category:'dc',active:true,sortOrder:40,createdAt:now()}
     ]);}
-    if(!(await getAll('pointAccounts')).length) await put('pointAccounts',{id:'dpoint',name:'dポイント',active:true,sortOrder:10,createdAt:now()});
+    if(!(await get('settings','householdStartV1'))&&!(await getAll('pointAccounts')).length) await put('pointAccounts',{id:'dpoint',name:'dポイント',active:true,sortOrder:10,createdAt:now()});
   }
 
   function defaultCashPresets(){return [
@@ -223,7 +269,7 @@
   async function validateBackup(p){
     if(!p||p.format!=='household-asset-manager-backup')throw new Error('バックアップ形式が違います。');
     if(p.backupFormatVersion!==1)throw new Error('backupFormatVersionが未対応です。');
-    if(p.schemaVersion!==SCHEMA_VERSION)throw new Error(`schemaVersion ${p.schemaVersion} は未対応です。`);
+    if(p.schemaVersion!==SCHEMA_VERSION&&p.schemaVersion!==LEGACY_SCHEMA_VERSION)throw new Error(`schemaVersion ${p.schemaVersion} は未対応です。`);
     for(const s of STORES) if(!Array.isArray(p.stores?.[s])) throw new Error(`${s} がありません。`);
     for(const s of STORES) if(Number(p.counts?.[s])!==p.stores[s].length) throw new Error(`${s} の件数が一致しません。`);
     const hash=await sha256Text(stableStringify(p.stores));
@@ -243,12 +289,17 @@
     for(const name of STORES){const s=tx.objectStore(name);s.clear();for(const row of storesData[name])s.put(row);}
     await txP(tx);
   }
-  async function restoreBackup(payload){await validateBackup(payload);await replaceAllStores(payload.stores);await touchMeta();}
+  async function restoreBackup(payload){
+    await validateBackup(payload);
+    const previous=payload.stores.meta.find(row=>row?.key==='app');
+    const meta={...(previous||{key:'app',createdAt:now()}),schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,updatedAt:now()};
+    await replaceAllStores({...payload.stores,meta:[...payload.stores.meta.filter(row=>row?.key!=='app'),meta]});
+  }
 
   async function latestSnapshot(accountId,upToMonth){const all=await getAllByIndex('assetSnapshots','accountId',accountId);return all.filter(x=>!upToMonth||x.month<=upToMonth).sort((a,b)=>b.month.localeCompare(a.month))[0]||null;}
   async function latestPointSnapshot(pointAccountId,upToMonth){const all=await getAllByIndex('pointSnapshots','pointAccountId',pointAccountId);return all.filter(x=>!upToMonth||x.month<=upToMonth).sort((a,b)=>b.month.localeCompare(a.month))[0]||null;}
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,householdEvidence,commitRewardLedger,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
 })(window);

@@ -524,6 +524,26 @@
         hasExpense};
     });
   }
+  // r9: configured months use the same evidence as month-end and analysis.
+  // No profile/old completed month retains legacy CSV and completion semantics.
+  async function prepareRewardEvidence(tx,imports,statuses){
+    const done=new Set(statuses.filter(x=>x.completedAt).map(x=>x.month));
+    const records=prepareMonthlyRecords(tx,imports);
+    const model=HAM.ProfileClose?.model;
+    const extra=()=>Promise.all([DB.get('settings','householdProfileV1'),...['accounts','pointAccounts','assetSnapshots','pointSnapshots'].map(k=>DB.getAll(k))]);
+    const before=model?await extra():null;
+    if(model){
+      for(const r of records){
+        const p=await model(r.month);
+        if(!p)continue;
+        r.quality=!!p.qualified;
+        if(!p.completed)done.delete(r.month);
+      }
+    }
+    const latest=await Promise.all([DB.getAll('transactions'),DB.getAll('cardImports'),DB.getAll('monthStatus')]);
+    const stale=DB.stableStringify(latest)!==DB.stableStringify([tx,imports,statuses])||(model&&DB.stableStringify(await extra())!==DB.stableStringify(before));
+    return {records,done,stale};
+  }
   function createAward(rec,past,prev){
     const items=[];
     if(past.length===3){
@@ -580,37 +600,55 @@
       const a=model.confirmed;
       body.innerHTML='<p class="pet-challenge-status">'+(model.otherPet?'他の相棒で記録済み':'月次報酬記録済み')+'</p><p>獲得済み：'+a.points.toLocaleString('ja-JP')+' pt ／ '+Math.min(100,Math.floor(Math.max(0,a.points)/5))+' コイン</p><p class="muted">追加報酬はありません。家計修正は既存の月次報酬再判定に従います。</p>';return;
     }
-    const status=!model.hasRecord?'今月の明細待ち':!model.done?'月末更新待ち':!model.quality?'明細取込・分類の確認待ち':'報酬判定待ち';
+    const status=!model.hasRecord?'今月の明細待ち':!model.done?'月末更新待ち':!model.quality?'収支登録・取込・分類の確認待ち':'報酬判定待ち';
     const rows=model.rows.map(r=>'<div class="pet-challenge-row"><strong>'+safeText(r.category)+'</strong><span>今月の入力済み '+(r.amount===null?'—':yen(r.amount))+'</span><span>節約・維持の目安 '+yen(r.target)+' 以下</span><small>比較平均 '+yen(r.average)+(r.maintainTarget===null?'':' ／ 維持 '+yen(r.maintainTarget)+' 以下')+'</small></div>').join('');
-    body.innerHTML='<p class="pet-challenge-status">'+status+'（未確定）</p><p class="muted">通常支出の入力済み金額と既存報酬の目安です。未入力・未取込の明細があるため、今月の達成判定ではありません。</p>'+(model.past.length<3?'<p>比較可能な月があと '+(3-model.past.length)+' か月必要です。家計管理を続けると目安が表示されます。</p>':rows?'<p class="muted">比較月：'+model.past.join('・')+'</p>'+rows:'<p>現在、表示できる節約目安はありません。</p>')+'<p class="muted">必要な支出は優先してください。黒字・節約の報酬は月末更新後、既存条件で確定します。新しい報酬や追加の入力はありません。</p>';
+    body.innerHTML='<p class="pet-challenge-status">'+status+'（未確定）</p><p class="muted">通常支出の入力済み金額と既存報酬の目安です。未入力・未取込の明細がある可能性があるため、今月の達成判定ではありません。</p>'+(model.past.length<3?'<p>比較可能な月があと '+(3-model.past.length)+' か月必要です。家計管理を続けると目安が表示されます。</p>':rows?'<p class="muted">比較月：'+model.past.join('・')+'</p>'+rows:'<p>現在、表示できる節約目安はありません。</p>')+'<p class="muted">必要な支出は優先してください。黒字・節約の報酬は月末更新後、既存条件で確定します。新しい報酬や追加の入力はありません。</p>';
+  }
+  async function rewardSnapshot(){
+    await saveChain;
+    const guard=await DB.householdEvidence();return {guard,tx:guard.transactions,imports:guard.cardImports,statuses:guard.monthStatus};
+  }
+  async function saveRewardLedger(guard,owner,awards,epoch){
+    if(dataReplacing||epoch!==dataEpoch||active()?.id!==owner)return false;
+    let committed=false;
+    const task=saveChain.catch(()=>{}).then(async()=>{
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==owner)return;
+      try{await DB.commitRewardLedger(guard,owner,awards,normalize);committed=true;}catch(e){console.warn('月次報酬はデータ変更のため再確認が必要です。',e);}
+      if(committed&&!dataReplacing&&epoch===dataEpoch&&active()?.id===owner)state.awards=awards;
+    });saveChain=task;await task;return committed;
   }
   async function syncRewards(){
     if(dataReplacing||!state.enabled||!active()){renderChallenge(null);return;}
     const epoch=dataEpoch;
-    const [tx,imports,statuses]=await Promise.all([DB.getAll('transactions'),DB.getAll('cardImports'),DB.getAll('monthStatus')]);
+    const {guard,tx,imports,statuses}=await rewardSnapshot();
     if(dataReplacing||epoch!==dataEpoch)return;
-    const done=new Set(statuses.filter(x=>x.completedAt).map(x=>x.month));
-    const records=prepareMonthlyRecords(tx,imports);
+    const owner=active()?.id;
+    if(!owner||!state.enabled)return;
+    const {done,records,stale}=await prepareRewardEvidence(tx,imports,statuses);
+    if(stale||dataReplacing||epoch!==dataEpoch||!state.enabled||active()?.id!==owner)return;
+    const saved=normalize(guard.settings.find(x=>x.key===KEY)?.value);
+    if(saved.activePet?.id!==owner||!saved.enabled||DB.stableStringify(saved.categories)!==DB.stableStringify(state.categories))return;
+    const updated={...saved.awards};
     let changed=false;
     for(const r of records){
-      if(r.month<active().startedMonth||!done.has(r.month)||!r.quality||state.awards[r.month])continue;
+      if(r.month<active().startedMonth||!done.has(r.month)||!r.quality||updated[r.month])continue;
       const past=records.filter(x=>x.month<r.month&&x.quality&&x.hasExpense).slice(-3);
-      const prev=state.awards[DB.prevMonth(r.month)]||null;
-      state.awards[r.month]={...createAward(r,past,prev),petId:active().id};
+      const prev=updated[DB.prevMonth(r.month)]||null;
+      updated[r.month]={...createAward(r,past,prev),petId:active().id};
       changed=true;
     }
-    if(changed)await persist();
+    if(changed){if(!await saveRewardLedger(guard,owner,updated,epoch))return;}else state.awards=updated;
     if(!dataReplacing&&epoch===dataEpoch)renderChallenge(challengeSnapshot(DB.currentMonth(),records,state.categories,state.awards,active(),done));
   }
   async function rebuildRewards(){
     const p=active();if(dataReplacing||!p)return;
     const epoch=dataEpoch;
     if(!confirm('現在の相棒に付与済みの月次報酬を再判定します。他の相棒の報酬履歴は変更しません。現在のポイントや解放項目が減る場合があります。実行しますか？'))return;
-    const [tx,imports,statuses]=await Promise.all([DB.getAll('transactions'),DB.getAll('cardImports'),DB.getAll('monthStatus')]);
+    const {guard,tx,imports,statuses}=await rewardSnapshot();
     if(dataReplacing||epoch!==dataEpoch)return;
-    const done=new Set(statuses.filter(x=>x.completedAt).map(x=>x.month));
-    const records=prepareMonthlyRecords(tx,imports);
-    const updated={...state.awards};
+    const {done,records,stale}=await prepareRewardEvidence(tx,imports,statuses);
+    if(stale||dataReplacing||epoch!==dataEpoch||active()?.id!==p.id)return;
+    const saved=normalize(guard.settings.find(x=>x.key===KEY)?.value);if(saved.activePet?.id!==p.id||!saved.enabled||DB.stableStringify(saved.categories)!==DB.stableStringify(state.categories))return;const updated={...saved.awards};
     const owned=Object.keys(updated).filter(m=>updated[m].petId===p.id).sort();
     for(const month of owned){
       const r=records.find(x=>x.month===month);
@@ -623,8 +661,7 @@
       const prev=updated[DB.prevMonth(month)]||null;
       updated[month]={...createAward(r,past,prev),earnedAt:prior.earnedAt,petId:p.id};
     }
-    state.awards=updated;
-    await persist();
+    if(!await saveRewardLedger(guard,p.id,updated,epoch))return;
     await render();
   }
   async function choosePet(type){
@@ -857,7 +894,7 @@
         if(r.bonus)titles.push('実収支プラス +'+r.bonus);
         return '<div class="pet-award-row"><strong>'+safeText(month)+'</strong><div>'+
           (titles.length?titles.join(' / '):'報酬条件に該当する分類なし')+'</div><b>+'+r.points+' pt</b></div>';
-      }).join(''):'<p class="muted">対象月の月末更新とカードCSV・分類の確認が揃うと、月1回の成果がここに記録されます。</p>';
+      }).join(''):'<p class="muted">対象月の月末更新と、設定に応じた収支登録・取込・分類の確認が揃うと、月1回の成果がここに記録されます。</p>';
     }
   }
   async function render(){
