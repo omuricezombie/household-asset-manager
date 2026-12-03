@@ -142,7 +142,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0266c1_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0266_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -158,7 +158,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0266c1.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0266.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -167,7 +167,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0266c1-qa
+          name: adult-v0266-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -182,7 +182,7 @@ jobs:
             AI_QA_0263*.json
             AI_QA_0264*.json
             AI_QA_0265*.json
-            AI_QA_0266c1*.json
+            AI_QA_0266*.json
             artifacts/analysis-stability-*-results.json
             AI_QA_analysis_anchor_r1.json
             cash_presets_qa_result.json
