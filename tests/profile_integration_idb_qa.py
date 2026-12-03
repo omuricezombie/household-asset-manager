@@ -49,8 +49,16 @@ with sync_playwright() as pw:
  month=p.evaluate("""async()=>{const d=HAM.DB,m=d.prevMonth(d.currentMonth()),r=await d.get('settings','householdProfileV1');r.value.policies=[{from:m,mode:'manual',required:[]}];await d.put('settings',r);await d.put('transactions',{id:'qa-profile-expense',date:m+'-03',month:m,kind:'expense',amount:3200,category:'日用品',paymentMethod:'cash',sourceType:'manual'});return m;}""")
  ck('unconfirmed historical manual month',p.evaluate("async m=>{const x=await HAM.ProfileClose.model(m);return !x.qualified&&!x.completed}",month))
  p.locator('#globalMonth').fill(month);p.locator('#globalMonth').dispatch_event('change');p.locator('#manageNav').click();p.locator('#manageMenu [data-nav=monthend]').click();p.locator('#r7ConfirmRecords').wait_for(state='visible');p.locator('#r7ConfirmRecords').click()
- p.wait_for_function("async m=>(await HAM.ProfileClose.model(m)).qualified",arg=month)
- p.locator('#completeMonthButton').click();p.wait_for_function("async m=>(await HAM.ProfileClose.model(m)).completed",arg=month)
+ # Evaluate and await each asynchronous predicate before deciding whether to stop polling.
+ def wait_model(pg,m,field):
+  for _ in range(120):
+   if pg.evaluate("async ([m,f])=>Boolean((await HAM.ProfileClose.model(m))[f])",[m,field]):return
+   pg.wait_for_timeout(100)
+  print('MODEL TIMEOUT',field,pg.evaluate('m=>HAM.ProfileClose.model(m)',m),flush=True)
+  print('MONTH STATUS',pg.evaluate('m=>HAM.DB.getMonthStatus(m)',m),flush=True)
+  raise AssertionError('month-end model did not reach '+field)
+ wait_model(p,month,'qualified')
+ p.locator('#completeMonthButton').click();wait_model(p,month,'completed')
  ck('actual month-end confirmation and completion',p.evaluate("async m=>{const x=await HAM.ProfileClose.model(m);return x.proof&&x.completed&&x.qualified}",month))
  saved=p.evaluate('m=>HAM.DB.getMonthStatus(m)',month)
  p.reload();p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('proof survives real reload',p.evaluate('async m=>(await HAM.ProfileClose.model(m)).completed',month))
