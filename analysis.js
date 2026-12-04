@@ -201,13 +201,14 @@
   async function profileEvidence(month){return HAM.ProfileClose?.model ? await HAM.ProfileClose.model(month) : null;}
   const validExpenseEvidence=(p,legacy)=>p?p.qualified:legacy;
   const hasExpenseEvidence=(p,legacy)=>legacy||!!(p?.past&&p.proof);
-  async function householdQualityReport(throughMonth){
+  async function householdQualityReport(throughMonth,profileModels=null){
     const year=String(throughMonth).slice(0,4),last=Number(String(throughMonth).slice(5,7));
     const all=await DB().getAll('transactions'),imports=await DB().getAll('cardImports');
     const today=DB().ymd(),results=[];
     for(let m=1;m<=last;m++){
       const month=year+'-'+String(m).padStart(2,'0'),tx=all.filter(t=>t.month===month);
       const coverage=cardCoverage(month,imports,today),p=await profileEvidence(month);
+      if(profileModels)profileModels.set(month,p);
       const unclassified=tx.filter(t=>(t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)))&&(!t.category||t.category==='未分類'));
       const income=tx.some(t=>t.kind==='income'),rent=tx.some(t=>t.kind==='expense'&&t.category==='家賃');
       const expense=tx.filter(t=>t.kind==='expense').reduce((sum,t)=>sum+effExpense(t),0)
@@ -226,6 +227,29 @@
         categories:tx.reduce((o,t)=>{if(t.kind==='expense'||t.kind==='refund'){const k=t.category||'未分類';o[k]=(o[k]||0)+(t.kind==='refund'?-refundAmount(t):effExpense(t));}return o;},{})});
     }
     return {throughMonth,rows:results,sample:results.filter(r=>r.sampleEligible)};
+  }
+  // Display-only savings analysis: use the existing summary and confirmation paths.
+  function savingsTrendFromSummaries(sums,models,statuses,imports,current,today){
+    const statusMap=new Map(statuses.map(s=>[s.month,s]));
+    return sums.map(s=>{
+      const month=s.month,tx=s.transactions||[],p=models.get(month),past=month<current;
+      const proof=past&&p?.proof===true;
+      const incomeKnown=proof||tx.some(t=>t.kind==='income'&&Number(t.amount)>0);
+      const expenseKnown=proof||tx.some(t=>(t.kind==='expense'&&effExpense(t)>0)||(t.kind==='refund'&&refundAmount(t)>0));
+      const unclassified=tx.some(t=>(t.kind==='refund'||(t.kind==='expense'&&!t.isOtherPersonExpense&&!isFullAdvance(t)))&&(!t.category||t.category==='未分類'));
+      const legacyConfirmed=!!statusMap.get(month)?.completedAt&&cardCoverage(month,imports,today).complete&&tx.some(t=>t.kind==='expense'&&t.category==='家賃'&&effExpense(t)>0)&&!unclassified;
+      const confirmed=past&&incomeKnown&&expenseKnown&&(p?p.completed===true&&p.qualified===true:legacyConfirmed);
+      const hasValues=incomeKnown&&expenseKnown;
+      const state=!incomeKnown&&!expenseKnown?'missing':!past?'current':confirmed?'confirmed':hasValues?'provisional':'partial';
+      return {month,state,confirmed,income:incomeKnown?s.income:null,expense:expenseKnown?s.expense:null,
+        normal:expenseKnown?s.normal:null,temporary:expenseKnown?s.temporary:null,
+        saving:hasValues?s.saving:null,rate:hasValues&&s.income>0?s.saving/s.income*100:null};
+    });
+  }
+  async function savingsTrend(sums,profileModels=new Map()){
+    const [statuses,imports]=await Promise.all([DB().getAll('monthStatus'),DB().getAll('cardImports')]);
+    for(const s of sums)if(!profileModels.has(s.month))profileModels.set(s.month,await profileEvidence(s.month));
+    return savingsTrendFromSummaries(sums,profileModels,statuses,imports,DB().currentMonth(),DB().ymd());
   }
   function livingExpenseAnalysis(report){
     const sample=report.sample||[],size=sample.length;
@@ -483,5 +507,5 @@
   function formatYen(n){return new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(num(n));}
   function formatSigned(n){const v=num(n);return `${v>0?'+':''}${formatYen(v)}`;}
 
-  HAM.Analysis={assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
+  HAM.Analysis={savingsTrendFromSummaries,savingsTrend,assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
 })(window);

@@ -158,7 +158,15 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0270c1-approved"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0269-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0270c1_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.70 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0270-stable"
+          git archive 4c8f4b9b3ed79b7d7c244c00bf7d32a334717010 | tar -x -C "$RUNNER_TEMP/ham-v0270-stable"
+          cd "$RUNNER_TEMP/ham-v0270-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0269-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0270_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
+      - run: node tests/savings_trend_model_qa.cjs
       - run: node tests/asset_trend_model_qa.cjs
       - run: node tests/pet_bond_carry_model_qa.cjs
       - run: node tests/sw_cache_priority_qa.cjs
@@ -170,6 +178,7 @@ jobs:
           python tests/bond_human_browser_qa.py artifacts/household_bond_human_qa.html
       - run: node tests/profile_rollback_fence_mock.cjs
       - run: python tests/asset_trend_idb_qa.py
+      - run: python tests/savings_trend_idb_qa.py
       - run: python tests/classification_idb_qa.py
       - run: python tests/pet_bond_idb_qa.py
       - run: python tests/pet_bond_carry_idb_qa.py
@@ -203,7 +212,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0270_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0271c1_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -219,7 +228,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0270.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0271c1.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -228,7 +237,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0270-qa
+          name: adult-v0271c1-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -251,6 +260,8 @@ jobs:
             AI_QA_0269*.json
             AI_QA_0270c1*.json
             AI_QA_0270*.json
+            AI_QA_0271c1*.json
+            artifacts/savings_trend_idb_result.json
             artifacts/asset_trend_idb_result.json
             artifacts/pet_bond_carry_idb_result.json
             artifacts/pet_bond_idb_result.json
