@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0272">
-  <link rel="stylesheet" href="pet-game.css?v=0272">
-  <link rel="stylesheet" href="pet-hq.css?v=0272">
-  <link rel="stylesheet" href="pet-brush.css?v=0272">
-  <link rel="stylesheet" href="pet-ball.css?v=0272">
-  <link rel="stylesheet" href="pet-sleep.css?v=0272">
-  <link rel="stylesheet" href="pet-teen.css?v=0272">
-  <link rel="stylesheet" href="pet-adult-animal.css?v=0272">
-  <link rel="stylesheet" href="pet-adult-four.css?v=0272">
-  <link rel="stylesheet" href="pet-room.css?v=0272">
+  <link rel="stylesheet" href="styles.css?v=0273">
+  <link rel="stylesheet" href="pet-game.css?v=0273">
+  <link rel="stylesheet" href="pet-hq.css?v=0273">
+  <link rel="stylesheet" href="pet-brush.css?v=0273">
+  <link rel="stylesheet" href="pet-ball.css?v=0273">
+  <link rel="stylesheet" href="pet-sleep.css?v=0273">
+  <link rel="stylesheet" href="pet-teen.css?v=0273">
+  <link rel="stylesheet" href="pet-adult-animal.css?v=0273">
+  <link rel="stylesheet" href="pet-adult-four.css?v=0273">
+  <link rel="stylesheet" href="pet-room.css?v=0273">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.72</p>
+      <p class="sub">v0.2.73</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -200,7 +200,15 @@
     </section>
 
     <section class="screen" data-screen="history">
+      <div class="analysis-mode-bar" id="analysisModeBar" data-history-swipe><div class="analysis-mode-switch" role="group" aria-label="分析表示モード"><button type="button" id="analysisModeNormal" aria-pressed="true">通常</button><button type="button" id="analysisModeSimple" aria-pressed="false">シンプル</button></div><p id="analysisModeNote" class="muted">設定した表示項目を表示します。</p></div>
+
       <p class="history-swipe-hint muted" data-history-swipe>分析画面を左右にスワイプして月を切替（横スクロールする表を除く）</p>
+      <div id="analysisSimpleContent" class="hidden">
+        <div class="card" data-history-swipe><h2 id="simpleMonthTitle">選択月の家計</h2><div id="simpleCashflow"></div></div>
+        <div class="card" data-history-swipe><h2>生活費・目標</h2><div id="simpleLiving"></div></div>
+        <div class="card" data-history-swipe><h2>総資産・流動資産</h2><div id="simpleAssets"></div></div>
+        <div class="card" data-history-swipe><h2>前年同期間比較</h2><div id="simpleYear"></div></div>
+      </div>
       <h3 class="analysis-group-heading" data-history-swipe>家計の全体像</h3>
 <div class="card" data-history-swipe>
         <h2>収入・支出の推移（6か月）</h2>
@@ -512,10 +520,10 @@
 
   <nav class="bottom-nav" aria-label="メイン">
     <button class="active" data-nav="home" aria-current="page">ホーム</button>
+    <button id="petNav" data-nav="pet" class="hidden">相棒</button>
     <button data-nav="input">入力</button>
     <button data-nav="history">分析</button>
     <button data-nav="correction">修正</button>
-    <button id="petNav" data-nav="pet" class="hidden">相棒</button>
     <button type="button" id="manageNav" aria-label="管理メニュー" aria-haspopup="dialog" aria-controls="manageMenu" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2 .4.7 2.4 2 .9 2.2-1.1 1.5 1.5-1.1 2.2.9 2 2.4.7.4 2-.4 2-2.4.7-.9 2 1.1 2.2-1.5 1.5-2.2-1.1-2 .9-.7 2.4-2 .4-2-.4-.7-2.4-2-.9-2.2 1.1-1.5-1.5 1.1-2.2-.9-2-2.4-.7-.4-2 .4-2 2.4-.7.9-2-1.1-2.2 1.5-1.5 2.2 1.1 2-.9.7-2.4z" transform="translate(1 0) scale(.92)"/><circle cx="12" cy="12" r="3"/></svg></button>
   </nav>
   <dialog id="manageMenu" aria-labelledby="manageMenuTitle">
@@ -571,22 +579,22 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=0272"></script>
-  <script src="dcard-import.js?v=0272"></script>
-  <script src="analysis.js?v=0272"></script>
-  <script src="pet-art.js?v=0272"></script>
-  <script src="pet-illustration.js?v=0272"></script>
-  <script src="sleep-controller.js?v=0272"></script>
-  <script src="teen-art-data.js?v=0272"></script>
-  <script src="pet-teen.js?v=0272"></script>
-  <script src="adult-animal-art-data.js?v=0272"></script>
-  <script src="pet-adult-animal.js?v=0272"></script>
-  <script src="adult-four-art-data.js?v=0272"></script>
-  <script src="pet-adult-four-core.js?v=0272"></script>
-  <script src="pet-adult-four.js?v=0272"></script>
-  <script src="pet-game.js?v=0272"></script>
-  <script src="pet-room-store.js?v=0272"></script>
-  <script src="pet-room.js?v=0272"></script>
-  <script src="app.js?v=0272"></script>
+    <script src="db.js?v=0273"></script>
+  <script src="dcard-import.js?v=0273"></script>
+  <script src="analysis.js?v=0273"></script>
+  <script src="pet-art.js?v=0273"></script>
+  <script src="pet-illustration.js?v=0273"></script>
+  <script src="sleep-controller.js?v=0273"></script>
+  <script src="teen-art-data.js?v=0273"></script>
+  <script src="pet-teen.js?v=0273"></script>
+  <script src="adult-animal-art-data.js?v=0273"></script>
+  <script src="pet-adult-animal.js?v=0273"></script>
+  <script src="adult-four-art-data.js?v=0273"></script>
+  <script src="pet-adult-four-core.js?v=0273"></script>
+  <script src="pet-adult-four.js?v=0273"></script>
+  <script src="pet-game.js?v=0273"></script>
+  <script src="pet-room-store.js?v=0273"></script>
+  <script src="pet-room.js?v=0273"></script>
+  <script src="app.js?v=0273"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* Actual v0.2.72 db.js callbacks in a controlled versionchange test double; not a browser IDB test. */
+/* Actual v0.2.73 db.js callbacks in a controlled versionchange test double; not a browser IDB test. */
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),{webcrypto}=require('node:crypto');
 const stores=['meta','settings','accounts','assetSnapshots','transactions','cardImports','paymentPlans','pointAccounts','pointSnapshots','categoryRules','monthStatus'];
 const oldSource=process.env.QA_STABLE_DB?fs.readFileSync(process.env.QA_STABLE_DB,'utf8'):require('child_process').execFileSync('git',['show','29b3fdfc304ef22b68e16fa06c5986563a5574ee:db.js'],{encoding:'utf8'});
