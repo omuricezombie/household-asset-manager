@@ -538,5 +538,5 @@
   function formatYen(n){return new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(num(n));}
   function formatSigned(n){const v=num(n);return `${v>0?'+':''}${formatYen(v)}`;}
 
-  HAM.Analysis={yearComparisonFromTrends,confirmedYearComparison,savingsTrendFromSummaries,savingsTrend,assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
+  HAM.Analysis={cashflowSummary,yearComparisonFromTrends,confirmedYearComparison,savingsTrendFromSummaries,savingsTrend,assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
 })(window);
