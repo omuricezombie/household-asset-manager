@@ -8,7 +8,7 @@ def ck(n,v):
  checks.append(n);print('PASS',n,flush=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN'),args=['--no-sandbox']);c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1);p=c.new_page();p.set_default_timeout(8000);p.on('pageerror',lambda e:errors.append(str(e)))
- p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0270c1_cash_presets_qa.html')).read_text(),wait_until='domcontentloaded');p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('boot version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.70-candidate.1')
+ p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0270_cash_presets_qa.html')).read_text(),wait_until='domcontentloaded');p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('boot version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.70')
  def saved():return p.evaluate("async()=>(await HAM.DB.get('settings','cashPresets')).value")
  def data():return p.evaluate("async()=>JSON.stringify(await Promise.all(['transactions','assetSnapshots','pointSnapshots','monthStatus','accounts'].map(s=>HAM.DB.getAll(s))))")
  def chips():return p.locator('#cashPresets button').all_text_contents()

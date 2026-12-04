@@ -22,15 +22,15 @@ s=s.replace("['pet-art.js','pet-illustration.js'", "['analysis.js','pet-art.js',
 s=s.replace("includes(\"300\")", "includes(\"320\")")
 exec(s)
 # Add a separate fixture-only toolbar. No test controls in actual source.
-html=html.replace('<p class="sub">v0.2.70-candidate.1</p>','<p class="sub">v0.2.70-candidate.1｜統合確認</p>')
+html=html.replace('<p class="sub">v0.2.70</p>','<p class="sub">v0.2.70｜統合確認</p>')
 html=html.replace('</body>', '''<script>
 document.querySelector('#globalMonth').value='2026-11';document.querySelector('#globalMonth').disabled=true;for(const n of document.querySelectorAll('[data-nav]'))n.classList.toggle('active',n.dataset.nav==='pet');
-const banner=document.createElement('section');banner.className='card';banner.style.cssText='margin:12px;padding:12px;';banner.innerHTML=`<strong>月次節約チャレンジ v0.2.70-candidate.1（試験専用）</strong><p class="muted">架空データ・2026年11月。選択すると試験状態を切り替えます。実データ・本番保存には接続しません。</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button data-scenario="progress">月途中</button><button data-scenario="pending">明細待ち</button><button data-scenario="final">月末確定</button><button data-scenario="insufficient">比較不足</button><button data-scenario="empty">今月未入力</button><button id="forceRoomError">保存エラー試験</button></div><p id="scenarioNote" class="muted"></p><button id="jumpChallenge">チャレンジへ移動</button>`;
+const banner=document.createElement('section');banner.className='card';banner.style.cssText='margin:12px;padding:12px;';banner.innerHTML=`<strong>月次節約チャレンジ v0.2.70（試験専用）</strong><p class="muted">架空データ・2026年11月。選択すると試験状態を切り替えます。実データ・本番保存には接続しません。</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button data-scenario="progress">月途中</button><button data-scenario="pending">明細待ち</button><button data-scenario="final">月末確定</button><button data-scenario="insufficient">比較不足</button><button data-scenario="empty">今月未入力</button><button id="forceRoomError">保存エラー試験</button></div><p id="scenarioNote" class="muted"></p><button id="jumpChallenge">チャレンジへ移動</button>`;
 document.querySelector('[data-screen="pet"]').prepend(banner);
 window.setScenario=async name=>{scenario=name;await qa.replace(challengeSeed(),qa.stored());document.querySelector('#petChallenge').open=true;document.querySelector('#scenarioNote').textContent='試験状態：'+name;};
 for(const b of banner.querySelectorAll('[data-scenario]'))b.onclick=()=>void setScenario(b.dataset.scenario);
 document.querySelector('#jumpChallenge').onclick=()=>{const e=document.querySelector('#petChallenge');e.open=true;e.scrollIntoView({block:'center'});};
 document.querySelector('#forceRoomError').onclick=()=>{document.querySelector('#furnitureQa').open=true;qa.fail();const e=document.querySelector('#furnBg');e.value=e.value==='dusk'?'lake':'dusk';e.dispatchEvent(new Event('change'));document.querySelector('#furnSaveStatus').scrollIntoView({block:'center'});};
 </script></body>''')
-(r/'monthly_challenge_v0270c1.html').write_text(html)
+(r/'monthly_challenge_v0270.html').write_text(html)
 print('preview bytes',len(html.encode()))
