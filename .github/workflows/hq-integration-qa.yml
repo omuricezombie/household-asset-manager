@@ -221,6 +221,13 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0274-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0273-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0274_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.75-candidate.1 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0275c1-approved"
+          git archive 5916b86b5dc167d0d81cd84d0e4e54abb1354cba | tar -x -C "$RUNNER_TEMP/ham-v0275c1-approved"
+          cd "$RUNNER_TEMP/ham-v0275c1-approved"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0274-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0275c1_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: node tests/yari_cash_model_qa.cjs
       - run: node tests/yari_model_qa.cjs
@@ -277,7 +284,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0275c1_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0275_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -293,7 +300,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0275c1.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0275.html
       - run: python tests/qa_advance_r1.py
       - name: Advance purpose r3 standalone regression
         run: |
@@ -306,7 +313,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0275c1-qa
+          name: adult-v0275-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -339,6 +346,7 @@ jobs:
             AI_QA_0274c2*.json
             AI_QA_0274*.json
             AI_QA_0275c1*.json
+            AI_QA_0275*.json
             artifacts/yari_idb_qa.json
             artifacts/advance_purpose_idb.json
             qa_purpose.json
