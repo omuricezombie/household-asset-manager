@@ -13,7 +13,7 @@ with sync_playwright() as pw:
   if reject[0]:d.dismiss()
   else:d.accept()
  p.on('dialog',dialog)
- p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0270_manage_menu_qa.html')).read_text(),wait_until='domcontentloaded');p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');
+ p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0271_manage_menu_qa.html')).read_text(),wait_until='domcontentloaded');p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');
  def active(k):return p.locator('[data-screen='+k+'].active').count()==1
  def wait(k):p.locator('[data-screen='+k+'].active').wait_for(state='visible')
  def opened():return p.locator('#manageMenu').evaluate('e=>e.open')
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
  def go(k):p.locator('.bottom-nav [data-nav='+k+']').click();wait(k)
  def back(k):p.evaluate('history.back()');wait(k);shut()
  def snapshot():return p.evaluate("async()=>JSON.stringify(await Promise.all(['transactions','assetSnapshots','pointSnapshots','monthStatus','accounts'].map(async x=>(await HAM.DB.getAll(x)).map(v=>{if(x==='monthStatus')delete v.updatedAt;return v}))))")
- before=snapshot();ck('boot version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.70');ck('five visible buttons while pet OFF',p.locator('.bottom-nav button:visible').count()==5)
+ before=snapshot();ck('boot version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.71');ck('five visible buttons while pet OFF',p.locator('.bottom-nav button:visible').count()==5)
  ck('five columns OFF',p.locator('.bottom-nav').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==5)
  ck('14 px navigation text',p.locator('[data-nav=home]').evaluate('e=>getComputedStyle(e).fontSize')=='14px')
  ck('monthend and data only in sheet',p.locator('.bottom-nav [data-nav=monthend],.bottom-nav [data-nav=data]').count()==0)
