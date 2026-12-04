@@ -73,6 +73,39 @@
   }
 
 
+  // Historical evidence only; no writes or changes to assetSummary.
+  function assetTrendFromEvidence(months,accounts,snapshots,currentMonth){
+    const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+    const validValue=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+    const accountMap=new Map(accounts.map(a=>[a.id,a]));
+    const byId=new Map();
+    for(const s of snapshots){if(!validMonth(s.month)||typeof s.accountId!=='string')continue;if(!byId.has(s.accountId))byId.set(s.accountId,[]);byId.get(s.accountId).push(s);}
+    for(const [id,items] of byId){items.sort((a,b)=>a.month.localeCompare(b.month));if(!accountMap.has(id))accountMap.set(id,{id,name:'登録情報のない資産',category:'unknown',active:false});}
+    const cats=['bank','cash','stock','dc','other'];
+    const aggregate=(items,eligible)=>({value:eligible&&items.length&&items.every(r=>r.status==='confirmed')?items.reduce((s,r)=>s+r.value,0):null,known:items.filter(r=>r.status==='confirmed').reduce((s,r)=>s+r.value,0),count:items.filter(r=>r.status==='confirmed').length,expected:items.length});
+    return months.map(month=>{
+      const rows=[];
+      for(const a of accountMap.values()){
+        const items=byId.get(a.id)||[],prior=items.filter(s=>s.month<=month),exact=prior.find(s=>s.month===month),last=prior.at(-1);
+        const created=String(a.createdAt||'').slice(0,7);
+        // Preserve all earlier snapshots even if the account is now inactive.
+        // Without a closing date, later missing values remain unknown, never zero.
+        if(!prior.length&&(a.active===false||(validMonth(created)&&created>month)))continue;
+        const category=cats.includes(a.category)?a.category:'unknown';
+        const status=exact?.confirmed===true&&validValue(exact.value)?'confirmed':exact?'unconfirmed':last?'carried':'missing';
+        rows.push({id:a.id,name:a.name||'名称未登録',category,active:a.active!==false,status,value:last&&validValue(last.value)?last.value:null,sourceMonth:last?.month||null});
+      }
+      const past=validMonth(month)&&month<currentMonth;
+      const total=aggregate(rows,past),liquid=aggregate(rows.filter(r=>['bank','cash'].includes(r.category)),past&&!rows.some(r=>r.category==='unknown'));
+      const composition=['bank','cash','stock','dc','other','unknown'].map(category=>({category,...aggregate(rows.filter(r=>r.category===category),past)})).filter(x=>x.expected);
+      return {month,past,rows,total,liquid,composition};
+    });
+  }
+  async function confirmedAssetTrend(months){
+    const evidence=await DB().assetTrendEvidence();
+    return assetTrendFromEvidence(months,evidence.accounts,evidence.assetSnapshots,DB().currentMonth());
+  }
+
   // Home-only, read-only reference balances. Never modify stored snapshots or
   // use these estimates as historical balances or actual bank-to-bank comparisons.
   function receivedIncome(t,month,today){
@@ -450,5 +483,5 @@
   function formatYen(n){return new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(num(n));}
   function formatSigned(n){const v=num(n);return `${v>0?'+':''}${formatYen(v)}`;}
 
-  HAM.Analysis={monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
+  HAM.Analysis={assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
 })(window);

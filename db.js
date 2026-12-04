@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.69';
+  const APP_VERSION='0.2.70';
   const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
   const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
@@ -115,6 +115,13 @@
     const tx=ensure().transaction(names,'readonly'),done=txP(tx);done.catch(()=>{});
     const rows=await Promise.all(names.map(name=>reqP(tx.objectStore(name).getAll())));await done;
     return Object.fromEntries(names.map((name,i)=>[name,rows[i]]));
+  }
+  // Asset analysis needs a coherent readonly view of only these two stores.
+  async function assetTrendEvidence(){
+    const names=['accounts','assetSnapshots'];
+    const tx=ensure().transaction(names,'readonly'),done=txP(tx);done.catch(()=>{});
+    const rows=await Promise.all(names.map(name=>reqP(tx.objectStore(name).getAll())));await done;
+    return {accounts:rows[0],assetSnapshots:rows[1]};
   }
   async function commitRewardLedger(expected,owner,awards,normalizeState){
     const row=expected.settings.find(r=>r.key==='petGameStateV1'),raw=row?.value;
@@ -301,5 +308,5 @@
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,householdEvidence,commitRewardLedger,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,householdEvidence,assetTrendEvidence,commitRewardLedger,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
 })(window);
