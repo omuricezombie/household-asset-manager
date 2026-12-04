@@ -20,12 +20,15 @@
   const sample=rows.filter(x=>x.date.slice(0,7)===month&&x.date<=until);
   const official=formal.filter(x=>x.sourceType==='dcard_csv'&&['expense','refund'].includes(x.kind)&&x.date?.slice(0,7)===month&&x.date<=until);
   const officialAmount=x=>x.kind==='refund'?-Number(x.amount||0):effExpense(x);
-  const chosen=covered?official:sample, value=covered?officialAmount:x=>x.amount;
+  // Only ordinary, recorded cash purchases are added. Never copy them into provisional storage.
+  const cash=formal.filter(x=>x.sourceType==='manual'&&x.paymentMethod==='cash'&&x.kind==='expense'&&x.date?.slice(0,7)===month&&x.date<=until&&!x.isTemporaryExpense&&!x.isOtherPersonExpense&&x.ownShare==null&&!Number(x.advanceShare)&&!x.advanceRecordId&&!x.linkedCsvTransactionId&&effExpense(x)>0);
+  const chosen=[...(covered?official:sample).map(x=>({date:x.date,category:x.category,value:covered?officialAmount(x):x.amount})),...cash.map(x=>({date:x.date,category:x.category,value:effExpense(x)}))];
+  const value=x=>x.value;
   const tally=xs=>xs.reduce((s,x)=>s+value(x),0);
   const categories={};for(const x of chosen){const c=x.category||'未分類';categories[c]=(categories[c]||0)+value(x);}
   const start=new Date(today+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-6);const weekStart=start.toISOString().slice(0,10);
   const current=month===today.slice(0,7);
-  return {covered,current,count:chosen.length,total:chosen.length||covered?tally(chosen):null,today:current?tally(chosen.filter(x=>x.date===today)):null,todayCount:current?chosen.filter(x=>x.date===today).length:0,week:current?tally(chosen.filter(x=>x.date>=weekStart)):null,weekCount:current?chosen.filter(x=>x.date>=weekStart).length:0,categories,officialTotal:official.reduce((s,x)=>s+officialAmount(x),0),officialCount:official.length,sampleCount:sample.length,source:covered?'csv':'receipt'};
+  return {covered,current,count:chosen.length,total:chosen.length||covered?tally(chosen):null,today:current?tally(chosen.filter(x=>x.date===today)):null,todayCount:current?chosen.filter(x=>x.date===today).length:0,week:current?tally(chosen.filter(x=>x.date>=weekStart)):null,weekCount:current?chosen.filter(x=>x.date>=weekStart).length:0,categories,officialTotal:official.reduce((s,x)=>s+officialAmount(x),0),officialCount:official.length,sampleCount:sample.length,sampleTotal:sample.reduce((s,x)=>s+x.amount,0),cashCount:cash.length,cashTotal:cash.reduce((s,x)=>s+effExpense(x),0),source:covered?'csv':'receipt'};
  }
  // Presentation-only grouping. No reclassification of formal or provisional records.
  const focusGroups=[{label:'食費',categories:['食費']},{label:'日用品',categories:['日用品']},{label:'趣味・娯楽・交際',categories:['趣味費','娯楽費','漫画・本','リフレッシュ費','貸本','交際費']}];

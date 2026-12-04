@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0274c1">
-  <link rel="stylesheet" href="pet-game.css?v=0274c1">
-  <link rel="stylesheet" href="pet-hq.css?v=0274c1">
-  <link rel="stylesheet" href="pet-brush.css?v=0274c1">
-  <link rel="stylesheet" href="pet-ball.css?v=0274c1">
-  <link rel="stylesheet" href="pet-sleep.css?v=0274c1">
-  <link rel="stylesheet" href="pet-teen.css?v=0274c1">
-  <link rel="stylesheet" href="pet-adult-animal.css?v=0274c1">
-  <link rel="stylesheet" href="pet-adult-four.css?v=0274c1">
-  <link rel="stylesheet" href="pet-room.css?v=0274c1">
+  <link rel="stylesheet" href="styles.css?v=0274c2">
+  <link rel="stylesheet" href="pet-game.css?v=0274c2">
+  <link rel="stylesheet" href="pet-hq.css?v=0274c2">
+  <link rel="stylesheet" href="pet-brush.css?v=0274c2">
+  <link rel="stylesheet" href="pet-ball.css?v=0274c2">
+  <link rel="stylesheet" href="pet-sleep.css?v=0274c2">
+  <link rel="stylesheet" href="pet-teen.css?v=0274c2">
+  <link rel="stylesheet" href="pet-adult-animal.css?v=0274c2">
+  <link rel="stylesheet" href="pet-adult-four.css?v=0274c2">
+  <link rel="stylesheet" href="pet-room.css?v=0274c2">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.74-candidate.1</p>
+      <p class="sub">v0.2.74-candidate.2</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -33,16 +33,16 @@
     <section class="screen active" data-screen="home">
       <div id="homeAlerts"></div>
 <div class="card hidden" id="yariCard" aria-label="仮やりくり速報">
- <div class="section-title-row"><h2>やりくり速報</h2><span class="badge" id="yariSource">撮影分の概算</span></div>
- <p class="muted yari-intro">dカード利用分の参考記録です。分類の確認・修正は不要です。</p>
+ <div class="section-title-row"><h2>やりくり速報</h2><span class="badge" id="yariSource">カード仮＋現金</span></div>
+ <p class="muted yari-intro">dカードの仮記録と登録済みの現金通常支出を集計します。仮記録の分類確認・修正は不要です。</p>
  <div class="metric-grid yari-metrics" id="yariMetrics"></div>
  <div id="yariFocus" class="yari-focus"><strong id="yariFocusTitle">今月の注目費目</strong><div id="yariBreakdown"></div><p class="muted yari-focus-note">日々の買い物で意識しやすい費目だけ表示。未分類などは上の合計に含みます。</p></div>
  <p id="yariCoverage" class="muted"></p>
  <div class="button-grid two" id="yariActions"><button type="button" id="yariCapture" disabled>レシート撮影（準備中）</button><button type="button" id="yariManual">金額だけ入力</button></div>
- <form id="yariManualPanel" class="yari-panel hidden"><div class="section-title-row"><strong>金額だけ入力</strong><button type="button" id="yariManualClose" class="text-btn">閉じる</button></div><label>金額（円）<input id="yariAmount" type="number" inputmode="numeric" min="1" max="99999999" step="1" placeholder="例：500" required></label><label>仮分類（任意）<select id="yariCategory"></select></label><button type="submit" class="primary sticky-action">仮保存</button></form>
+ <form id="yariManualPanel" class="yari-panel hidden"><div class="section-title-row"><strong>dカード利用額だけ入力</strong><button type="button" id="yariManualClose" class="text-btn">閉じる</button></div><label>金額（円）<input id="yariAmount" type="number" inputmode="numeric" min="1" max="99999999" step="1" placeholder="例：500" required></label><label>仮分類（任意）<select id="yariCategory"></select></label><button type="submit" class="primary sticky-action">仮保存</button></form>
  <div class="yari-status" role="status" id="yariStatus"></div><button type="button" id="yariUndo" class="text-btn hidden">直前の仮記録を取り消す</button>
  <details id="yariDetails"><summary>撮影記録・取り消し</summary><div id="yariRecent"></div></details>
- <p class="muted yari-foot">撮影漏れ・読取誤差あり。正式な収支・資産・月末確認・育成には反映しません。現金等は従来どおり記録してください。</p>
+ <p class="muted yari-foot">dカードの仮記録には撮影漏れ・読取誤差があります。仮記録は正式な収支・資産・月末確認・育成に反映しません。現金通常支出は正式入力から自動反映するため再入力不要です。</p>
 </div>
 
       <div class="card">
@@ -592,25 +592,25 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=0274c1"></script>
-  <script src="dcard-import.js?v=0274c1"></script>
-  <script src="analysis.js?v=0274c1"></script>
-  <script src="pet-art.js?v=0274c1"></script>
-  <script src="pet-illustration.js?v=0274c1"></script>
-  <script src="sleep-controller.js?v=0274c1"></script>
-  <script src="teen-art-data.js?v=0274c1"></script>
-  <script src="pet-teen.js?v=0274c1"></script>
-  <script src="adult-animal-art-data.js?v=0274c1"></script>
-  <script src="pet-adult-animal.js?v=0274c1"></script>
-  <script src="adult-four-art-data.js?v=0274c1"></script>
-  <script src="pet-adult-four-core.js?v=0274c1"></script>
-  <script src="pet-adult-four.js?v=0274c1"></script>
-  <script src="pet-game.js?v=0274c1"></script>
-  <script src="pet-room-store.js?v=0274c1"></script>
-  <script src="pet-room.js?v=0274c1"></script>
-  <script src="yari-model.js?v=0274c1"></script>
-  <script src="yari-store.js?v=0274c1"></script>
-  <script src="yari-card.js?v=0274c1"></script>
-  <script src="app.js?v=0274c1"></script>
+    <script src="db.js?v=0274c2"></script>
+  <script src="dcard-import.js?v=0274c2"></script>
+  <script src="analysis.js?v=0274c2"></script>
+  <script src="pet-art.js?v=0274c2"></script>
+  <script src="pet-illustration.js?v=0274c2"></script>
+  <script src="sleep-controller.js?v=0274c2"></script>
+  <script src="teen-art-data.js?v=0274c2"></script>
+  <script src="pet-teen.js?v=0274c2"></script>
+  <script src="adult-animal-art-data.js?v=0274c2"></script>
+  <script src="pet-adult-animal.js?v=0274c2"></script>
+  <script src="adult-four-art-data.js?v=0274c2"></script>
+  <script src="pet-adult-four-core.js?v=0274c2"></script>
+  <script src="pet-adult-four.js?v=0274c2"></script>
+  <script src="pet-game.js?v=0274c2"></script>
+  <script src="pet-room-store.js?v=0274c2"></script>
+  <script src="pet-room.js?v=0274c2"></script>
+  <script src="yari-model.js?v=0274c2"></script>
+  <script src="yari-store.js?v=0274c2"></script>
+  <script src="yari-card.js?v=0274c2"></script>
+  <script src="app.js?v=0274c2"></script>
 </body>
 </html>
