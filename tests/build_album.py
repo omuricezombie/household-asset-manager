@@ -21,14 +21,14 @@ function albumSeed(mode='normal'){
 function seedGrowth(mode){records.set(growthKey('test-animal'),{key:growthKey('test-animal'),value:{version:1,stage:mode==='early'?'baby':'teen',deferred:false,teenAt:mode==='early'?null:'2026-09-02T02:00:00Z',adultAt:null}});records.set(growthKey('old-fairy'),{key:growthKey('old-fairy'),value:{version:1,stage:'adult',deferred:false,teenAt:null,adultAt:'2026-06-20T00:00:00Z'}});}
 seedGrowth('normal');records.set(petKey,{key:petKey,value:albumSeed()});''')
 exec(s)
-html=html.replace('<p class="sub">v0.2.74-candidate.2</p>','<p class="sub">思い出・記念品｜v0.2.74-candidate.2 統合確認</p>')
+html=html.replace('<p class="sub">v0.2.74</p>','<p class="sub">思い出・記念品｜v0.2.74 統合確認</p>')
 html=html.replace('</body>', '''<script>
-const banner=document.createElement('section');banner.className='card';banner.style.cssText='margin:12px;padding:12px';banner.innerHTML=`<strong>思い出・実績・記念品｜v0.2.74-candidate.2 統合確認</strong><p class="muted">架空データのみ。現在の相棒は動物風、歴代は妖精風の代表画像。実データ・IndexedDB・本番保存に接続しません。試験用の他種族画像は省略しています。</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button data-album-mode="normal">通常の記録</button><button data-album-mode="corrected">報酬訂正後</button><button data-album-mode="early">記録が少ない相棒</button><button data-album-mode="noactive">歴代の相棒のみ</button></div><button id="jumpAlbum" style="width:100%;margin-top:8px">思い出・記念品を開く</button><p id="albumFixtureStatus" class="muted"></p>`;
+const banner=document.createElement('section');banner.className='card';banner.style.cssText='margin:12px;padding:12px';banner.innerHTML=`<strong>思い出・実績・記念品｜v0.2.74 統合確認</strong><p class="muted">架空データのみ。現在の相棒は動物風、歴代は妖精風の代表画像。実データ・IndexedDB・本番保存に接続しません。試験用の他種族画像は省略しています。</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button data-album-mode="normal">通常の記録</button><button data-album-mode="corrected">報酬訂正後</button><button data-album-mode="early">記録が少ない相棒</button><button data-album-mode="noactive">歴代の相棒のみ</button></div><button id="jumpAlbum" style="width:100%;margin-top:8px">思い出・記念品を開く</button><p id="albumFixtureStatus" class="muted"></p>`;
 document.querySelector('[data-screen="pet"]').prepend(banner);
 const openAlbum=()=>{const el=document.querySelector('#petAlbum');el.open=true;el.scrollIntoView({block:'start'});};
 window.albumFixture=async mode=>{seedGrowth(mode);await qa.replace(albumSeed(mode),null);document.querySelector('#albumFixtureStatus').textContent='試験状態：'+mode;openAlbum();};
 for(const b of banner.querySelectorAll('[data-album-mode]'))b.onclick=()=>void albumFixture(b.dataset.albumMode);
 document.querySelector('#jumpAlbum').onclick=openAlbum;
 </script></body>''')
-(r/'household_album_0274c2.html').write_text(html)
+(r/'household_album_0274.html').write_text(html)
 print('preview bytes',len(html.encode()))
