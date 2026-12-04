@@ -39,7 +39,7 @@ HAM.DB.comparePetGrowth=async(id,expected,value,minPoints=0)=>{
 const transactionDB={transaction(name,mode){if(name!=='settings')throw Error(name);let finish;const prev=tail;tail=new Promise(r=>finish=r);let aborted=false,staged=null,requests=[];const tx={objectStore(){return {get(k){let r={};requests.push([k,r]);return r},put(v){if(mode!=='readwrite')throw Error('readonly');staged=copy(v)}}},abort(){aborted=true}};prev.then(()=>{try{for(const [k,r] of requests){if(aborted)break;r.result=copy(records.get(k));r.onsuccess?.()}if(aborted)tx.onabort?.();else if(staged&&failNext){failNext=false;tx.onabort?.();}else{if(staged)records.set(staged.key,staged);tx.oncomplete?.()}}finally{finish()}});return tx;}};
 '''
 js=[fixture]+[(P/n).read_text() for n in ['pet-art.js','pet-illustration.js','sleep-controller.js','teen-art-data.js','pet-teen.js','adult-animal-art-data.js','pet-adult-animal.js','adult-four-art-data.js','pet-adult-four-core.js','pet-adult-four.js','pet-game.js','pet-room-store.js','pet-room.js']]
-js=[x.replace("im.src=p+'?v=0273c1'","im.src=blobPaths[p]||p+'?v=0273c1'").replace("im.src=url+'?v=0273c1'","im.src=blobPaths[url]||url+'?v=0273c1'") for x in js]
+js=[x.replace("im.src=p+'?v=0273'","im.src=blobPaths[p]||p+'?v=0273'").replace("im.src=url+'?v=0273'","im.src=blobPaths[url]||url+'?v=0273'") for x in js]
 for i,x in enumerate(js):
  if 'function createSleepController(' in x:js[i]=x+"\nconst savedController=createSleepController;createSleepController=opts=>{const ctl=savedController({...opts,short:false});window.__adultQaController=ctl;return ctl};"
 # Resolve inline artwork URLs using the same mutation approach as the independent prototype.
