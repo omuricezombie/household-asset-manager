@@ -89,4 +89,4 @@
 }
 
 /* Handle down: shared brush only, preserve stroke and other tools. */
-.pet-character[data-growth="baby"]:is([data-type="animal"],[data-type="fantasy"]) .pet-care-brush{--care-tool:url(assets/pet-care-brush-down.svg?v=0268)}
+.pet-character[data-growth="baby"]:is([data-type="animal"],[data-type="fantasy"]) .pet-care-brush{--care-tool:url(assets/pet-care-brush-down.svg?v=0269c1)}

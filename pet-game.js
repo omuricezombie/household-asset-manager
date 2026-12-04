@@ -271,14 +271,69 @@
   // Long-term memories are independent of petGameStateV1; older clients preserve this settings key.
   const JOURNAL_PREFIX='petBondJournalV1:',JOURNAL_MILESTONES=[7,30,90,180,365];
   let journalSerial=0,journalErrorOwner=null;
+  // Prior-version days are user-confirmed totals, not invented daily records.
+  const CARRY_PREFIX='petBondCarryV1:',CARRY_CUTOFF='2026-12-03';
+  let carryBusy=false,carryOwner=null;
+  function validCarry(v){
+    if(!v||v.version!==1||v.cutoff!==CARRY_CUTOFF||!Number.isSafeInteger(v.days)||v.days<1||!Number.isSafeInteger(v.maxDays)||v.days>v.maxDays||!Number.isSafeInteger(v.recordedAtImport)||v.recordedAtImport<0||!journalDay(v.importDay)||v.importDay<=CARRY_CUTOFF||!v.milestones||typeof v.milestones!=='object'||Array.isArray(v.milestones))return false;
+    let prev=v.importDay;
+    for(const [k,d] of Object.entries(v.milestones)){if(!JOURNAL_MILESTONES.includes(Number(k))||String(Number(k))!==k||Number(k)<=v.days+v.recordedAtImport||!journalDay(d)||d<prev)return false;prev=d;}
+    return true;
+  }
+  function carryLimit(p,j){
+    if(!p||j!=null&&(!validJournal(j)||j.firstDay<=CARRY_CUTOFF)||thisDay()<=CARRY_CUTOFF)return 0;
+    // A known birth date is required; no inferred start date for legacy records.
+    const born=typeof p.bornAt==='string'&&Number.isFinite(Date.parse(p.bornAt))?DB.ymd(new Date(p.bornAt)):'';
+    return journalDay(born)&&born<=CARRY_CUTOFF?Math.floor((Date.parse(CARRY_CUTOFF)-Date.parse(born))/86400000)+1:0;
+  }
+  function totalBondDays(j,c){return (validJournal(j)?j.days:0)+(validCarry(c)?c.days:0);}
+  function nextCarry(c,j,next,day){
+    if(!validCarry(c)||!validJournal(next)||day<=CARRY_CUTOFF)return null;
+    const n=totalBondDays(next,c),prev=totalBondDays(j,c);
+    if(!JOURNAL_MILESTONES.includes(n)||n<=prev||n<=c.days+c.recordedAtImport||Object.hasOwn(c.milestones,n)||day<c.importDay)return null;
+    return {...c,milestones:{...c.milestones,[n]:day}};
+  }
+  function bondMilestoneLabel(n,j,c){
+    if(!validCarry(c))return j?.milestones?.[n]||'達成日未記録';
+    if(n<=c.days+c.recordedAtImport)return '引継ぎ時点で達成済み・日付不明';
+    return c.milestones[n]||'達成日未記録';
+  }
+  function renderCarry(p,j,c,failed){
+    const el=$('petBondCarry');if(!el)return;
+    const max=failed||c!=null?0:carryLimit(p,j),owner=p?.id||null;
+    if(carryOwner!==owner){carryOwner=owner;el.open=false;$('petCarryDays').value='';$('petCarryStatus').textContent='';}
+    el.classList.toggle('hidden',!max);$('petCarryDays').max=String(max||1);$('petCarryDays').disabled=carryBusy||!max;$('petCarrySubmit').disabled=carryBusy||!max;
+    $('petCarryLimit').textContent=max?'入力できる上限：'+max+'日（2026年12月3日まで）':'';
+    const info=$('petCarryInfo');if(info)info.textContent=validCarry(c)?'旧版からの引継ぎ '+c.days+'日（自己申告）＋記録 '+(validJournal(j)?j.days:0)+'日':'';
+  }
+  async function importCarry(){
+    const owner=active()?.id,epoch=dataEpoch,input=$('petCarryDays'),status=$('petCarryStatus'),days=Number(input?.value);
+    if(!owner||carryOwner!==owner||dataReplacing||carryBusy||!Number.isSafeInteger(days)||days<1||!input?.value){if(status)status.textContent='1日以上の整数を入力してください。';return;}
+    if(days>Number(input.max)){status.textContent='入力可能な上限を超えています。';return;}
+    if(!global.confirm('旧版で実際にお世話した '+days+' 日を一度だけ引き継ぎます。後から変更できません。よろしいですか？'))return;
+    carryBusy=true;status.textContent='保存中…';$('petCarrySubmit').disabled=true;
+    const task=saveChain.catch(()=>{}).then(async()=>{
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==owner)throw Error('相棒が変更されました。');
+      const settings=await DB.getAll('settings'),stored=settings.find(x=>x.key===KEY)?.value,key=CARRY_PREFIX+owner,j=settings.find(x=>x.key===JOURNAL_PREFIX+owner)?.value;
+      if(stored?.enabled!==true||stored.activePet?.id!==owner||settings.some(x=>x.key===key))throw Error('既に引継ぎ済み、または相棒が変更されました。');
+      const maxDays=carryLimit(stored.activePet,j);
+      if(days>maxDays)throw Error('対象期間または記録を確認できません。');
+      const value={version:1,cutoff:CARRY_CUTOFF,days,maxDays,recordedAtImport:j?.days||0,importDay:thisDay(),milestones:{}};
+      if(!validCarry(value))throw Error('引継ぎの形式を確認できません。');
+      await DB.atomicChanges({settings:[{key,value}]},{},null,{settings});
+    });saveChain=task.then(()=>{},()=>{});
+    try{await task;if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing){status.textContent='引継ぎました。';input.value='';$('petBondCarry').open=false;}}
+    catch(e){if(epoch===dataEpoch&&active()?.id===owner&&status)status.textContent='引き継げませんでした。記録を再確認してください。';}
+    finally{carryBusy=false;if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing){void renderJournal();if($('petAlbum')?.open)void renderAlbum();}}
+  }
   const GIFT_PREFIX='petBondGiftV1:', BALL_COLORS={normal:'いつものボール',pink:'ローズ',blue:'ブルー',green:'グリーン'};
   let giftOwner=null,giftColor='normal',giftBusy=false;
   function validGift(v){return !!v&&v.version===1&&Object.hasOwn(BALL_COLORS,v.ballColor);}
-  function giftUnlocked(j){return validJournal(j)&&j.days>=7;}
+  function giftUnlocked(j,c){return totalBondDays(j,c)>=7;}
   function applyGiftColor(owner,color){giftOwner=owner;giftColor=color;const room=$('petRoom');if(room)room.dataset.bondBall=active()?.id===owner?color:'normal';}
-  function renderGift(owner,journal,gift,failed){
+  function renderGift(owner,journal,gift,failed,carry){
     const el=$('petBondGift');if(!el)return;
-    const unlocked=!failed&&giftUnlocked(journal),valid=gift==null||validGift(gift),color=unlocked&&validGift(gift)?gift.ballColor:'normal';
+    const unlocked=!failed&&giftUnlocked(journal,carry),valid=gift==null||validGift(gift),color=unlocked&&validGift(gift)?gift.ballColor:'normal';
     applyGiftColor(owner,color);el.classList.toggle('hidden',!unlocked);
     if(el.dataset.owner!==owner||el.dataset.unlocked!==String(unlocked)){el.open=unlocked&&gift==null;el.dataset.owner=owner;el.dataset.unlocked=String(unlocked);}
     $('petGiftSummary').textContent=validGift(gift)?'ボール：'+BALL_COLORS[color]+'（変更）':'7日記念のプレゼント';
@@ -290,8 +345,8 @@
     giftBusy=true;const status=$('petGiftStatus');if(status)status.textContent='保存中…';
     const task=saveChain.catch(()=>{}).then(async()=>{
       if(dataReplacing||epoch!==dataEpoch||active()?.id!==owner)throw Error('相棒が変更されました。');
-      const settings=await DB.getAll('settings'),stored=settings.find(x=>x.key===KEY)?.value,journal=settings.find(x=>x.key===JOURNAL_PREFIX+owner)?.value,key=GIFT_PREFIX+owner,old=settings.find(x=>x.key===key)?.value;
-      if(stored?.enabled!==true||stored.activePet?.id!==owner||!giftUnlocked(journal)||old!=null&&!validGift(old))throw Error('特典を確認できません。');
+      const settings=await DB.getAll('settings'),stored=settings.find(x=>x.key===KEY)?.value,journal=settings.find(x=>x.key===JOURNAL_PREFIX+owner)?.value,carry=settings.find(x=>x.key===CARRY_PREFIX+owner)?.value,key=GIFT_PREFIX+owner,old=settings.find(x=>x.key===key)?.value;
+      if(stored?.enabled!==true||stored.activePet?.id!==owner||journal!=null&&!validJournal(journal)||carry!=null&&!validCarry(carry)||!giftUnlocked(journal,carry)||old!=null&&!validGift(old))throw Error('特典を確認できません。');
       if(old?.ballColor!==color)await DB.atomicChanges({settings:[{key,value:{version:1,ballColor:color}}]},{},null,{settings});
       return old==null&&color!=='normal';
     });saveChain=task.then(()=>{},()=>{});
@@ -319,22 +374,22 @@
     if(JOURNAL_MILESTONES.includes(days))milestones[days]=day;
     return {version:1,days,firstDay:old?.firstDay||day,lastDay:day,milestones};
   }
-  function journalCards(value){
-    if(!validJournal(value))return '<p class="muted">交流記録はまだありません。</p>';
-    const rows=JOURNAL_MILESTONES.filter(n=>value.days>=n);
-    return '<p>交流した日数：<strong>'+value.days+'日</strong></p><p class="muted">記録開始 '+safeText(value.firstDay)+' ／ 最後の交流 '+safeText(value.lastDay)+'</p>'+(rows.length?'<div class="album-medals">'+rows.map(n=>'<div class="album-medal"><span aria-hidden="true">♡</span><div><strong>交流 '+n+'日記念</strong><small>'+safeText(value.milestones[n])+'</small></div></div>').join('')+'</div>':'<p class="muted">最初の記念カードは交流7日で残ります。</p>');
+  function journalCards(value,carry){
+    const days=totalBondDays(value,carry);if(!days)return '<p class="muted">交流記録はまだありません。</p>';
+    const rows=JOURNAL_MILESTONES.filter(n=>days>=n);
+    return '<p>交流した日数：<strong>'+days+'日</strong></p>'+(validCarry(carry)?'<p class="muted">旧版からの引継ぎ '+carry.days+'日（自己申告）</p>':'')+(validJournal(value)?'<p class="muted">記録開始 '+safeText(value.firstDay)+' ／ 最後の交流 '+safeText(value.lastDay)+'</p>':'')+(rows.length?'<div class="album-medals">'+rows.map(n=>'<div class="album-medal"><span aria-hidden="true">♡</span><div><strong>交流 '+n+'日記念</strong><small>'+safeText(bondMilestoneLabel(n,value,carry))+'</small></div></div>').join('')+'</div>':'<p class="muted">最初の記念カードは交流7日で残ります。</p>');
   }
   async function renderJournal(){
     const el=$('petBondJournal'),p=active(),serial=++journalSerial,epoch=dataEpoch;if(!el)return;
     el.classList.toggle('hidden',!p||!state?.enabled||dataReplacing);if(!p||dataReplacing||!state?.enabled){applyGiftColor(null,'normal');return;}
-    const owner=p.id;let value,gift,failed=false;if(giftOwner!==owner){applyGiftColor(owner,'normal');$('petBondGift')?.classList.add('hidden');if($('petGiftStatus'))$('petGiftStatus').textContent='';}
-    try{const row=await DB.get('settings',JOURNAL_PREFIX+owner);value=row?.value;if(row&&!validJournal(value))failed=true;gift=(await DB.get('settings',GIFT_PREFIX+owner))?.value;}catch(_){failed=true;}
+    const owner=p.id;let value,gift,carry,failed=false;if(giftOwner!==owner){applyGiftColor(owner,'normal');$('petBondGift')?.classList.add('hidden');if($('petGiftStatus'))$('petGiftStatus').textContent='';}
+    try{const row=await DB.get('settings',JOURNAL_PREFIX+owner);value=row?.value;if(row&&!validJournal(value))failed=true;gift=(await DB.get('settings',GIFT_PREFIX+owner))?.value;const cr=await DB.get('settings',CARRY_PREFIX+owner);carry=cr?.value;if(cr&&!validCarry(carry))failed=true;}catch(_){failed=true;}
     if(serial!==journalSerial||epoch!==dataEpoch||active()?.id!==owner||dataReplacing)return;
-    const days=validJournal(value)?value.days:0,next=JOURNAL_MILESTONES.find(n=>n>days),today=value?.lastDay===thisDay();
+    const days=totalBondDays(value,carry),next=JOURNAL_MILESTONES.find(n=>n>days),today=value?.lastDay===thisDay();
     $('petBondDays').textContent=failed?'確認できません':days+'日';
     $('petBondNote').textContent=failed?'記録を確認できません。既存記録は変更していません。':journalErrorOwner===owner?'交流記録を保存できませんでした。次のお世話で再度確認します。':today?'今日の交流を記録しました。':days?'好きなときに触れ合って記録を増やせます。':'最初のお世話から記録します。';
     $('petBondNext').textContent=failed?'':next?(next===7?'次の特典：ボールの色（交流7日・あと'+(next-days)+'日）':'次の交流記念：'+next+'日（あと'+(next-days)+'日）'):'365日記念達成。これからも交流日数は増えていきます。';
-    renderGift(owner,value,gift,failed);
+    renderCarry(p,value,carry,failed);renderGift(owner,value,gift,failed,carry);
   }
   async function recordJournal(owner,day){
     const key=JOURNAL_PREFIX+owner,row=await DB.get('settings',key);
@@ -343,8 +398,11 @@
     const settings=await DB.getAll('settings'),stored=settings.find(x=>x.key===KEY)?.value;
     if(stored?.enabled!==true||stored.activePet?.id!==owner)return;
     const latest=settings.find(x=>x.key===key);if(latest&&!validJournal(latest.value))throw Error('交流記録の形式を確認できません。');
+    const carry=settings.find(x=>x.key===CARRY_PREFIX+owner)?.value;
+    if(validCarry(carry)&&day<=CARRY_CUTOFF)return;
     const value=journalNext(latest?.value,day);if(!value)return;
-    await DB.atomicChanges({settings:[{key,value}]},{},null,{settings});
+    const puts=[{key,value}],updated=nextCarry(carry,latest?.value,value,day);if(updated)puts.push({key:CARRY_PREFIX+owner,value:updated});
+    await DB.atomicChanges({settings:puts},{},null,{settings});
   }
   function persistInteraction(owner,day){
     const committed=persist();
@@ -910,7 +968,7 @@
     if(archived){try{const row=await DB.get('settings',GROWTH_PREFIX+p.id);if(row){if(DB.validPetGrowth(row.value))growth=row.value;else unavailable=true;}}catch(_){unavailable=true;}}
     else{growth=growthReady&&growthOwner===p.id?growthRecord:null;unavailable=!growthReady;}
     if(serial!==albumSerial||epoch!==dataEpoch||dataReplacing||!state.enabled||!box.open)return;
-    let journal=null,journalFailed=false;try{const row=await DB.get('settings',JOURNAL_PREFIX+p.id);journal=row?.value;if(row&&!validJournal(journal))journalFailed=true;}catch(_){journalFailed=true;}
+    let journal=null,carry=null,journalFailed=false;try{const row=await DB.get('settings',JOURNAL_PREFIX+p.id),cr=await DB.get('settings',CARRY_PREFIX+p.id);journal=row?.value;carry=cr?.value;if(row&&!validJournal(journal)||cr&&!validCarry(carry))journalFailed=true;}catch(_){journalFailed=true;}
     if(serial!==albumSerial||epoch!==dataEpoch||dataReplacing||!state.enabled||!box.open)return;
     const m=albumModel(p,growth,state.awards,archived),stage=archived?'adult':petStage(p),monthLabel=x=>x.replace('-','年')+'月';
     const card=(icon,title,count,rows)=>'<div class="album-medal '+(count?'':'album-empty-medal')+'"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+(count?count+'か月・初回 '+monthLabel(rows[rows.length-1].month):'記録なし')+'</small></div></div>';
@@ -918,7 +976,7 @@
     body.innerHTML='<div class="album-hero"><span class="pet-archive-preview">'+characterHtml(false,p,'front',stage)+'</span><div><strong>'+safeText(p.name)+'</strong><small>'+STAGE_NAMES[stage]+'・'+(archived?'図鑑に保存済み':'現在の相棒')+'</small><small>月次報酬台帳 '+m.rows.length+'か月分</small></div></div>'+
       '<h3>思い出</h3>'+(m.events.length?'<div class="album-timeline">'+m.events.map(e=>'<div class="album-event"><span class="pet-archive-preview">'+characterHtml(false,p,'front',e.stage)+'</span><div><strong>'+e.label+'</strong><small>'+dateLabel(e.date)+'</small></div></div>').join('')+'</div>':'<p class="muted">日付の記録はまだありません。</p>')+
       '<p class="muted">'+(unavailable?'成長日の読込ができませんでした。再確認してください。':'日付が記録されている思い出のみ表示します。')+'</p><h3>記念カード・実績</h3><div class="album-medals">'+card('★','実収支プラス',m.black.length,m.black)+card('✧','節約の達成',m.saved.length,m.saved)+card('❖','節約水準の維持',m.maintained.length,m.maintained)+'</div>'+
-      '<h3>交流の記念カード</h3>'+(journalFailed?'<p class="muted">交流記録を確認できません。</p>':journalCards(journal))+'<p class="muted">新機能の記録開始以降、お世話した日を1日1回記録します。連続でなくても大丈夫です。ポイント・コインは増えません。</p>'+
+      '<h3>交流の記念カード</h3>'+(journalFailed?'<p class="muted">交流記録を確認できません。</p>':journalCards(journal,carry))+'<p class="muted">旧版の引継ぎ日数と記録開始以降のお世話を合算します。お世話した日を1日1回記録します。連続でなくても大丈夫です。ポイント・コインは増えません。</p>'+
       '<h3>月ごとの記録</h3>'+(m.rows.length?'<div class="album-months">'+m.rows.map(r=>'<details><summary><strong>'+monthLabel(r.month)+'</strong><span>'+r.points.toLocaleString('ja-JP')+' pt</span></summary><p>'+([...(r.bonus?['実収支プラス']:[]),...r.items.map(i=>safeText(i.category)+(i.kind==='maintain'?'・維持':'・節約'))].join(' ／ ')||'現在の台帳に成果の記録なし')+'</p></details>').join('')+'</div>':'<p class="muted">月次報酬が記録されるとここに並びます。</p>')+
       '<p class="muted">家計の記念カード・月ごとの記録は報酬台帳に基づき、報酬再判定で実績は変わります。交流の記念カードは別の記録です。記録月数は月末確定の保証ではありません。追加のポイント・コインや家具は獲得しません。</p>';
   }
@@ -1174,6 +1232,7 @@
       state.categories=CATEGORY_LIST.filter(k=>k===cat?input.checked:state.categories.includes(k));
       void persist();
     });
+    if($('petCarrySubmit'))$('petCarrySubmit').onclick=()=>void importCarry();
     if($('petGiftColors'))$('petGiftColors').addEventListener('click',e=>{const b=e.target.closest('[data-gift-color]');if(b)void selectGift(b.dataset.giftColor);});
     if($('petAlbum'))$('petAlbum').addEventListener('toggle',()=>{if(state&&!dataReplacing)void renderAlbum();});
     if($('petAlbumOwner'))$('petAlbumOwner').onchange=e=>{albumSelected=e.target.value;void renderAlbum();};
@@ -1201,5 +1260,5 @@
     // Defaults are intentionally OFF; no extra persistent data is written until enabled.
   }
   HAM.PetGame={init,onScreen,render,isEnabled,setEnabled,flushPendingSave,flushCompanionSave,replaceStoredData,normalizeLegacyForRoom:value=>normalize(value),sleepSnapshot:()=>sleepController?.snapshot()||null,
-    _test:{prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,bondDailyCap,bondGain,bondIdleScale,bondFacingStep,bondIdleMessage,bondReply,actionAvailable,validJournal,journalNext,validGift,giftUnlocked,sleepSnapshot:()=>sleepController?.snapshot()||null}};
+    _test:{prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,bondDailyCap,bondGain,bondIdleScale,bondFacingStep,bondIdleMessage,bondReply,actionAvailable,validJournal,journalNext,validGift,giftUnlocked,validCarry,carryLimit,totalBondDays,nextCarry,bondMilestoneLabel,sleepSnapshot:()=>sleepController?.snapshot()||null}};
 })(window);
