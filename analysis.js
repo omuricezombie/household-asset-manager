@@ -42,8 +42,7 @@
   }
 
   async function monthTransactions(month){return (await DB().getAllByIndex('transactions','month',month)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));}
-  async function summary(month){
-    const tx=await monthTransactions(month);
+  function cashflowSummary(month,tx){
     let income=0,expense=0,normal=0,temporary=0,refund=0,transfer=0;
     const categories={},merchants={},meals={breakfast:0,lunch:0,dinner:0,snack:0,other:0,unclassified:0};
     for(const t of tx){
@@ -57,8 +56,11 @@
       if(t.kind==='refund'){refund+=refundAmount(t);expense-=refundAmount(t);normal-=refundAmount(t);const c=t.category||'未分類';categories[c]=(categories[c]||0)-refundAmount(t);}
       if(t.kind==='transfer')transfer+=num(t.amount);
     }
-    const assets=await assetSummary(month);
-    return {month,income,expense,normal,temporary,refund,transfer,saving:income-expense,categories,merchants,meals,assets,transactions:tx};
+    return {month,income,expense,normal,temporary,refund,transfer,saving:income-expense,categories,merchants,meals,transactions:tx};
+  }
+  async function summary(month){
+    const {transactions,...s}=cashflowSummary(month,await monthTransactions(month));
+    return {...s,assets:await assetSummary(month),transactions};
   }
   async function assetSummary(month){
     const accounts=(await DB().getAll('accounts')).filter(x=>x.active!==false);let total=0,liquid=0;const rows=[];
@@ -250,6 +252,35 @@
     const [statuses,imports]=await Promise.all([DB().getAll('monthStatus'),DB().getAll('cardImports')]);
     for(const s of sums)if(!profileModels.has(s.month))profileModels.set(s.month,await profileEvidence(s.month));
     return savingsTrendFromSummaries(sums,profileModels,statuses,imports,DB().currentMonth(),DB().ymd());
+  }
+  // Compare only paired confirmed calendar months. Never count missing months as zero.
+  function yearComparisonFromTrends(throughMonth,currentMonth,trends){
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(throughMonth)||Number(throughMonth.slice(0,4))<2)throw new Error('対象月が正しくありません。');
+    const year=Number(throughMonth.slice(0,4)),priorYear=year-1,end=Number(throughMonth.slice(5));
+    const byMonth=new Map(trends.map(r=>[r.month,r])),keys=['income','expense','saving','normal','temporary'];
+    const eligible=(r,month)=>month<currentMonth&&r?.confirmed===true&&keys.every(k=>Number.isFinite(r[k]));
+    const pairs=Array.from({length:end},(_,i)=>{
+      const suffix='-'+String(i+1).padStart(2,'0'),a=String(year).padStart(4,'0')+suffix,b=String(priorYear).padStart(4,'0')+suffix;
+      const now=byMonth.get(a),prior=byMonth.get(b),ok=eligible(now,a),oldOk=eligible(prior,b);
+      const state=(r,m,valid)=>valid?'confirmed':m>=currentMonth?'current':r?.state==='missing'||!r?'missing':'unconfirmed';
+      return {month:i+1,current:state(now,a,ok),prior:state(prior,b,oldOk),included:ok&&oldOk,now:ok?now:null,old:oldOk?prior:null};
+    });
+    const sample=pairs.filter(p=>p.included);
+    const totals=side=>{if(!sample.length)return Object.fromEntries([...keys,'rate'].map(k=>[k,null]));const t=Object.fromEntries(keys.map(k=>[k,sample.reduce((sum,p)=>sum+p[side][k],0)]));t.rate=t.income>0?t.saving/t.income*100:null;return t;};
+    const now=totals('now'),prior=totals('old'),delta=Object.fromEntries([...keys,'rate'].map(k=>[k,now[k]===null||prior[k]===null?null:now[k]-prior[k]]));
+    return {year,priorYear,throughMonth,pairs,months:sample.map(p=>p.month),count:sample.length,now,prior,delta};
+  }
+  async function confirmedYearComparison(month,profileModels=new Map()){
+    const [tx,statuses,imports]=await Promise.all([DB().getAll('transactions'),DB().getAll('monthStatus'),DB().getAll('cardImports')]);
+    const year=Number(month.slice(0,4)),end=Number(month.slice(5)),current=DB().currentMonth();
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||year<2)throw new Error('対象月が正しくありません。');
+    const months=[year,year-1].flatMap(y=>Array.from({length:end},(_,i)=>String(y).padStart(4,'0')+'-'+String(i+1).padStart(2,'0')));
+    const groups=new Map(months.map(m=>[m,[]]));for(const t of tx)if(groups.has(t.month))groups.get(t.month).push(t);
+    const closed=new Set(statuses.filter(s=>s.completedAt).map(s=>s.month)),models=new Map();
+    // Only a completed status can qualify. Avoid expensive profile checks for empty/unclosed months.
+    for(const m of months)if(m<current&&closed.has(m))models.set(m,profileModels.has(m)?profileModels.get(m):await profileEvidence(m));
+    const sums=months.map(m=>cashflowSummary(m,groups.get(m)));
+    return yearComparisonFromTrends(month,current,savingsTrendFromSummaries(sums,models,statuses,imports,current,DB().ymd()));
   }
   function livingExpenseAnalysis(report){
     const sample=report.sample||[],size=sample.length;
@@ -507,5 +538,5 @@
   function formatYen(n){return new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(num(n));}
   function formatSigned(n){const v=num(n);return `${v>0?'+':''}${formatYen(v)}`;}
 
-  HAM.Analysis={savingsTrendFromSummaries,savingsTrend,assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
+  HAM.Analysis={yearComparisonFromTrends,confirmedYearComparison,savingsTrendFromSummaries,savingsTrend,assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
 })(window);
