@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.73';
+  const APP_VERSION='0.2.74-candidate.1';
   const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
   const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
@@ -266,6 +266,18 @@
   async function touchMeta(){const m=await get('meta','app')||{key:'app',createdAt:now()};m.schemaVersion=SCHEMA_VERSION;m.appVersion=APP_VERSION;m.updatedAt=now();await put('meta',m);}
 
   async function readAllStores(){const out={};for(const s of STORES)out[s]=await getAll(s);return out;}
+  // Separate reference-only setting. Serialize read/modify/write in one IDB transaction.
+  async function updateYarikuri(mutator){
+    const tx=ensure().transaction('settings','readwrite'),done=txP(tx),s=tx.objectStore('settings');done.catch(()=>{});
+    let next;
+    try{
+      const old=await reqP(s.get('yarikuriV1'));
+      next=mutator(old?.value);
+      if(next===undefined)next=old?.value;
+      else {global.YariStore.validate(next);s.put({key:'yarikuriV1',value:next});}
+    }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
+    await done;return next;
+  }
   async function buildBackup(){
     await touchMeta();
     const stores=await readAllStores();
@@ -289,6 +301,9 @@
     const roomRows=p.stores.settings.filter(row=>row?.key==='petRoomRewardsV1');
     if(roomRows.length>1)throw new Error('家具設定が重複しています。');
     if(roomRows.length&&global.PetRoomStore)global.PetRoomStore.validateSetting(roomRows[0]);
+    const yariRows=p.stores.settings.filter(row=>row?.key==='yarikuriV1');
+    if(yariRows.length>1)throw new Error('仮やりくり設定が重複しています。');
+    if(yariRows.length&&global.YariStore)global.YariStore.validate(yariRows[0].value);
     return true;
   }
   async function replaceAllStores(storesData){
@@ -308,5 +323,5 @@
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,householdEvidence,assetTrendEvidence,commitRewardLedger,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,updateYarikuri,householdEvidence,assetTrendEvidence,commitRewardLedger,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
 })(window);

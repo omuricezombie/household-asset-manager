@@ -118,7 +118,8 @@ async function showScreen(name,{push=true,panel=null,replace=false}={}){
   }
   if(replace&&(!history.state?.manageMenu||document.body.classList.contains('app-locked')))return false;
   if(name==='input'&&currentScreen!=='input'&&push)resetInputToCurrentMonth();
-  if(name!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
+  const replacingYari=push&&history.state?.yariPanel===true;
+  if(name!=='home'||replacingYari){HAM.Yarikuri.close();assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
   const correctionTransition=currentScreen!==name&&(currentScreen==='correction'||name==='correction');
   if(currentScreen!==name&&analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;
   if(currentScreen==='history'&&name!=='history'&&pendingAnalysisMonth)$('globalMonth').value=selectedMonth;
@@ -139,7 +140,7 @@ async function showScreen(name,{push=true,panel=null,replace=false}={}){
   if(name==='home')renderHome();if(name==='monthend')renderMonthEnd();if(name==='history'&&pendingAnalysisMonth?.target!==selectedMonth)renderHistory();if(name==='correction'){await renderCorrections();}if(name==='data')renderData();if(name==='profile'){ $('profileSaved').textContent='';await openHouseholdProfile();window.scrollTo(0,0);}
   if(correctionTransition)window.scrollTo(0,0);
   HAM.PetGame?.onScreen(name);
-  if(push&&historyReady) history[replace?'replaceState':'pushState']({hamNav:'screen',screen:currentScreen,panel:currentPanel},'',location.href);
+  if(push&&historyReady) history[(replace||replacingYari)?'replaceState':'pushState']({hamNav:'screen',screen:currentScreen,panel:currentPanel},'',location.href);
   return true;
 }
 function openInputPanel(name,{push=true}={}){
@@ -162,7 +163,8 @@ function hideManageMenu(){
 }
 function openManageMenu(){
   if(manageMenuBusy||manageMenuDismissed||!historyReady||history.state?.manageMenu||$('manageMenu').open||document.body.classList.contains('app-locked'))return;
-  history.pushState({hamNav:'screen',screen:currentScreen,panel:currentPanel,manageMenu:true},'',location.href);
+  const replacingYari=history.state?.yariPanel===true;if(replacingYari)HAM.Yarikuri.close();
+  history[replacingYari?'replaceState':'pushState']({hamNav:'screen',screen:currentScreen,panel:currentPanel,manageMenu:true},'',location.href);
   displayManageMenu();
 }
 function dismissManageMenu(){
@@ -192,6 +194,10 @@ function setupNavigationHistory(initialScreen='home'){
   window.addEventListener('popstate',async e=>{
     const st=e.state;
     if(st?.hamNav==='screen'){
+      if(st.screen==='home'&&currentScreen==='home'&&!st.manageMenu&&!$('manageMenu').open){
+        if(st.yariPanel){HAM.Yarikuri.restorePanel(st.yariMonth===selectedMonth);return;}
+        if(HAM.Yarikuri.panelOpen()){HAM.Yarikuri.close();return;}
+      }
       const wasMenu=$('manageMenu').open||$('manageNav').getAttribute('aria-expanded')==='true';
       hideManageMenu();
       if(st.screen===currentScreen&&(st.panel||null)===currentPanel&&(wasMenu||st.manageMenu||manageMenuDismissed)){
@@ -241,6 +247,7 @@ function bankReferenceNote(bank){
 }
 async function renderHome(){
   await renderHomeAlerts();
+  await HAM.Yarikuri.render(selectedMonth);
   const cur=await A.summary(selectedMonth),prev=await A.summary(DB.prevMonth(selectedMonth));
   const monthStatus=await DB.getMonthStatus(selectedMonth);
   const isCurrent=selectedMonth===DB.currentMonth()&&!monthStatus?.completedAt;
@@ -2162,6 +2169,7 @@ async function saveHouseholdProfile(){if(profileBusy||!profileDraft)return;const
 function bindHouseholdProfile(){const root=$('profileEditor');root.addEventListener('change',e=>{if(profileBusy||!profileDraft)return;const t=e.target;if(t.dataset.profileAnalysis){const h=new Set(profileDraft.display.hiddenCards||[]);if(t.checked)h.delete(t.dataset.profileAnalysis);else h.add(t.dataset.profileAnalysis);profileDraft.display.hiddenCards=[...h];$('profileAnalysisSummary').textContent=profileAnalysisCount()+'項目表示';$('profileSaved').textContent='';}else if(t.id==='profileAssetTrendVisible'){profileDraft.assetTrendHidden=!t.checked;$('profileAnalysisSummary').textContent=profileAnalysisCount()+'項目表示';$('profileSaved').textContent='';}else if(t.id==='profileReminderDay'){if(t.value)profileDraft.display.reminderDay=Number(t.value);else delete profileDraft.display.reminderDay;$('profileReminderSummary').textContent=t.value?t.value+'日':'従来の設定';$('profileSaved').textContent='';}else if(t.id==='profileGoalBasis'){$('profileGoalCategories').classList.toggle('hidden',t.value!=='selected');$('profileSaved').textContent='';}else if(t.id==='profilePaymentMethod'||t.id==='profilePaymentFunding'){if(t.id==='profilePaymentMethod')$('profilePaymentFunding').value='';updatePaymentDefaultFields();$('profileSaved').textContent='';}else if(t.name==='profileMode'){$('profileSaved').textContent='';profileDraft.policy.mode=t.value;renderHouseholdProfile();}else if(t.dataset.profileRequired){$('profileSaved').textContent='';const key=t.dataset.profileRequired;const a=profileDraft.policy.required;profileDraft.policy.required=t.checked?[...new Set([...a,key])]:a.filter(k=>k!==key);renderHouseholdProfile();}});root.addEventListener('click',e=>{const t=e.target.closest('[data-profile-action]');if(!t||!profileDraft||profileBusy)return;const list=profileDraft.display[t.dataset.profileList];const i=Number(t.dataset.profileI);if(!list||!Number.isInteger(i)||i<0||i>=list.length)return;$('profileSaved').textContent='';if(t.dataset.profileAction==='delete')list.splice(i,1);else{const j=i+(t.dataset.profileAction==='up'?-1:1);if(j<0||j>=list.length)return;[list[i],list[j]]=[list[j],list[i]];}renderHouseholdProfile();});for(const name of ['priority','exclude'])$('profile-'+name+'-add').onclick=()=>{if(profileBusy||!profileDraft)return;const c=$('profile-'+name+'-select').value;const list=profileDraft.display[name];if(PROFILE_CATEGORIES.includes(c)&&!list.includes(c)){$('profileSaved').textContent='';list.push(c);renderHouseholdProfile();}};$('profileShowAll').onclick=()=>{if(profileBusy||!profileDraft)return;delete profileDraft.display.hiddenCards;profileDraft.assetTrendHidden=false;$$('[data-profile-analysis],#profileAssetTrendVisible').forEach(x=>x.checked=true);$('profileAnalysisSummary').textContent=profileAnalysisCount()+'項目表示';$('profileSaved').textContent='';};root.addEventListener('input',e=>{if(e.target.closest('#profileGoals'))$('profileSaved').textContent='';});$('profileReset').onclick=()=>{if(profileBusy||!profileDraft)return;$('profileSaved').textContent='';profileDraft=newStartMonth?{policy:{mode:'manual',required:[]},display:{priority:['食費','日用品'],exclude:[]}}:{policy:profileDefaultPolicy(),display:profileDefault().display};profileDraft.assetTrendHidden=false;renderHouseholdProfile();profileRenderOptional();};$('profileSave').onclick=saveHouseholdProfile;$('profileBack').onclick=()=>{if(!profileBusy)history.back();};$('profileQuick').onclick=()=>{if(!profileBusy)openInputPanel('cash-presets');};}
 
 function bind(){
+  HAM.Yarikuri.bind({selected:()=>selectedMonth,active:()=>currentScreen==='home',panelOpened:()=>{if(historyReady&&!history.state?.yariPanel)history.pushState({hamNav:'screen',screen:'home',panel:null,yariPanel:true,yariMonth:selectedMonth},'',location.href);},panelClosed:()=>{if(history.state?.yariPanel)history.back();},mode:async m=>profilePolicyAt(profileNormalize((await DB.get('settings',PROFILE_KEY))?.value),m).mode});
   bindAnalysisMode();
   bindHouseholdProfile();
   bindClassificationEdits();
@@ -2208,7 +2216,7 @@ function bind(){
   $('manageMenu').addEventListener('cancel',e=>{e.preventDefault();dismissManageMenu();});
   $('manageMenu').onclick=e=>{if(e.target===$('manageMenu'))dismissManageMenu();};
   $$('[data-nav]').forEach(b=>b.onclick=()=>b.closest('#manageMenu')?navigateManageMenu(b.dataset.nav):showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){d.open=true;d.scrollIntoView({block:'start'});}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
-  $('globalMonth').onchange=async()=>{if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}if(pendingAnalysisMonth){pendingAnalysisMonth=null;analysisRenderRequest++;if(analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
+  $('globalMonth').onchange=async()=>{if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}if(pendingAnalysisMonth){pendingAnalysisMonth=null;analysisRenderRequest++;if(analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;}if(history.state?.yariPanel){HAM.Yarikuri.close();history.replaceState({hamNav:'screen',screen:'home',panel:null},'',location.href);}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
   for(const id of ['cashAmount','incomeAmount','rentAmount'])setupAmountInput($(id));
   setupAmountInput($('advanceTotal'),updateAdvanceCalc);
   setupAmountInput($('advanceOwn'),updateAdvanceCalc);

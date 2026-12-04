@@ -1,0 +1,28 @@
+const M=require('../yari-model.js'),assert=require('node:assert/strict');let n=0;function ck(name,fn){fn();console.log('PASS',name);n++}
+const today='2026-12-04',classify=s=>s==='ローソン'?'食費':'未分類';let rows=[];const add=(id,raw={})=>M.add(rows,{id,date:today,merchant:'ローソン',amount:780,...raw},today,classify);
+ck('valid receipt',()=>{const r=add('one');assert(r.ok);rows=r.rows;assert.equal(r.row.category,'食費')});
+ck('unknown is permitted',()=>{const r=add('two',{merchant:'unknown',amount:500});assert(r.ok);rows=r.rows;assert.equal(r.row.category,'未分類')});
+ck('same price separate purchases',()=>{const r=add('three');assert(r.ok);rows=r.rows});
+ck('missing amount no entry',()=>{const r=add('bad',{amount:null});assert(!r.ok);assert.equal(r.rows.length,3)});
+for(const a of [0,-1,NaN,1.5,1e20,'780'])ck('invalid '+a,()=>assert(!add('bad',{amount:a}).ok));
+ck('date fallback',()=>{const r=add('four',{date:'2026-02-31'});assert(r.ok);assert(r.row.dateEstimated);assert.equal(r.row.date,today)});
+ck('future date fallback',()=>assert.equal(add('future',{date:'2026-12-05'}).row.date,today));
+ck('duplicate ID',()=>assert(!add('one').ok));
+ck('same capture id',()=>{const r=add('capture',{captureId:'x'});assert(r.ok);rows=r.rows;assert(!add('capture2',{captureId:'x'}).ok)});
+ck('delete isolated',()=>{rows=M.remove(rows,'capture');assert.equal(rows.length,3)});
+const formal=[{sourceType:'dcard_csv',kind:'expense',date:today,amount:780,category:'食費'},{sourceType:'dcard_csv',kind:'expense',date:today,amount:500,category:'食費',ownShare:100},{sourceType:'manual',kind:'expense',date:today,amount:5000},{sourceType:'dcard_csv',kind:'refund',date:today,amount:100,category:'食費'},{sourceType:'dcard_csv',kind:'expense',date:'2026-10-05',amount:2000,category:'食費'},{sourceType:'dcard_csv',kind:'expense',date:'2026-10-05',amount:3000,ownShare:0},{sourceType:'dcard_csv',kind:'refund',date:'2026-10-05',amount:250,category:'食費'}];
+const calc=(month='2026-12',complete=false,list=rows)=>M.aggregate({month,today,rows:list,formal,complete,effExpense:t=>t.ownShare??t.amount});
+ck('partial separate',()=>{const a=calc();assert.equal(a.total,2060);assert.equal(a.officialTotal,780);assert.equal(a.today,2060);assert.equal(a.week,2060)});
+ck('current cannot flip even if coverage true',()=>assert.equal(calc('2026-12',true).source,'receipt'));
+ck('no record not zero',()=>assert.equal(calc('2026-12',false,[]).total,null));
+ck('past incomplete not sum',()=>{const a=calc('2026-10',false,[{date:'2026-10-05',amount:1800,category:'食費'}]);assert.equal(a.total,1800);assert.equal(a.officialTotal,1750)});
+ck('past complete replacement',()=>{const a=calc('2026-10',true,[{date:'2026-10-05',amount:1800,category:'食費'}]);assert.equal(a.total,1750);assert.equal(a.source,'csv');assert.equal(a.sampleCount,1);assert.equal(a.today,null)});
+ck('zero registered in covered month',()=>assert.equal(calc('2026-09',true).total,0));
+ck('week excludes prior month',()=>{const a=calc('2026-12',false,[{date:'2026-11-30',amount:10},{date:'2026-12-01',amount:100,category:'食費'}]);assert.equal(a.week,100);assert.equal(a.todayCount,0)});
+ck('immutable',()=>{const before=JSON.stringify({rows,formal});calc();assert.equal(JSON.stringify({rows,formal}),before)});
+ck('focus three only',()=>assert.deepEqual(M.focus({'食費':600,'日用品':500,'趣味費':100,'漫画・本':200,'リフレッシュ費':300,'貸本':100,'交際費':400,'医療':900,'家賃':10000,'未分類':300}),[{label:'食費',amount:600},{label:'日用品',amount:500},{label:'趣味・娯楽・交際',amount:1100}]));
+ck('focus unknown not zero',()=>assert(M.focus({'未分類':1500}).every(x=>x.amount===null)));
+ck('focus registered zero preserved',()=>assert.equal(M.focus({'食費':0})[0].amount,0));
+ck('focus refund preserved',()=>assert.equal(M.focus({'漫画・本':-50})[2].amount,-50));
+ck('focus pure',()=>{const data={'食費':600,'未分類':500};const before=JSON.stringify(data);M.focus(data);assert.equal(JSON.stringify(data),before)});
+console.log('TOTAL',n);

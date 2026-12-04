@@ -200,7 +200,17 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0273c1-approved"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0272-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0273c1_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.73 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0273-stable"
+          git archive c352c688dabaece75702f7b25fd387ba92ea490c | tar -x -C "$RUNNER_TEMP/ham-v0273-stable"
+          cd "$RUNNER_TEMP/ham-v0273-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0272-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0273_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
+      - run: node tests/yari_model_qa.cjs
+      - run: node tests/yari_focus_qa.cjs
+      - run: node tests/yari_store_model_qa.cjs
       - run: node tests/year_comparison_model_qa.cjs
       - run: node tests/savings_trend_model_qa.cjs
       - run: node tests/asset_trend_model_qa.cjs
@@ -216,6 +226,7 @@ jobs:
       - run: python tests/asset_trend_idb_qa.py
       - run: python tests/savings_trend_idb_qa.py
       - run: python tests/year_comparison_idb_qa.py
+      - run: python tests/yari_idb_qa.py
       - run: python tests/analysis_simple_idb_qa.py
       - run: python tests/classification_idb_qa.py
       - run: python tests/pet_bond_idb_qa.py
@@ -250,7 +261,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0273_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0274c1_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -266,7 +277,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0273.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0274c1.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -275,7 +286,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0273-qa
+          name: adult-v0274c1-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -304,6 +315,8 @@ jobs:
             AI_QA_0272*.json
             AI_QA_0273c1*.json
             AI_QA_0273*.json
+            AI_QA_0274c1*.json
+            artifacts/yari_idb_qa.json
             artifacts/analysis_simple_idb_result.json
             artifacts/savings_trend_idb_result.json
             artifacts/asset_trend_idb_result.json
