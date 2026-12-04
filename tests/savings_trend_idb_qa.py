@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 BASE='4c8f4b9b3ed79b7d7c244c00bf7d32a334717010'
-checks=[];errors=[]
+checks=[];errors=[];dialogs=[]
 def ck(name,value):
     assert value,name
     checks.append(name);print('PASS',name,flush=True)
@@ -29,6 +29,12 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         with sync_playwright() as pw:
             b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or None,args=['--no-sandbox']);ctx=b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block',timezone_id='Asia/Tokyo');p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.clock.set_fixed_time(datetime(2026,12,4,3,tzinfo=timezone.utc));p.set_default_timeout(15000)
+            expected_confirmation='この月の登録内容を確認しましたか？ 未登録の収入・支出がないこと、0円の項目は実際に0円であることを確認してください。'
+            def handle_dialog(d):
+                dialogs.append({'type':d.type,'message':d.message})
+                if d.type=='confirm' and d.message==expected_confirmation:d.accept()
+                else:d.dismiss()
+            p.on('dialog',handle_dialog)
             def ready(path):
                 p.goto(url+path,wait_until='domcontentloaded');p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")')
             def profile():
@@ -51,8 +57,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 for _ in range(120):
                     if p.evaluate('async f=>Boolean((await HAM.ProfileClose.model("2026-07"))[f])',field):return
                     p.wait_for_timeout(100)
+                print('MODEL TIMEOUT',field,p.evaluate('HAM.ProfileClose.model("2026-07")'),flush=True)
+                print('MONTH STATUS',p.evaluate('HAM.DB.getMonthStatus("2026-07")'),flush=True)
+                print('DIALOGS',dialogs,flush=True)
                 raise AssertionError('manual month model did not reach '+field)
-            wait_model('qualified');p.locator('#completeMonthButton').click();wait_model('completed');zero=trend()[4];ck('actual manual confirmed zero',zero['confirmed'] and zero['saving']==0 and zero['rate'] is None and zero['normal']==0 and zero['temporary']==0)
-            p.evaluate('''async()=>{await HAM.DB.put('transactions',{id:'saving-idb-stale',month:'2026-07',date:'2026-07-01',kind:'income',amount:100,category:'給与',sourceType:'manual',paymentMethod:'bank_transfer'})}''');stale=trend()[4];ck('stale proof is not confirmed',not stale['confirmed'] and stale['saving'] is None);p.evaluate('b=>HAM.DB.restoreBackup(b)',oldBackup);ck('restore after manual proof test',finance()==initial);ck('no page errors',not errors);ctx.close();b.close()
+            wait_model('qualified');ck('explicit registration confirmation dialog',dialogs==[{'type':'confirm','message':expected_confirmation}]);p.locator('#completeMonthButton').click();wait_model('completed');zero=trend()[4];ck('actual manual confirmed zero',zero['confirmed'] and zero['saving']==0 and zero['rate'] is None and zero['normal']==0 and zero['temporary']==0)
+            p.evaluate('''async()=>{await HAM.DB.put('transactions',{id:'saving-idb-stale',month:'2026-07',date:'2026-07-01',kind:'income',amount:100,category:'給与',sourceType:'manual',paymentMethod:'bank_transfer'})}''');stale=trend()[4];ck('stale proof is not confirmed',not stale['confirmed'] and stale['saving'] is None);p.evaluate('b=>HAM.DB.restoreBackup(b)',oldBackup);ck('restore after manual proof test',finance()==initial);ck('no unexpected dialogs',dialogs==[{'type':'confirm','message':expected_confirmation}]);ck('no page errors',not errors);ctx.close();b.close()
     finally:server.shutdown();server.server_close()
-(ROOT/'artifacts').mkdir(exist_ok=True);(ROOT/'artifacts/savings_trend_idb_result.json').write_text(json.dumps({'checks':checks,'errors':errors},ensure_ascii=False,indent=2));print('TOTAL',len(checks))
+(ROOT/'artifacts').mkdir(exist_ok=True);(ROOT/'artifacts/savings_trend_idb_result.json').write_text(json.dumps({'checks':checks,'errors':errors,'dialogs':dialogs},ensure_ascii=False,indent=2));print('TOTAL',len(checks))
