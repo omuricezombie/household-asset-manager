@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0274">
-  <link rel="stylesheet" href="pet-game.css?v=0274">
-  <link rel="stylesheet" href="pet-hq.css?v=0274">
-  <link rel="stylesheet" href="pet-brush.css?v=0274">
-  <link rel="stylesheet" href="pet-ball.css?v=0274">
-  <link rel="stylesheet" href="pet-sleep.css?v=0274">
-  <link rel="stylesheet" href="pet-teen.css?v=0274">
-  <link rel="stylesheet" href="pet-adult-animal.css?v=0274">
-  <link rel="stylesheet" href="pet-adult-four.css?v=0274">
-  <link rel="stylesheet" href="pet-room.css?v=0274">
+  <link rel="stylesheet" href="styles.css?v=0275">
+  <link rel="stylesheet" href="pet-game.css?v=0275">
+  <link rel="stylesheet" href="pet-hq.css?v=0275">
+  <link rel="stylesheet" href="pet-brush.css?v=0275">
+  <link rel="stylesheet" href="pet-ball.css?v=0275">
+  <link rel="stylesheet" href="pet-sleep.css?v=0275">
+  <link rel="stylesheet" href="pet-teen.css?v=0275">
+  <link rel="stylesheet" href="pet-adult-animal.css?v=0275">
+  <link rel="stylesheet" href="pet-adult-four.css?v=0275">
+  <link rel="stylesheet" href="pet-room.css?v=0275">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.74</p>
+      <p class="sub">v0.2.75</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -34,7 +34,7 @@
       <div id="homeAlerts"></div>
 <div class="card hidden" id="yariCard" aria-label="仮やりくり速報">
  <div class="section-title-row"><h2>やりくり速報</h2><span class="badge" id="yariSource">カード仮＋現金</span></div>
- <p class="muted yari-intro">dカードの仮記録と登録済みの現金通常支出を集計します。仮記録の分類確認・修正は不要です。</p>
+ <p class="muted yari-intro">dカードの仮記録と登録済みの現金の自分負担支出（臨時支出を除く）を集計します。仮記録の分類確認・修正は不要です。</p>
  <div class="metric-grid yari-metrics" id="yariMetrics"></div>
  <div id="yariFocus" class="yari-focus"><strong id="yariFocusTitle">今月の注目費目</strong><div id="yariBreakdown"></div><p class="muted yari-focus-note">日々の買い物で意識しやすい費目だけ表示。未分類などは上の合計に含みます。</p></div>
  <p id="yariCoverage" class="muted"></p>
@@ -42,7 +42,7 @@
  <form id="yariManualPanel" class="yari-panel hidden"><div class="section-title-row"><strong>dカード利用額だけ入力</strong><button type="button" id="yariManualClose" class="text-btn">閉じる</button></div><label>金額（円）<input id="yariAmount" type="number" inputmode="numeric" min="1" max="99999999" step="1" placeholder="例：500" required></label><label>仮分類（任意）<select id="yariCategory"></select></label><button type="submit" class="primary sticky-action">仮保存</button></form>
  <div class="yari-status" role="status" id="yariStatus"></div><button type="button" id="yariUndo" class="text-btn hidden">直前の仮記録を取り消す</button>
  <details id="yariDetails"><summary>撮影記録・取り消し</summary><div id="yariRecent"></div></details>
- <p class="muted yari-foot">dカードの仮記録には撮影漏れ・読取誤差があります。仮記録は正式な収支・資産・月末確認・育成に反映しません。現金通常支出は正式入力から自動反映するため再入力不要です。</p>
+ <p class="muted yari-foot">dカードの仮記録には撮影漏れ・読取誤差があります。仮記録は正式な収支・資産・月末確認・育成に反映しません。現金の自分負担支出は正式入力から自動反映するため再入力不要です。</p>
 </div>
 
       <div class="card">
@@ -151,18 +151,14 @@
         <div class="segmented"><button class="active" data-advance-mode="new">立替を登録</button><button data-advance-mode="repay">返金を登録</button></div>
         <div id="advanceNew">
           <p class="muted">カード立替は事前記録し、後日CSV取込で照合できます。登録済みの取引の変更は修正画面へ。</p>
-          <button type="button" data-go="correction" data-correction-open="cardAdvanceCorrectionDetails">登録済みの立替・カード明細を修正</button>
-          <details>
-            <summary>立替を新規登録（カードはCSV照合待ち）</summary>
-            <label>支払総額<input id="advanceTotal" type="text" inputmode="numeric" autocomplete="off"></label>
-            <label>自分負担額<input id="advanceOwn" type="text" inputmode="numeric" autocomplete="off"></label>
-            <label>立替額（家族分）<input id="advanceOther" type="text" inputmode="numeric" autocomplete="off" readonly></label><p class="muted">支払総額はあなたが支払った総額です。立替額（家族分）は「支払総額 − 自分負担額」で自動計算し、家族からの返金待ちとして管理します。</p>
-            <div id="advanceCategoryWrap" class="hidden"><label>自分負担分のカテゴリ<select id="advanceCategory"></select></label><label id="advanceMealWrap" class="hidden">食事区分<select id="advanceMealType"></select></label></div>
-            <label>日付<input id="advanceDate" type="date"></label>
-            <label>支払手段<select id="advancePayment"><option value="cash">現金</option><option value="bank_transfer">銀行振込</option><option value="dbarai">d払い</option><option value="id">iD</option><option value="dcard">dカード</option><option value="other">その他</option></select></label>
-            <label>店舗・メモ<input id="advanceMerchant" type="text"></label>
-            <button id="advanceSave" class="primary sticky-action">登録</button>
-          </details>
+          <label>支払総額<input id="advanceTotal" type="text" inputmode="numeric" autocomplete="off"></label>
+          <label>自分負担額<input id="advanceOwn" type="text" inputmode="numeric" autocomplete="off"></label>
+          <label>立替額（家族分）<input id="advanceOther" type="text" inputmode="numeric" autocomplete="off" readonly></label><p class="muted">支払総額はあなたが支払った総額です。立替額（家族分）は「支払総額 − 自分負担額」で自動計算し、家族からの返金待ちとして管理します。</p>
+          <div id="advanceCategoryWrap"><label><span id="advanceCategoryLabel">立替の目的（任意）</span><select id="advanceCategory"></select></label><p id="advanceCategoryNote" class="muted">全額立替の費目は記録用です。家計の支出には加算しません。</p><label id="advanceMealWrap" class="hidden">食事区分<select id="advanceMealType"></select></label></div>
+          <label>日付<input id="advanceDate" type="date"></label>
+          <label>支払手段<select id="advancePayment"><option value="cash">現金</option><option value="bank_transfer">銀行振込</option><option value="dbarai">d払い</option><option value="id">iD</option><option value="dcard">dカード</option><option value="other">その他</option></select></label>
+          <label>店舗・メモ<input id="advanceMerchant" type="text"></label>
+          <button id="advanceSave" class="primary sticky-action">登録</button>
         </div>
         <div id="advanceRepay" class="hidden">
           <div id="advanceOutstanding"></div>
@@ -592,25 +588,25 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=0274"></script>
-  <script src="dcard-import.js?v=0274"></script>
-  <script src="analysis.js?v=0274"></script>
-  <script src="pet-art.js?v=0274"></script>
-  <script src="pet-illustration.js?v=0274"></script>
-  <script src="sleep-controller.js?v=0274"></script>
-  <script src="teen-art-data.js?v=0274"></script>
-  <script src="pet-teen.js?v=0274"></script>
-  <script src="adult-animal-art-data.js?v=0274"></script>
-  <script src="pet-adult-animal.js?v=0274"></script>
-  <script src="adult-four-art-data.js?v=0274"></script>
-  <script src="pet-adult-four-core.js?v=0274"></script>
-  <script src="pet-adult-four.js?v=0274"></script>
-  <script src="pet-game.js?v=0274"></script>
-  <script src="pet-room-store.js?v=0274"></script>
-  <script src="pet-room.js?v=0274"></script>
-  <script src="yari-model.js?v=0274"></script>
-  <script src="yari-store.js?v=0274"></script>
-  <script src="yari-card.js?v=0274"></script>
-  <script src="app.js?v=0274"></script>
+    <script src="db.js?v=0275"></script>
+  <script src="dcard-import.js?v=0275"></script>
+  <script src="analysis.js?v=0275"></script>
+  <script src="pet-art.js?v=0275"></script>
+  <script src="pet-illustration.js?v=0275"></script>
+  <script src="sleep-controller.js?v=0275"></script>
+  <script src="teen-art-data.js?v=0275"></script>
+  <script src="pet-teen.js?v=0275"></script>
+  <script src="adult-animal-art-data.js?v=0275"></script>
+  <script src="pet-adult-animal.js?v=0275"></script>
+  <script src="adult-four-art-data.js?v=0275"></script>
+  <script src="pet-adult-four-core.js?v=0275"></script>
+  <script src="pet-adult-four.js?v=0275"></script>
+  <script src="pet-game.js?v=0275"></script>
+  <script src="pet-room-store.js?v=0275"></script>
+  <script src="pet-room.js?v=0275"></script>
+  <script src="yari-model.js?v=0275"></script>
+  <script src="yari-store.js?v=0275"></script>
+  <script src="yari-card.js?v=0275"></script>
+  <script src="app.js?v=0275"></script>
 </body>
 </html>

@@ -31,13 +31,13 @@
    const r=M.aggregate({month:m,today,rows:s?.rows||[],formal,complete:A.cardCoverage(m,imports,today).complete,effExpense:A.effExpense});
    $('yariSource').textContent=r.covered?'CSV＋現金':'カード仮＋現金';
    $('yariMetrics').innerHTML=(r.current?metric('今日',r.todayCount?r.today:null,r.todayCount)+metric('直近7日（今月分）',r.weekCount?r.week:null,r.weekCount):'')+metric(`${Number(m.slice(5))}月の${r.covered?'カード＋現金支出':'仮支出（現金含む）'}`,r.total,r.count,!r.covered);
-   const cashText=`現金通常支出 ${yen(r.cashCount?r.cashTotal:null)}（${r.cashCount}件）`;
+   const cashText=`現金の自分負担支出 ${yen(r.cashCount?r.cashTotal:null)}（${r.cashCount}件）`;
    $('yariCoverage').textContent=r.covered?`カードCSV登録額 ${yen(r.officialTotal)}（${r.officialCount}件）＋${cashText}。必要な2請求期間のCSV取込済み。カード仮記録は加算しません。`:`カード仮記録 ${yen(r.sampleCount?r.sampleTotal:null)}（${r.sampleCount}件）＋${cashText}。CSV登録済み ${yen(r.officialTotal)}（${r.officialCount}件）は別集計・加算しません。`;
    $('yariActions').classList.toggle('hidden',!r.current);if(!r.current)$('yariManualPanel').classList.add('hidden');
    $('yariUndo').classList.toggle('hidden',!last||!r.current||!s?.rows.some(x=>x.id===last));
    $('yariFocusTitle').textContent=r.current?'今月の注目費目':`${Number(m.slice(5))}月の注目費目`;
    $('yariBreakdown').innerHTML=M.focus(r.categories,choice.groups).map(({label,amount})=>`<div class="yari-break-row"><span>${esc(label)}${r.covered?'':'（仮）'}</span><strong>${amount==null?'記録なし':(r.covered?'':'約')+esc(yen(amount))}</strong></div>`).join('');
-   $('yariFocus').querySelector('.yari-focus-note').textContent=(r.covered?'カードCSVと現金通常支出の登録値。':choice.selected?'前月の確認済み支出を参考に選定。':'初期の注目費目。')+' 表示外・未分類も上の合計に含みます。';
+   $('yariFocus').querySelector('.yari-focus-note').textContent=(r.covered?'カードCSVと現金の自分負担支出の登録値。':choice.selected?'前月の確認済み支出を参考に選定。':'初期の注目費目。')+' 表示外・未分類も上の合計に含みます。';
    const recent=(s?.rows||[]).filter(x=>x.date.startsWith(m)).slice().reverse();$('yariRecent').innerHTML=recent.length?`<p class="muted">${r.covered?'加算していない仮記録':'撮影・簡単入力記録'}（修正不要・取り消し任意）</p>`+recent.map(x=>`<div class="yari-break-row"><div><strong>${esc(x.merchant||'簡単入力')}</strong><div class="muted">${esc(x.date)}・${esc(x.category)}・${esc(yen(x.amount))}</div></div><button type="button" data-yari-remove="${esc(x.id)}">取消</button></div>`).join(''):'';
   }catch(e){if(valid()){status('仮やりくりを表示できません：'+e.message);$('yariMetrics').innerHTML='';$('yariBreakdown').innerHTML='';$('yariRecent').innerHTML='';$('yariActions').classList.add('hidden');$('yariUndo').classList.add('hidden');$('yariManualPanel').classList.add('hidden');}console.warn('仮やりくり表示失敗',e);}
  }
