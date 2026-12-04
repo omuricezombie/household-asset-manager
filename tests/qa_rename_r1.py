@@ -7,7 +7,7 @@ def ck(n,v):
  checks.append(n);print('PASS',n,flush=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN'),args=['--no-sandbox','--disable-dev-shm-usage']);p=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,timezone_id='Asia/Tokyo');p.set_default_timeout(12000);p.on('pageerror',lambda e:errors.append(str(e)))
- p.set_content(Path('artifacts/household_rename_0272c1.html').read_text(),wait_until='domcontentloaded',timeout=30000);p.wait_for_function('window.ready && document.querySelector("#petCurrentType").textContent.includes("こむぎ")')
+ p.set_content(Path('artifacts/household_rename_0272.html').read_text(),wait_until='domcontentloaded',timeout=30000);p.wait_for_function('window.ready && document.querySelector("#petCurrentType").textContent.includes("こむぎ")')
  ck('initial form collapsed',not p.locator('#petRenameForm').is_visible()); before=p.evaluate('qa.pet()'); other=p.evaluate('JSON.stringify([...qa.records].filter(([k])=>k!==petKey))')
  p.locator('#petRenameOpen').click();ck('prefilled current name',p.locator('#petRenameInput').input_value()=='こむぎ');p.locator('#petRenameInput').fill('やめる');p.locator('#petRenameCancel').click();ck('cancel no mutation',p.evaluate('qa.pet()')==before);ck('cancel closes',not p.locator('#petRenameForm').is_visible());
  p.locator('#petRenameOpen').click();p.locator('#petRenameInput').fill('   ');p.locator('#petRenameSave').click();ck('blank rejected','入力してください' in p.locator('#petRenameStatus').inner_text());ck('blank preserves all',p.evaluate('qa.pet()')==before)
