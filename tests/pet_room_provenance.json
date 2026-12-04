@@ -1,22 +1,24 @@
 {
-  "base_commit": "cbce521a3e0dc68092d2f1bfe95713d593da5049",
+  "base_commit": "c352c688dabaece75702f7b25fd387ba92ea490c",
   "approved_runtime_delta": {
-    "analysis.js": "9bb14efeaa3d6e47b62c65f0560609d3010d4433e6596aef1254d77e344162d6",
-    "app.js": "c745e4f460b630378aa423a7be90bb12e533e570639f6a16a5ea1b4dde3535f5",
-    "db.js": "b6d939754450e1da9dcfa0877fb5e1d5f4c944a758336e57d942940b68c42aa5",
-    "index.html": "b6d05788c54de1199d77e0964dfd05a2e32d528412331a862c046f775b4992a0",
-    "pet-adult-animal.css": "db883640d6e5246205b44dfca5cc792864f46e98d6dc95f2f52d00aee336f0ee",
-    "pet-adult-animal.js": "65f3e17a9ac6be9b4696f5e0d024eec89edd0a9c3385f32c557106ecdd7665b7",
-    "pet-adult-four.js": "b765045fa4b39d3726628eae984930d81283684a9f99107c23a87d52b73d702f",
-    "pet-brush.css": "fd6fc88429aa161ccb1bf5eb99025cc667a12c32d2aa9c0e9a8dcf4e8aaedf25",
-    "pet-game.css": "5b1e86d486aa8a7cc7bbab1e739608ea903b026469d5998644c2d68016da7610",
-    "pet-illustration.js": "694abd81fa15fb244ea675ffd9dd3f48a1a42be238e1cb227a90f4361fa77e89",
-    "pet-sleep.css": "a07455e04749a90741820a839c965bdeec8e979241a79431a9a84732093b35e1",
-    "pet-teen.css": "f70061ad9bce62779b3dd712486e58bc0100e9953f223163d7a4f89c911562b5",
-    "pet-teen.js": "b1006995add0bd99e132232f141f6841a35f2868a72b897223e3736765f2ef21",
-    "service-worker.js": "4f38617ce29b94109d05bce8b71a7f77a3cf23fa3e872844643208f572e1ede4",
-    "styles.css": "545640ec5d9f7102c259b29eff19bb8945aa05972587653a4a12c561a7a494cb"
+    "app.js": "e5fe035060192a7356641af699d1efe33e5d181b326d677beb506cc32f8183e8",
+    "db.js": "f523f917be7138765ac8da9aae57bfea53c89c937c3dcdd5cfb4b934f57ba57e",
+    "index.html": "4f103b0e393605606cb5ece32876a55221e8b201a9c464a654038ff8abdd8c83",
+    "pet-adult-animal.css": "ad097503208725e80798d72c05a629758719dd1c88942a72454222cff806a400",
+    "pet-adult-animal.js": "ff7415475703e4b30abfbd3645634ce1f8836d79b2d0af296a40f7d475bae849",
+    "pet-adult-four.js": "e4698d6c06bb3d94eda605ab1ebb255f471362ceb08178e70831476be53b9cdb",
+    "pet-brush.css": "b8ac60502c97c0cfd656bac3d29c90a016bd2de628780fab1b62425211f33aaa",
+    "pet-game.css": "7f41dd1652a7d26f2b11f61f558b0c0dea9ab8148cea149b0d7017735200e41b",
+    "pet-illustration.js": "b6b79172fabc61024a7bbd7aac84cb5d2780ba16b2d9d0cfdbfacede0863bef4",
+    "pet-sleep.css": "4520da80cb2011ff58b14942e25acf4e74c92df92ee7235380383f621cf19452",
+    "pet-teen.css": "c3fa02a2f019e925f2dd4f7035281fd73a80113ccb8c0929922713b8156f4ac0",
+    "pet-teen.js": "d9b7c9a9996e74e079194138abea847fa09c4de7e281702f9b85a4ae3c9e0bdc",
+    "service-worker.js": "fa505adac17c4dd007b3f351c208764c8144352eec1eaf5a8379a13f6dac7885",
+    "styles.css": "0fc64be72064c687fafbdf09cdd3ee1f3d1317f34ea01a549ab3452673114a3f",
+    "yari-card.js": "1ca72f5a160062fde2ecba350e71370c898e68e89d132467cda5ddfb619b74f2",
+    "yari-model.js": "a02c5ea1852fab4ae285d9bd14846d08eaf9d5551f9502d4de3e698cbffda6ce",
+    "yari-store.js": "4cb01784304d7e831705ecf5f5dba6daace3fac0be2f34376255a863d269bcb9"
   },
-  "qa_fixture_sha256": "8adeabceb9578ef59d5ad56e09084ffb3dad0b63f3a8648e41a244fd42a204c9",
-  "human_qa_approved_scope": "2026-12-04: exact analysis simple r1 overlay and one-line pet navigation change approved; version/cache alignment only. Candidate CI 100/100, real IndexedDB 34/34; formal markers only."
+  "qa_fixture_sha256": "894cb07d77855ad858a3c1db38a18759171e10dd2b348f9c1fbeb8a8dc755282",
+  "human_qa_approved_scope": "r3/r4 provisional UI and r5 cash normal-expense display Human QA accepted; candidate.2 CI 107/107, real IDB 35/35; release preparation changes version/cache and QA expectations only. Integrated Android production verification pending."
 }
