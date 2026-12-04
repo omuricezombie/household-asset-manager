@@ -137,6 +137,13 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0268-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0267-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0268_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.69-candidate.1 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0269c1-approved"
+          git archive b40e1062780a2f6772c00c74f9a05a8065879f28 | tar -x -C "$RUNNER_TEMP/ham-v0269c1-approved"
+          cd "$RUNNER_TEMP/ham-v0269c1-approved"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0268-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0269c1_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: node tests/pet_bond_carry_model_qa.cjs
       - run: node tests/sw_cache_priority_qa.cjs
@@ -180,7 +187,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0269c1_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0269_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -196,7 +203,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0269c1.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0269.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -205,7 +212,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0269c1-qa
+          name: adult-v0269-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -225,6 +232,7 @@ jobs:
             AI_QA_0268c1*.json
             AI_QA_0268*.json
             AI_QA_0269c1*.json
+            AI_QA_0269*.json
             artifacts/pet_bond_carry_idb_result.json
             artifacts/pet_bond_idb_result.json
             artifacts/analysis-stability-*-results.json
