@@ -6,7 +6,7 @@ checks=[];errors=[];warnings=[]
 def ck(n,v):
  if not v:raise AssertionError(n)
  checks.append(n); print('PASS',n,flush=True)
-html=Path(sys.argv[1] if len(sys.argv)>1 else 'artifacts/household_v0267_teen_human_qa.html').read_text()
+html=Path(sys.argv[1] if len(sys.argv)>1 else 'artifacts/household_v0268_teen_human_qa.html').read_text()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox']);p=b.new_page(viewport={'width':390,'height':844});p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:warnings.append(m.text) if m.type in ['error','warning'] else None)
  p.clock.install();p.set_content(html,wait_until='domcontentloaded',timeout=30000);p.wait_for_function('window.__qaReady===true');
@@ -33,7 +33,7 @@ with sync_playwright() as pw:
    if a=='ball':advance(800);ck(k+' ball faces right',c.get_attribute('data-direction')=='right');advance(d-800)
    else:advance(d)
    idle();state('idle');ck(k+' '+a+' return',layer.get_attribute('data-action')=='idle')
-  ck(k+' original reward total cap',save()['activePet']['affection']==40 and save()['activePet']['daily']['used']==10);ck(k+' points unchanged',save()['awards']==before['awards']);
+  ck(k+' bond daily cap from affection 30',save()['activePet']['affection']==35 and save()['activePet']['daily']['used']==5);ck(k+' points unchanged',save()['awards']==before['awards']);
   # sleep / home sharing: same normal state machine with shortened QA idle/sleep durations.
   before=save();advance(snap()['remaining']);state('drowsy');ck(k+' drowsy',ch.get_attribute('data-sleep-state')=='drowsy');advance(3600);state('sleep');ck(k+' sleep marker',ch.get_attribute('data-sleep-state')=='sleep');ck(k+' zzz',ch.locator('.pet-sleep-zzz').evaluate('e=>getComputedStyle(e).display')=='block');ck(k+' accepted sleep pose',c.get_attribute('data-sleep-pose')==str(k in ['animal','fairy']).lower());ck(k+' sleep renderer no interval',p.evaluate('!HAM.PetTeen._test.running()'))
   remain=snap()['remaining'];nav('home');p.wait_for_function('document.querySelector("#petVisitor .pet-illustration")?.dataset.teenLive==="true"');ck(k+' home same sleep',p.locator('#petVisitor .pet-character').get_attribute('data-sleep-state')=='sleep' and abs(snap()['remaining']-remain)<2000);ck(k+' home size',p.locator('#petVisitor .teen-live canvas').bounding_box()['width']<128)
@@ -46,4 +46,4 @@ with sync_playwright() as pw:
  seed('animal',100);ck('baby renderer unchanged',p.locator('#petAvatar .pet-character').get_attribute('data-growth')=='baby' and not p.locator('#petAvatar .teen-live').count() and snap()['state']=='idle');click('ball');ck('baby ball class',p.locator('#petAvatar .pet-character').get_attribute('data-action')=='ball');advance(4100);state('idle')
  ck('no JS errors',not errors);ck('no console errors/warnings',not warnings);b.close()
 report={'count':len(checks),'checks':checks,'errors':errors,'warnings':warnings,'scope':'real Chromium; actual candidate PetGame + CSS + asset bytes, in-memory synthetic DB, accelerated clocks; no real IndexedDB/SW/URL'}
-Path('AI_QA_0267_teen_live_browser.json').write_text(json.dumps(report,indent=2,ensure_ascii=False));print('TEEN LIVE BROWSER PASS',len(checks))
+Path('AI_QA_0268_teen_live_browser.json').write_text(json.dumps(report,indent=2,ensure_ascii=False));print('TEEN LIVE BROWSER PASS',len(checks))

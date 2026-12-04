@@ -116,11 +116,30 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0266-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0265-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0266_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.67 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0267-stable"
+          git archive 890cf6f9ac2b7dd5ccfadf0fe72a8f38a3bc7235 | tar -x -C "$RUNNER_TEMP/ham-v0267-stable"
+          cd "$RUNNER_TEMP/ham-v0267-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0266-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0267_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.68-candidate.1 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0268c1-approved"
+          git archive e9a9857ed51ebb25c25a592ecd907614f6d1da30 | tar -x -C "$RUNNER_TEMP/ham-v0268c1-approved"
+          cd "$RUNNER_TEMP/ham-v0268c1-approved"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0267-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0268c1_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: python tests/build_growth_standalone.py
       - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
+      - name: Integrated companion Human QA wrapper verification
+        run: |
+          python tests/build_bond_human_qa.py artifacts/household_bond_human_qa.html
+          python tests/bond_human_browser_qa.py artifacts/household_bond_human_qa.html
       - run: node tests/profile_rollback_fence_mock.cjs
       - run: python tests/classification_idb_qa.py
+      - run: python tests/pet_bond_idb_qa.py
       - run: python tests/profile_integration_idb_qa.py
       - run: python tests/qa_advance_idb.py
       - run: python tests/pet_room_idb_qa.py
@@ -150,7 +169,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0267_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0268_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -166,7 +185,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0267.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0268.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -175,7 +194,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0267-qa
+          name: adult-v0268-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -192,6 +211,9 @@ jobs:
             AI_QA_0265*.json
             AI_QA_0266*.json
             AI_QA_0267*.json
+            AI_QA_0268c1*.json
+            AI_QA_0268*.json
+            artifacts/pet_bond_idb_result.json
             artifacts/analysis-stability-*-results.json
             AI_QA_analysis_anchor_r1.json
             cash_presets_qa_result.json

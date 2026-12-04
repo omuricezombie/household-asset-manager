@@ -33,7 +33,7 @@
   function rememberAdultFacing(){if(!adultLive()||adultReturn?.owner===active()?.id)return;const host=current==='home'?$('petVisitor'):$('petAvatar');adultReturn={owner:active()?.id,direction:host?.querySelector('.pet-character')?.dataset.facing||facing()};}
   function restoreAdultFacing(){const saved=adultReturn;adultReturn=null;if(!saved||!adultLive()||saved.owner!==active()?.id)return;const d=saved.direction;faceStep=Math.max(0,FACING.indexOf(d));for(const host of [$('petAvatar'),$('petVisitor')]){const ch=host?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');if(ch?.dataset.type===active()?.type&&ch.dataset.growth==='adult'&&art){changeTeenFacing(art,d);ch.dataset.facing=d;}}}
   // One transient sleep state shared by Home and the room. Never persisted.
-  let sleepController=null,sleepOwner=null,sleepStage=null,sleepState='',sleepPaused=false,sleepQueued=null;
+  let sleepController=null,sleepOwner=null,sleepStage=null,sleepState='',sleepPaused=false,sleepQueued=null,mealSleepOwner=null;
   function adultAnimal(stage=petStage(),pet=active()){return stage==='adult'&&pet?.type==='animal';}
   function adultLive(stage=petStage(),pet=active()){return stage==='adult'&&(adultAnimal(stage,pet)||!!HAM.AdultFourArt?.SPECIES[pet?.type]);}
   function liveStage(stage=petStage(),pet=active()){return stage==='teen'||adultLive(stage,pet);}
@@ -66,7 +66,7 @@
     if(!sleepController){
       if(sleepBlocked()){refreshTeen();return;}
       sleepOwner=active().id;sleepStage=petStage();
-      sleepController=createSleepController({short:false,onChange:showSleep,canBedSequence:()=>window.__furnCanBedSequence?.()===true,isBedMoving:()=>HAM.PetRoom?.moving()===true});
+      sleepController=createSleepController({short:false,onChange:showSleep,idleScale:()=>{const p=active(),afterMeal=!!p&&mealSleepOwner===p.id;mealSleepOwner=null;return bondIdleScale(p,afterMeal);},canBedSequence:()=>window.__furnCanBedSequence?.()===true,isBedMoving:()=>HAM.PetRoom?.moving()===true});
     }
     if(sleepBlocked())sleepController.pause();else sleepController.resume();
     refreshTeen();
@@ -230,15 +230,127 @@
     const signature=expanded?p.id+':'+petStage()+':'+next:'';
     if(signature!==growthSignature){growthSignature=signature;$('petGrowthPreview').innerHTML=expanded?[petStage(),next].map((stage,i)=>'<div><span class="pet-choice-preview">'+characterHtml(false,{...p},'front',stage)+'</span><small>'+(i?'成長後':'現在')+'・'+STAGE_NAMES[stage]+'</small></div>').join(''):'';}
   }
+  // The day-start affection is recoverable from the existing stored daily.used.
+  // Preserve any affection earned under older versions; do not revoke it.
+  function bondDailyCap(p){
+    if(!p)return DAILY_CAP;
+    const used=p.daily?.date===thisDay()?cap(p.daily.used,DAILY_CAP):0;
+    const start=Math.max(0,p.affection-used);
+    return Math.max(used,start<20?10:start<50?5:start<80?3:1);
+  }
+  function bondGain(p,gain){return Math.min(gain,Math.max(0,bondDailyCap(p)-(p.daily?.used||0)),Math.max(0,100-p.affection));}
   function petPersonality(pet){
     if(!pet)return {id:'curious',name:'まだ探検中'};
     const sum=Object.values(pet.traits).reduce((a,b)=>a+b,0);
-    if(sum<3)return {id:'curious',name:'まだ探検中'};
-    const top=Object.keys(pet.traits).sort((a,b)=>pet.traits[b]-pet.traits[a])[0];
-    return {id:top,name:({pet:'甘えんぼ',food:'食いしんぼ',play:'元気いっぱい',calm:'のんびり'})[top]};
+    if(sum<8)return {id:'curious',name:'まだ探検中'};
+    const ranked=Object.keys(pet.traits).sort((a,b)=>pet.traits[b]-pet.traits[a]);
+    if((pet.traits[ranked[0]]-pet.traits[ranked[1]])/sum<0.15)return {id:'balanced',name:'バランス型'};
+    return {id:ranked[0],name:({pet:'甘えんぼ',food:'食いしんぼ',play:'元気いっぱい',calm:'のんびり'})[ranked[0]]};
+  }
+  function bondIdleScale(p,afterMeal=false){const id=petPersonality(p).id;return id==='food'?(afterMeal?.65:.9):id==='calm'?.8:id==='play'?1.25:1;}
+  function bondFacingStep(p,step,random=Math.random){return p?.affection>=40&&petPersonality(p).id==='pet'&&random()<.55?0:(step+1)%FACING.length;}
+  function bondIdleMessage(p){
+    if(!p)return 'まずは一緒に過ごす相棒を選ぼう。';
+    const id=petPersonality(p).id,a=p.affection;
+    if(a>=70)return ({pet:'そばにいると安心するみたい。',food:'一緒にごはんを食べる時間が大好き。',play:'一緒なら何でも楽しいみたい！',calm:'あなたのそばでゆったりくつろいでいる。',balanced:'あなたのそばで気ままに過ごしている。'})[id]||'あなたを見つけると、嬉しそうに近づいてくる。';
+    if(a>=40)return ({pet:'あなたのほうをじっと見ている。',food:'おいしいものを思い出しているみたい。',play:'まだまだ遊びたいみたい！',calm:'ゆっくり過ごすのが好きみたい。'})[id]||'あなたに慣れてきたみたい。';
+    if(a>=20)return '少しずつ仲良くなってきたね。';
+    return '新しい部屋を観察している。';
+  }
+  function bondReply(p,id,base){
+    const trait=petPersonality(p).id;if(p.affection<40)return base;
+    if(id==='pet'&&trait==='pet')return 'もっとなでてほしそう。';
+    if(id==='feed'&&trait==='food')return 'おなかいっぱい！ 満足そうにしている。';
+    if(id==='ball'&&trait==='play')return 'まだ遊びたい！ '+base;
+    if(id==='rest'&&trait==='calm')return '安心してゆったりくつろいでいる。';
+    return base;
   }
   function activeRewardFor(categories,pet=active()){
     return !!pet&&Object.values(state.awards).some(a=>a.petId===pet.id&&a.items.some(x=>categories.includes(x.category)));
+  }
+  // Long-term memories are independent of petGameStateV1; older clients preserve this settings key.
+  const JOURNAL_PREFIX='petBondJournalV1:',JOURNAL_MILESTONES=[7,30,90,180,365];
+  let journalSerial=0,journalErrorOwner=null;
+  const GIFT_PREFIX='petBondGiftV1:', BALL_COLORS={normal:'いつものボール',pink:'ローズ',blue:'ブルー',green:'グリーン'};
+  let giftOwner=null,giftColor='normal',giftBusy=false;
+  function validGift(v){return !!v&&v.version===1&&Object.hasOwn(BALL_COLORS,v.ballColor);}
+  function giftUnlocked(j){return validJournal(j)&&j.days>=7;}
+  function applyGiftColor(owner,color){giftOwner=owner;giftColor=color;const room=$('petRoom');if(room)room.dataset.bondBall=active()?.id===owner?color:'normal';}
+  function renderGift(owner,journal,gift,failed){
+    const el=$('petBondGift');if(!el)return;
+    const unlocked=!failed&&giftUnlocked(journal),valid=gift==null||validGift(gift),color=unlocked&&validGift(gift)?gift.ballColor:'normal';
+    applyGiftColor(owner,color);el.classList.toggle('hidden',!unlocked);
+    if(el.dataset.owner!==owner||el.dataset.unlocked!==String(unlocked)){el.open=unlocked&&gift==null;el.dataset.owner=owner;el.dataset.unlocked=String(unlocked);}
+    $('petGiftSummary').textContent=validGift(gift)?'ボール：'+BALL_COLORS[color]+'（変更）':'7日記念のプレゼント';
+    $('petGiftNote').textContent=!valid?'プレゼントの記録を確認できません。':gift?'好きな色にいつでも交換できます。':'好きなボールを相棒にプレゼントできます。';
+    $('petGiftColors').innerHTML=Object.entries(BALL_COLORS).map(([key,label])=>'<button type="button" data-gift-color="'+key+'" aria-pressed="'+(color===key)+'" '+(!valid||giftBusy?'disabled':'')+'><span class="bond-ball-swatch" aria-hidden="true"></span><span>'+label+'</span><small>'+(gift&&color===key?'使用中':key==='normal'?'標準':gift?'変更する':'プレゼント')+'</small></button>').join('');
+  }
+  async function selectGift(color){
+    const owner=active()?.id,epoch=dataEpoch;if(!owner||dataReplacing||giftBusy||!Object.hasOwn(BALL_COLORS,color))return;
+    giftBusy=true;const status=$('petGiftStatus');if(status)status.textContent='保存中…';
+    const task=saveChain.catch(()=>{}).then(async()=>{
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==owner)throw Error('相棒が変更されました。');
+      const settings=await DB.getAll('settings'),stored=settings.find(x=>x.key===KEY)?.value,journal=settings.find(x=>x.key===JOURNAL_PREFIX+owner)?.value,key=GIFT_PREFIX+owner,old=settings.find(x=>x.key===key)?.value;
+      if(stored?.enabled!==true||stored.activePet?.id!==owner||!giftUnlocked(journal)||old!=null&&!validGift(old))throw Error('特典を確認できません。');
+      if(old?.ballColor!==color)await DB.atomicChanges({settings:[{key,value:{version:1,ballColor:color}}]},{},null,{settings});
+      return old==null&&color!=='normal';
+    });saveChain=task.then(()=>{},()=>{});
+    try{const first=await task;if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing){applyGiftColor(owner,color);if(status)status.textContent=first?'プレゼントを渡しました！ 次のボール遊びで使えます。':BALL_COLORS[color]+'を選びました。';const panel=$('petBondGift');if(panel)panel.open=false;}}
+    catch(e){if(epoch===dataEpoch&&active()?.id===owner&&status)status.textContent='保存できませんでした。もう一度お試しください。';}
+    finally{giftBusy=false;if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing)void renderJournal();}
+  }
+  function journalDay(day){
+    if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
+    const d=new Date(day+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===day;
+  }
+  function validJournal(v){
+    if(!v||v.version!==1||!Number.isSafeInteger(v.days)||v.days<1||!journalDay(v.firstDay)||!journalDay(v.lastDay)||v.firstDay>v.lastDay||!v.milestones||typeof v.milestones!=='object'||Array.isArray(v.milestones))return false;
+    const span=(Date.parse(v.lastDay)-Date.parse(v.firstDay))/86400000+1;
+    if(v.days>span)return false;
+    let prev=v.firstDay;
+    for(const [k,d] of Object.entries(v.milestones))if(!JOURNAL_MILESTONES.includes(Number(k))||String(Number(k))!==k||!journalDay(d)||d<prev||d>v.lastDay||Number(k)>v.days)return false;else prev=d;
+    return JOURNAL_MILESTONES.every(n=>Object.hasOwn(v.milestones,String(n))===(v.days>=n));
+  }
+  function journalNext(old,day){
+    if(!journalDay(day))throw Error('交流日の形式が不正です。');
+    if(old!=null&&!validJournal(old))throw Error('交流記録の形式を確認できません。');
+    if(old&&day<=old.lastDay)return null;
+    const days=(old?.days||0)+1,milestones={...(old?.milestones||{})};
+    if(JOURNAL_MILESTONES.includes(days))milestones[days]=day;
+    return {version:1,days,firstDay:old?.firstDay||day,lastDay:day,milestones};
+  }
+  function journalCards(value){
+    if(!validJournal(value))return '<p class="muted">交流記録はまだありません。</p>';
+    const rows=JOURNAL_MILESTONES.filter(n=>value.days>=n);
+    return '<p>交流した日数：<strong>'+value.days+'日</strong></p><p class="muted">記録開始 '+safeText(value.firstDay)+' ／ 最後の交流 '+safeText(value.lastDay)+'</p>'+(rows.length?'<div class="album-medals">'+rows.map(n=>'<div class="album-medal"><span aria-hidden="true">♡</span><div><strong>交流 '+n+'日記念</strong><small>'+safeText(value.milestones[n])+'</small></div></div>').join('')+'</div>':'<p class="muted">最初の記念カードは交流7日で残ります。</p>');
+  }
+  async function renderJournal(){
+    const el=$('petBondJournal'),p=active(),serial=++journalSerial,epoch=dataEpoch;if(!el)return;
+    el.classList.toggle('hidden',!p||!state?.enabled||dataReplacing);if(!p||dataReplacing||!state?.enabled){applyGiftColor(null,'normal');return;}
+    const owner=p.id;let value,gift,failed=false;if(giftOwner!==owner){applyGiftColor(owner,'normal');$('petBondGift')?.classList.add('hidden');if($('petGiftStatus'))$('petGiftStatus').textContent='';}
+    try{const row=await DB.get('settings',JOURNAL_PREFIX+owner);value=row?.value;if(row&&!validJournal(value))failed=true;gift=(await DB.get('settings',GIFT_PREFIX+owner))?.value;}catch(_){failed=true;}
+    if(serial!==journalSerial||epoch!==dataEpoch||active()?.id!==owner||dataReplacing)return;
+    const days=validJournal(value)?value.days:0,next=JOURNAL_MILESTONES.find(n=>n>days),today=value?.lastDay===thisDay();
+    $('petBondDays').textContent=failed?'確認できません':days+'日';
+    $('petBondNote').textContent=failed?'記録を確認できません。既存記録は変更していません。':journalErrorOwner===owner?'交流記録を保存できませんでした。次のお世話で再度確認します。':today?'今日の交流を記録しました。':days?'好きなときに触れ合って記録を増やせます。':'最初のお世話から記録します。';
+    $('petBondNext').textContent=failed?'':next?(next===7?'次の特典：ボールの色（交流7日・あと'+(next-days)+'日）':'次の交流記念：'+next+'日（あと'+(next-days)+'日）'):'365日記念達成。これからも交流日数は増えていきます。';
+    renderGift(owner,value,gift,failed);
+  }
+  async function recordJournal(owner,day){
+    const key=JOURNAL_PREFIX+owner,row=await DB.get('settings',key);
+    if(row&&!validJournal(row.value))throw Error('交流記録の形式を確認できません。');
+    if(!journalNext(row?.value,day))return;
+    const settings=await DB.getAll('settings'),stored=settings.find(x=>x.key===KEY)?.value;
+    if(stored?.enabled!==true||stored.activePet?.id!==owner)return;
+    const latest=settings.find(x=>x.key===key);if(latest&&!validJournal(latest.value))throw Error('交流記録の形式を確認できません。');
+    const value=journalNext(latest?.value,day);if(!value)return;
+    await DB.atomicChanges({settings:[{key,value}]},{},null,{settings});
+  }
+  function persistInteraction(owner,day){
+    const committed=persist();
+    // Serialize the independent journal after successful care save. Restore waits for both.
+    saveChain=committed.then(async()=>{try{await recordJournal(owner,day);if(journalErrorOwner===owner)journalErrorOwner=null;}catch(e){journalErrorOwner=owner;console.warn('交流記録の保存失敗',e.message);}});
+    return saveChain;
   }
   function persist(){
     if(dataReplacing)return Promise.resolve();
@@ -255,7 +367,7 @@
   // Restore/reset must not leave a pre-restore companion in memory or allow stale async reward reads to save it.
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
-    dataReplacing=true;dataEpoch++;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
+    dataReplacing=true;dataEpoch++;journalSerial++;journalErrorOwner=null;applyGiftColor(null,'normal');if($('petBondGift')){delete $('petBondGift').dataset.owner;delete $('petBondGift').dataset.unlocked;$('petBondGift').open=false;}if($('petGiftStatus'))$('petGiftStatus').textContent='';mealSleepOwner=null;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
     clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
@@ -307,7 +419,8 @@
   function personality(){return petPersonality(active());}
   function hasCategoryAward(categories){return activeRewardFor(categories);}
   function actionAvailable(action){
-    return !!active()&&level()>=action.level&&(!action.categories||hasCategoryAward(action.categories));
+    const p=active(),early=action.id==='brush'?20:action.id==='ball'?50:null;
+    return !!p&&(level()>=action.level||early!==null&&p.affection>=early)&&(!action.categories||hasCategoryAward(action.categories));
   }
   function todayReset(){
     const p=active();
@@ -338,9 +451,7 @@
     if(mood==='play')return 'まだまだ遊べそう！';
     if(mood==='calm')return 'まったり過ごしている。';
     if(!active())return 'まずは一緒に過ごす相棒を選ぼう。';
-    if(active().affection>=70)return 'あなたを見つけると、嬉しそうに近づいてくる。';
-    if(active().affection>=30)return '少しずつ仲良くなってきたね。';
-    return 'のんびり過ごしている。';
+    return bondIdleMessage(active());
   }
   function paintCharacter(){
     if(!state.enabled)return;
@@ -377,6 +488,7 @@
     const room=$('petRoom');
     if(room){
       // Theme is derived from the existing companion type, not persisted.
+      room.dataset.bondBall=pet?.id===giftOwner?giftColor:'normal';
       room.dataset.roomType=pet&&PET_TYPES.some(t=>t.id===pet.type)?pet.type:'';
       room.classList.toggle('pet-room-decorated',hasCategoryAward(['日用品','家電']));
     }
@@ -432,14 +544,14 @@
     }
     const priorAdultReturn=adultReturn;
     rememberAdultFacing();
-    clearSleep();
+    mealSleepOwner=null;clearSleep();
     const approachPet=active().id;
     if(current==='pet'&&window.__furnBeforeAction){
       if(!await window.__furnBeforeAction(id,item.type)||epoch!==dataEpoch||current!=='pet'||!isEnabled()||active()?.id!==approachPet||sleepBlocked()){if(active()?.id===approachPet&&mood==='idle')adultReturn=priorAdultReturn;return;}
     }
     todayReset();
     const p=active();
-    const gained=Math.min(item.gain,Math.max(0,DAILY_CAP-p.daily.used),Math.max(0,100-p.affection));
+    const gained=bondGain(p,item.gain);
     p.daily.used+=gained;p.affection+=gained;
     if(p.daily.traitsUsed<12){
       for(const k of Object.keys(p.traits))p.traits[k]=Math.round(p.traits[k]*0.985*100)/100;
@@ -449,17 +561,17 @@
     p.lastAction=DB.now();clearTimeout(actionTimer);mood=item.type;
     visualAction=['brush','ball'].includes(id)&&animatedStage()?id:'';
     const sequence=++actionSequence;
-    await persist();
+    await persistInteraction(p.id,p.daily.date);
     if(epoch!==dataEpoch||sequence!==actionSequence)return;
     teenAction=liveStage()&&['pet','feed','rest','brush','ball'].includes(id)?id:'';teenActionStarted=performance.now();
     paintCharacter();
     if(item.type===mood)restartBabyCare(item.type);
     const reply=visualAction==='brush'?HAM.PetIllustration.careReply(p.type):visualAction==='ball'?HAM.PetIllustration.ballReply(p.type):item.reply;
-    speak(reply+(gained?' 愛情度 +'+gained:''));
-    renderStats();
+    speak(bondReply(p,id,reply)+(gained?' 愛情度 +'+gained:''));
+    renderStats();void renderJournal();if($('petAlbum')?.open)void renderAlbum();
     clearTimeout(actionTimer);
     const duration=visualAction==='ball'?4100:visualAction==='brush'?2700:mood==='calm'&&(petStage()==='baby'||teenAction==='rest')?3200:1700;
-    actionTimer=setTimeout(()=>{mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();speak(moodMessage());syncSleep();},duration);
+    actionTimer=setTimeout(()=>{mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();if(item.type==='food'&&active()?.id===p.id)mealSleepOwner=p.id;paintCharacter();speak(moodMessage());syncSleep();},duration);
   }
   // Pointer events cover a tap or a sliding finger gesture on the character.
   // One gesture triggers exactly one "pet" action; dragging does not farm affection.
@@ -798,14 +910,17 @@
     if(archived){try{const row=await DB.get('settings',GROWTH_PREFIX+p.id);if(row){if(DB.validPetGrowth(row.value))growth=row.value;else unavailable=true;}}catch(_){unavailable=true;}}
     else{growth=growthReady&&growthOwner===p.id?growthRecord:null;unavailable=!growthReady;}
     if(serial!==albumSerial||epoch!==dataEpoch||dataReplacing||!state.enabled||!box.open)return;
+    let journal=null,journalFailed=false;try{const row=await DB.get('settings',JOURNAL_PREFIX+p.id);journal=row?.value;if(row&&!validJournal(journal))journalFailed=true;}catch(_){journalFailed=true;}
+    if(serial!==albumSerial||epoch!==dataEpoch||dataReplacing||!state.enabled||!box.open)return;
     const m=albumModel(p,growth,state.awards,archived),stage=archived?'adult':petStage(p),monthLabel=x=>x.replace('-','年')+'月';
     const card=(icon,title,count,rows)=>'<div class="album-medal '+(count?'':'album-empty-medal')+'"><span aria-hidden="true">'+icon+'</span><div><strong>'+title+'</strong><small>'+(count?count+'か月・初回 '+monthLabel(rows[rows.length-1].month):'記録なし')+'</small></div></div>';
     const dateLabel=d=>d.replace('-','年').replace('-','月')+'日';
     body.innerHTML='<div class="album-hero"><span class="pet-archive-preview">'+characterHtml(false,p,'front',stage)+'</span><div><strong>'+safeText(p.name)+'</strong><small>'+STAGE_NAMES[stage]+'・'+(archived?'図鑑に保存済み':'現在の相棒')+'</small><small>月次報酬台帳 '+m.rows.length+'か月分</small></div></div>'+
       '<h3>思い出</h3>'+(m.events.length?'<div class="album-timeline">'+m.events.map(e=>'<div class="album-event"><span class="pet-archive-preview">'+characterHtml(false,p,'front',e.stage)+'</span><div><strong>'+e.label+'</strong><small>'+dateLabel(e.date)+'</small></div></div>').join('')+'</div>':'<p class="muted">日付の記録はまだありません。</p>')+
       '<p class="muted">'+(unavailable?'成長日の読込ができませんでした。再確認してください。':'日付が記録されている思い出のみ表示します。')+'</p><h3>記念カード・実績</h3><div class="album-medals">'+card('★','実収支プラス',m.black.length,m.black)+card('✧','節約の達成',m.saved.length,m.saved)+card('❖','節約水準の維持',m.maintained.length,m.maintained)+'</div>'+
+      '<h3>交流の記念カード</h3>'+(journalFailed?'<p class="muted">交流記録を確認できません。</p>':journalCards(journal))+'<p class="muted">新機能の記録開始以降、お世話した日を1日1回記録します。連続でなくても大丈夫です。ポイント・コインは増えません。</p>'+
       '<h3>月ごとの記録</h3>'+(m.rows.length?'<div class="album-months">'+m.rows.map(r=>'<details><summary><strong>'+monthLabel(r.month)+'</strong><span>'+r.points.toLocaleString('ja-JP')+' pt</span></summary><p>'+([...(r.bonus?['実収支プラス']:[]),...r.items.map(i=>safeText(i.category)+(i.kind==='maintain'?'・維持':'・節約'))].join(' ／ ')||'現在の台帳に成果の記録なし')+'</p></details>').join('')+'</div>':'<p class="muted">月次報酬が記録されるとここに並びます。</p>')+
-      '<p class="muted">既存の報酬台帳に基づく記念表示です。報酬再判定で実績は変わります。記録月数は月末確定の保証ではありません。追加のポイント・コインや家具は獲得しません。</p>';
+      '<p class="muted">家計の記念カード・月ごとの記録は報酬台帳に基づき、報酬再判定で実績は変わります。交流の記念カードは別の記録です。記録月数は月末確定の保証ではありません。追加のポイント・コインや家具は獲得しません。</p>';
   }
   function renderArchives(){
     if(!$('petArchiveList'))return;
@@ -840,7 +955,7 @@
     if(dataReplacing||!state?.enabled||!active()||!['home','pet','history'].includes(current)||document.hidden||document.body.classList.contains('app-locked')||prefersReducedMotion())return;
     facingTimer=setInterval(()=>{
       if(sleepState||mood!=='idle'||prefersReducedMotion()||document.querySelector('#petVisitor.pet-home-held'))return;
-      faceStep=(faceStep+1)%FACING.length;
+      faceStep=bondFacingStep(active(),faceStep);
       document.querySelectorAll('#petAvatar .pet-character,#petVisitor .pet-character')
         .forEach(el=>{
           if(el.closest?.('#petAvatar[data-furn-travel]'))return;
@@ -878,10 +993,10 @@
     renderGrowth();
     if($('petPersonality'))$('petPersonality').textContent=personality().name;
     todayReset();
-    if($('petDailyCap'))$('petDailyCap').textContent='今日の愛情 +'+(p?.daily.used||0)+'/'+DAILY_CAP;
+    if($('petDailyCap'))$('petDailyCap').textContent=p?.affection>=100?'愛情度100・性格は触れ合いで変化します':'今日の愛情 +'+(p?.daily.used||0)+'/'+bondDailyCap(p);
     if($('petActions'))$('petActions').innerHTML=ACTIONS.map(a=>{
       const unlocked=actionAvailable(a);
-      const detail=a.categories?'（'+a.categories.join('・')+'の節約報酬）':('（Lv.'+a.level+'）');
+      const detail=a.categories?'（'+a.categories.join('・')+'の節約報酬）':a.id==='brush'?'（愛情20 / Lv.2）':a.id==='ball'?'（愛情50 / Lv.2）':('（Lv.'+a.level+'）');
       return '<button type="button" data-pet-action="'+a.id+'" '+(unlocked?'':'disabled')+' class="pet-action">'+
         '<span class="pet-action-icon">'+a.icon+'</span><span>'+a.label+'</span>'+
         (unlocked?'':'<small>'+safeText(detail)+'</small>')+'</button>';
@@ -908,7 +1023,7 @@
       if(!sleepEligible()||sleepOwner!==active()?.id||sleepStage!==petStage())clearSleep();
       paintCharacter();
       syncSleep();
-      renderStats();
+      renderStats();void renderJournal();
       renderCompanionChoices();
       renderStarterGallery();
       renderArchives();
@@ -1059,6 +1174,7 @@
       state.categories=CATEGORY_LIST.filter(k=>k===cat?input.checked:state.categories.includes(k));
       void persist();
     });
+    if($('petGiftColors'))$('petGiftColors').addEventListener('click',e=>{const b=e.target.closest('[data-gift-color]');if(b)void selectGift(b.dataset.giftColor);});
     if($('petAlbum'))$('petAlbum').addEventListener('toggle',()=>{if(state&&!dataReplacing)void renderAlbum();});
     if($('petAlbumOwner'))$('petAlbumOwner').onchange=e=>{albumSelected=e.target.value;void renderAlbum();};
     if($('petRecalculate'))$('petRecalculate').onclick=()=>void rebuildRewards();
@@ -1085,5 +1201,5 @@
     // Defaults are intentionally OFF; no extra persistent data is written until enabled.
   }
   HAM.PetGame={init,onScreen,render,isEnabled,setEnabled,flushPendingSave,flushCompanionSave,replaceStoredData,normalizeLegacyForRoom:value=>normalize(value),sleepSnapshot:()=>sleepController?.snapshot()||null,
-    _test:{prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,sleepSnapshot:()=>sleepController?.snapshot()||null}};
+    _test:{prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,bondDailyCap,bondGain,bondIdleScale,bondFacingStep,bondIdleMessage,bondReply,actionAvailable,validJournal,journalNext,validGift,giftUnlocked,sleepSnapshot:()=>sleepController?.snapshot()||null}};
 })(window);
