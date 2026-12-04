@@ -665,8 +665,32 @@ async function setCardAdvance(id){
 }
 function isCardAdvanceMethod(method){return ['dbarai','id','dcard'].includes(method);}
 function isManualAdvanceCandidate(t){return t.sourceType==='manual'&&n(t.advanceShare)>0&&isCardAdvanceMethod(t.paymentMethod)&&!t.linkedCsvTransactionId&&['expense','advance_pending'].includes(t.kind);}
-function updateAdvanceCalc(){const total=parseAmount($('advanceTotal').value),own=$('advanceOwn').value.trim()===''?0:parseAmount($('advanceOwn').value);$('advanceOther').value=Number.isSafeInteger(total)&&Number.isSafeInteger(own)&&total>=own?formatAmount(total-own):'';$('advanceCategoryWrap').classList.toggle('hidden',!(Number.isSafeInteger(own)&&own>0));$('advanceMealWrap').classList.toggle('hidden',$('advanceCategory').value!=='食費');}
-async function saveAdvance(){const total=parseAmount($('advanceTotal').value),own=$('advanceOwn').value.trim()===''?0:parseAmount($('advanceOwn').value);if(!Number.isSafeInteger(total)||!Number.isSafeInteger(own)||total<=0||own<0||own>total)return toast('金額を確認してください。');if(own===total)return toast('立替額が0円です。通常支出として登録してください。');const date=$('advanceDate').value||dateForSelected();if(!confirmNonCurrentEntry(date))return;await DB.put('transactions',{id:DB.uid('tx'),date,month:DB.monthOfDate(date),kind:isCardAdvanceMethod($('advancePayment').value)?'advance_pending':'expense',amount:total,ownShare:own,advanceShare:total-own,advanceStatus:(total-own)>0?'unpaid':null,paymentMethod:$('advancePayment').value,merchantRaw:$('advanceMerchant').value.trim(),merchantNormalized:$('advanceMerchant').value.trim(),category:own>0?$('advanceCategory').value||'未分類':'未分類',mealType:own>0&&$('advanceCategory').value==='食費'?$('advanceMealType').value||null:null,sourceType:'manual',createdAt:DB.now(),updatedAt:DB.now()});$('advanceTotal').value='';$('advanceOwn').value='';$('advanceOther').value='';$('advanceMerchant').value='';$('advanceCategory').value='未分類';$('advanceMealType').value='';updateAdvanceCalc();toast(isCardAdvanceMethod($('advancePayment').value)?'カード立替をCSV照合待ちで保存しました。':'立替を登録しました。');await renderOutstanding();}
+function updateAdvanceCalc(){
+  const total=parseAmount($('advanceTotal').value),own=$('advanceOwn').value.trim()===''?0:parseAmount($('advanceOwn').value),partial=Number.isSafeInteger(own)&&own>0;
+  $('advanceOther').value=Number.isSafeInteger(total)&&Number.isSafeInteger(own)&&total>=own?formatAmount(total-own):'';
+  $('advanceCategoryLabel').textContent=partial?'自分負担分の費目（任意）':'立替の目的（任意）';
+  $('advanceCategoryNote').textContent=partial?'自分負担分のみ家計支出に反映します。':'全額立替の費目は記録用です。家計の支出には加算しません。';
+  $('advanceMealWrap').classList.toggle('hidden',!partial||$('advanceCategory').value!=='食費');
+}
+let advanceSaving=false;
+async function saveAdvance(){
+  if(advanceSaving)return;
+  const total=parseAmount($('advanceTotal').value),own=$('advanceOwn').value.trim()===''?0:parseAmount($('advanceOwn').value);
+  if(!Number.isSafeInteger(total)||!Number.isSafeInteger(own)||total<=0||own<0||own>total)return toast('金額を確認してください。');
+  if(own===total)return toast('立替額が0円です。通常支出として登録してください。');
+  const date=$('advanceDate').value||dateForSelected();if(!confirmNonCurrentEntry(date))return;
+  const category=$('advanceCategory').value||'未分類',method=$('advancePayment').value,at=DB.now(),id=DB.uid('tx');
+  const row={id,date,month:DB.monthOfDate(date),kind:isCardAdvanceMethod(method)?'advance_pending':'expense',amount:total,ownShare:own,advanceShare:total-own,advanceStatus:'unpaid',paymentMethod:method,merchantRaw:$('advanceMerchant').value.trim(),merchantNormalized:$('advanceMerchant').value.trim(),category:own>0?category:'未分類',mealType:own>0&&category==='食費'?$('advanceMealType').value||null:null,sourceType:'manual',createdAt:at,updatedAt:at};
+  const purpose=own===0&&category!=='未分類'?{key:ADV_HISTORY_PREFIX+id,value:{version:1,category,memo:'',updatedAt:at}}:null;
+  advanceSaving=true;$('advanceSave').disabled=true;
+  try{
+    await DB.atomicChanges(purpose?{transactions:[row],settings:[purpose]}:{transactions:[row]});
+  }catch(e){toast('立替を保存できません：'+e.message);return;}
+  finally{advanceSaving=false;$('advanceSave').disabled=false;}
+  $('advanceTotal').value='';$('advanceOwn').value='';$('advanceOther').value='';$('advanceMerchant').value='';$('advanceCategory').value='未分類';$('advanceMealType').value='';updateAdvanceCalc();
+  toast(isCardAdvanceMethod(method)?'カード立替をCSV照合待ちで保存しました。':'立替を登録しました。');
+  await renderOutstanding();
+}
 
 const advancePaymentOptions=[['cash','現金'],['bank_transfer','銀行振込'],['dbarai','d払い'],['id','iD'],['dcard','dカード'],['other','その他']];
 async function renderManualAdvancePaymentEdits(){

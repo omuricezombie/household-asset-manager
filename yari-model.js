@@ -20,8 +20,8 @@
   const sample=rows.filter(x=>x.date.slice(0,7)===month&&x.date<=until);
   const official=formal.filter(x=>x.sourceType==='dcard_csv'&&['expense','refund'].includes(x.kind)&&x.date?.slice(0,7)===month&&x.date<=until);
   const officialAmount=x=>x.kind==='refund'?-Number(x.amount||0):effExpense(x);
-  // Only ordinary, recorded cash purchases are added. Never copy them into provisional storage.
-  const cash=formal.filter(x=>x.sourceType==='manual'&&x.paymentMethod==='cash'&&x.kind==='expense'&&x.date?.slice(0,7)===month&&x.date<=until&&!x.isTemporaryExpense&&!x.isOtherPersonExpense&&x.ownShare==null&&!Number(x.advanceShare)&&!x.advanceRecordId&&!x.linkedCsvTransactionId&&effExpense(x)>0);
+  // Recorded cash personal expense, including own share of a partial advance. Never copy to provisional storage.
+  const cash=formal.filter(x=>x.sourceType==='manual'&&x.paymentMethod==='cash'&&x.kind==='expense'&&x.date?.slice(0,7)===month&&x.date<=until&&!x.isTemporaryExpense&&!x.isOtherPersonExpense&&!x.advanceRecordId&&!x.linkedCsvTransactionId&&effExpense(x)>0);
   const chosen=[...(covered?official:sample).map(x=>({date:x.date,category:x.category,value:covered?officialAmount(x):x.amount})),...cash.map(x=>({date:x.date,category:x.category,value:effExpense(x)}))];
   const value=x=>x.value;
   const tally=xs=>xs.reduce((s,x)=>s+value(x),0);
