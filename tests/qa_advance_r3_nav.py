@@ -12,7 +12,7 @@ with sync_playwright() as pw:
   dialogs.append(d.message)
   if reject[0]:d.dismiss()
   else:d.accept()
- p.on('dialog',dlg);p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_advance_0271c1.html')).read_text());p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")')
+ p.on('dialog',dlg);p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_advance_0271.html')).read_text());p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")')
  nav=lambda k:p.locator('[data-nav='+k+']');active=lambda k:p.locator('[data-screen='+k+'].active').count()==1
  def go(k):nav(k).click();p.wait_for_function('k=>document.querySelector("[data-screen="+k+"].active")!==null',arg=k)
  def ready():p.wait_for_function('!!document.querySelector("[data-cash-edit-row=qa-cash]")')

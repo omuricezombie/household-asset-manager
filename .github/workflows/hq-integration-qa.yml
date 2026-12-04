@@ -165,6 +165,13 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0270-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0269-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0270_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.71-candidate.1 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0271c1-approved"
+          git archive fef580ee037a44489390c6d3694cb7c2758e5f2b | tar -x -C "$RUNNER_TEMP/ham-v0271c1-approved"
+          cd "$RUNNER_TEMP/ham-v0271c1-approved"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0270-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0271c1_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: node tests/savings_trend_model_qa.cjs
       - run: node tests/asset_trend_model_qa.cjs
@@ -212,7 +219,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0271c1_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0271_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -228,7 +235,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0271c1.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0271.html
       - run: python tests/qa_advance_r1.py
       - run: python tests/qa_advance_r2_payment.py
       - run: python tests/qa_advance_r3_nav.py
@@ -237,7 +244,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0271c1-qa
+          name: adult-v0271-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -261,6 +268,7 @@ jobs:
             AI_QA_0270c1*.json
             AI_QA_0270*.json
             AI_QA_0271c1*.json
+            AI_QA_0271*.json
             artifacts/savings_trend_idb_result.json
             artifacts/asset_trend_idb_result.json
             artifacts/pet_bond_carry_idb_result.json

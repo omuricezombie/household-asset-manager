@@ -3,7 +3,7 @@ from pathlib import Path
 import functools, http.server, threading, json, os
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
-image='./assets/hq-baby/animal-base.webp?v=0271c1'
+image='./assets/hq-baby/animal-base.webp?v=0271'
 image_path='/'+image.removeprefix('./')
 slow=threading.Event(); release=threading.Event(); hits=[]; lock=threading.Lock()
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -27,7 +27,7 @@ try:
   except Exception:
    print('SW_DIAGNOSTIC',p.evaluate('''async()=>({url:location.href,secure:isSecureContext,registrations:(await navigator.serviceWorker.getRegistrations()).map(r=>({scope:r.scope,installing:r.installing?.state,waiting:r.waiting?.state,active:r.active?.state})),caches:await caches.keys()})'''),flush=True);raise
   ck('actual service worker controls app',p.evaluate('navigator.serviceWorker.controller!==null'))
-  ck('image in current cache',p.evaluate('''async u=>{let c=await caches.open('household-asset-manager-v0.2.71-candidate.1');let r=await c.match(u);return !!r&&r.ok&&r.headers.get('content-type').includes('image/')}''',image))
+  ck('image in current cache',p.evaluate('''async u=>{let c=await caches.open('household-asset-manager-v0.2.71');let r=await c.match(u);return !!r&&r.ok&&r.headers.get('content-type').includes('image/')}''',image))
   # Explicit no-store fetch prevents HTTP-cache hits masking service worker behavior.
   decode='''async u=>{let r=await fetch(u,{cache:'no-store'});if(!r.ok||!r.headers.get('content-type')?.startsWith('image/'))throw Error('Not an image');let o=URL.createObjectURL(await r.blob());try{let i=new Image();i.src=o;await i.decode();return i.naturalWidth>0}catch(e){throw e}finally{URL.revokeObjectURL(o)}}'''
   ck('initial image decode',p.evaluate(decode,image))
@@ -40,7 +40,7 @@ try:
   finally:slow.clear();release.set()
   c.set_offline(True);ck('offline cached image decode',p.evaluate(decode,image))
   ck('missing offline image never returns HTML',p.evaluate("async()=>{try{let r=await fetch('./assets/qa-absent.webp',{cache:'no-store'});return !r.ok&&!r.headers.get('content-type')?.includes('text/html')}catch(_){return true}}"))
-  p.reload();p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('offline app reload',p.evaluate('HAM.DB.APP_VERSION')=='0.2.71-candidate.1');ck('no page errors',not errors);c.set_offline(False);b.close()
+  p.reload();p.wait_for_function('window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('offline app reload',p.evaluate('HAM.DB.APP_VERSION')=='0.2.71');ck('no page errors',not errors);c.set_offline(False);b.close()
   print('CACHE BROWSER PASS',len(checks),flush=True)
 finally:
  release.set();server.shutdown();server.server_close();out=root/'artifacts/sw_cache_priority_result.json';out.parent.mkdir(exist_ok=True);out.write_text(json.dumps({'checks':checks},indent=2))
