@@ -1,7 +1,7 @@
 """Standalone Human QA: candidate markup/styles/scripts; only DB I/O and boot seed replaced. No real DB or SW."""
 from pathlib import Path
 import re,sys
-out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('artifacts/household_v0269_manage_menu_qa.html')
+out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('artifacts/household_v0270c1_manage_menu_qa.html')
 out.parent.mkdir(parents=True,exist_ok=True)
 html=Path('index.html').read_text();css='\n'.join(Path(n).read_text() for n in re.findall(r'<link rel="stylesheet" href="([^?]+)\?[^\"]+">',html))
 # No production assets or real data needed for analysis-only confirmation.
@@ -24,6 +24,7 @@ async function getAllByIndex(n,i,k){return clone(mem[n].filter(v=>same(v[i],k)))
 async function getByIndex(n,i,k){return (await getAllByIndex(n,i,k))[0];}
 async function bulkPut(n,vs){for(const v of vs)await put(n,v);}
 async function bulkDelete(n,ks){for(const k of ks)await del(n,k);}
+async function assetTrendEvidence(){return {accounts:clone(mem.accounts),assetSnapshots:clone(mem.assetSnapshots)};}
 async function householdEvidence(){const names=['transactions','monthStatus','settings','cardImports','accounts','assetSnapshots','pointAccounts','pointSnapshots','paymentPlans','categoryRules'];return Object.fromEntries(names.map(n=>[n,clone(mem[n])]));}
 async function atomicChanges(puts,deletes={},advanceGuard=null,expected=null){if(expected)for(const n of Object.keys(expected))if(stableStringify(mem[n])!==stableStringify(expected[n]))throw Error('stale QA fixture');for(const n of Object.keys(puts))await bulkPut(n,puts[n]);for(const n of Object.keys(deletes))await bulkDelete(n,deletes[n]);}
 async function commitRewardLedger(expected,owner,awards,normalizeState){const row=expected.settings.find(x=>x.key==='petGameStateV1'),old=Number(row?.value?.version)>=2?row.value:normalizeState?.(row?.value);if(!old||old.activePet?.id!==owner||!old.enabled)throw Error('stale QA pet');await atomicChanges({settings:[{...row,value:{...old,awards}}]}, {}, null, expected);}
