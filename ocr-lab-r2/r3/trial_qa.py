@@ -9,17 +9,19 @@ try:
    u=rt.request.url
    if u.startswith(('file:','data:','blob:')):rt.continue_()
    else:r['external'].append(u);rt.abort()
-  ctx.route('**/*',route);page=ctx.new_page();page.on('pageerror',lambda e:r['page_errors'].append(str(e)));page.goto(f.as_uri(),wait_until='load',timeout=30000);page.set_default_timeout(60000)
+  ctx.route('**/*',route);page=ctx.new_page();page.on('pageerror',lambda e:r['page_errors'].append(str(e)));page.goto(f.as_uri(),wait_until='load',timeout=30000);page.set_default_timeout(15000)
   check('file_offline_initial_load',page.title()=='レシート実OCR 確認試作 r1');check('no_horizontal_overflow',page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
   def fields():return {k:page.locator('#'+k).input_value() for k in ['amount','date','merchant','payment']}
   def wait_idle():page.wait_for_function('!ReceiptTrial.state().active',timeout=50000)
   def load(name):page.locator('#file').set_input_files(str(root/name));page.wait_for_function('ReceiptTrial.state().chosen')
   def read():page.locator('#read').click();wait_idle();return fields()
-  page.locator('#sample').click();wait_idle();r['cases']['sample']=fields();check('actual_sample',fields()=={'amount':'300','date':'2026-12-05','merchant':'架空コンビニ','payment':'cash'});check('released_after_read',not page.evaluate('ReceiptTrial.state().worker'))
+  page.locator('#sample').click();wait_idle();r['cases']['sample']=fields();check('actual_sample',fields()=={'amount':'300','date':'2026-12-05','merchant':'架空コンビニ','payment':'cash'});check('released_after_read',not page.evaluate('ReceiptTrial.state().worker'));r['cases']['sample_status']=page.locator('#status').inner_text();print('STATUS '+r['cases']['sample_status'],flush=True);assert r['checks']['actual_sample'],r['cases']['sample_status']
   load('fixtures/supermarket_clean.png');r['cases']['selected']=read();check('actual_selected_image',fields()['amount']=='1274' and fields()['date']=='2026-12-04' and fields()['payment']=='cash');page.locator('#merchant').fill('手修正');check('editable_result',fields()['merchant']=='手修正')
   load('fixtures/ambiguous_clean.png');r['cases']['ambiguous']=read();check('ambiguous_amount_blank',fields()['amount']=='');check('missing_not_defaulted',fields()['date']=='2026-12-01')
   # Start a real worker then cancel during initialization; test result and retry.
-  load('fixtures/convenience_clean.png');page.evaluate('()=>{window.pending=ReceiptTrial.start();}');page.wait_for_function('ReceiptTrial.state().worker || !ReceiptTrial.state().active');was=page.evaluate('ReceiptTrial.state().worker');page.locator('#cancel').click();wait_idle();check('actual_initialization_cancel',was and fields()['amount']=='' and not page.evaluate('ReceiptTrial.state().worker'));page.wait_for_timeout(350);check('no_late_result',fields()['amount']=='');check('retry_after_cancel',read()['amount']=='300')
+  load('fixtures/convenience_clean.png');page.evaluate('()=>{window.pending=ReceiptTrial.start();}');page.wait_for_function('ReceiptTrial.state().worker || !ReceiptTrial.state().active');was=page.evaluate('ReceiptTrial.state().worker')
+  if was: page.locator('#cancel').click()
+  wait_idle();check('actual_initialization_cancel',was and fields()['amount']=='' and not page.evaluate('ReceiptTrial.state().worker'));page.wait_for_timeout(350);check('no_late_result',fields()['amount']=='');check('retry_after_cancel',read()['amount']=='300')
   # Deadline path with real image preparation and worker creation, using a short QA-only override.
   load('fixtures/convenience_clean.png');res=page.evaluate('()=>ReceiptTrial.start({deadlineMs:5})');check('deadline_cleanup',res is False and not page.evaluate('ReceiptTrial.state().active || ReceiptTrial.state().worker') and 'タイムアウト' in page.locator('#status').inner_text());check('retry_after_deadline',read()['amount']=='300')
   load('fixtures/convenience_clean.png');res=page.evaluate('()=>ReceiptTrial.start({failBeforeInit:true})');check('failure_cleanup',res is False and not page.evaluate('ReceiptTrial.state().active || ReceiptTrial.state().worker'));check('retry_after_failure',read()['amount']=='300')

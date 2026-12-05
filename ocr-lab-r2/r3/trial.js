@@ -18,14 +18,15 @@ function choose(file){cancel();clearFields();if(previewURL)URL.revokeObjectURL(p
  chosen=file;previewURL=URL.createObjectURL(file);$('preview').src=previewURL;$('preview').hidden=false;busy(false);status('画像を選択しました。読み取るを押してください。');return true;
 }
 async function prepareImage(file,job){const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});try{check(job);const w=bmp.width,h=bmp.height;const scale=Math.min(1,2400/Math.max(w,h),Math.sqrt(3e6/(w*h)));if(scale>=1)return file;const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('画像変換失敗')),'image/png'));check(job);return blob;}finally{bmp.close();}}
-async function create(job){const assets=getAssets();const core=urlFor(job,decode(assets.core),'application/javascript')+'#.js';const model=urlFor(job,decode(assets.model),'application/gzip');const modelTarget='https://receipt-assets.invalid/jpn.traineddata.gz';
- // All model bytes are embedded. The worker's only accepted fetch is its exact model alias or blob/data URL.
- const prefix=`const originalFetch=self.fetch.bind(self);self.fetch=(input,init)=>{const u=typeof input==='string'?input:input.url||String(input);if(u===${JSON.stringify(modelTarget)})return originalFetch(${JSON.stringify(model)},init);if(u.startsWith('blob:')||u.startsWith('data:'))return originalFetch(input,init);throw Error('Blocked external OCR request');};\n`;
- const worker=urlFor(job,prefix+new TextDecoder().decode(decode(assets.worker)),'application/javascript');
+async function create(job){const assets=getAssets();const modelTarget='https://receipt-assets.invalid/jpn.traineddata.gz';
+ // Single self-contained worker: core runs before vendor worker, model response supplied from embedded bytes.
+ // This avoids importScripts/fetch of separate blob URLs under file:// opaque origin.
+ const prefix=`const originalFetch=self.fetch.bind(self);self.fetch=(input,init)=>{const u=typeof input==='string'?input:input.url||String(input);if(u===${JSON.stringify(modelTarget)})return Promise.resolve(new Response(Uint8Array.from(atob(${JSON.stringify(assets.model)}),c=>c.charCodeAt(0)),{headers:{'Content-Type':'application/gzip'}}));if(u.startsWith('blob:')||u.startsWith('data:'))return originalFetch(input,init);throw Error('Blocked external OCR request');};\n`;
+ const worker=urlFor(job,prefix+new TextDecoder().decode(decode(assets.core))+'\n;\n'+new TextDecoder().decode(decode(assets.worker)),'application/javascript');
  // Isolated demo only: capture the worker synchronously for abort during createWorker.
  // No vendor byte changes. This capture adapter must be re-evaluated before application integration.
  function CapturedWorker(...args){const raw=new nativeWorker(...args);job.raw=raw;return raw;}CapturedWorker.prototype=nativeWorker.prototype;
- let pending;window.Worker=CapturedWorker;try{pending=Tesseract.createWorker('jpn',1,{workerPath:worker,corePath:core,langPath:'https://receipt-assets.invalid',workerBlobURL:false,cacheMethod:'none',logger:m=>{if(!alive(job))return;$('progress').value=Number(m.progress)||0;status(m.status==='recognizing text'?'レシートを読み取り中…':'OCRを準備中…');},errorHandler:e=>{if(alive(job))job.reject(new Error(String(e)));}});}finally{window.Worker=nativeWorker;}
+ let pending;window.Worker=CapturedWorker;try{pending=Tesseract.createWorker('jpn',1,{workerPath:worker,corePath:worker+'#.js',langPath:'https://receipt-assets.invalid',workerBlobURL:false,cacheMethod:'none',logger:m=>{if(!alive(job))return;$('progress').value=Number(m.progress)||0;status(m.status==='recognizing text'?'レシートを読み取り中…':'OCRを準備中…');},errorHandler:e=>{if(alive(job))job.reject(new Error(String(e)));}});}finally{window.Worker=nativeWorker;}
  if(!job.raw){pending.catch(()=>{});throw Error('OCRの起動制御に対応していない環境です。');}
  const api=await pending;check(job);await api.setParameters({tessedit_pageseg_mode:'6'});check(job);return api;
 }
