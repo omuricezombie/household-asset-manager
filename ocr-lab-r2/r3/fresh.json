@@ -1,0 +1,42 @@
+[
+  {
+    "file": "r3/fresh/cafe.png",
+    "expected": {
+      "amount": 420,
+      "date": "2026-12-05",
+      "merchant": "架空 Café 北店",
+      "payment": "cash"
+    },
+    "split": "fresh"
+  },
+  {
+    "file": "r3/fresh/market.png",
+    "expected": {
+      "amount": 2160,
+      "date": "2026-12-04",
+      "merchant": "架空ひまわり市場",
+      "payment": "credit_card"
+    },
+    "split": "fresh"
+  },
+  {
+    "file": "r3/fresh/clinic.png",
+    "expected": {
+      "amount": 3680,
+      "date": "2026-12-03",
+      "merchant": "架空青空診療所",
+      "payment": "electronic_money"
+    },
+    "split": "fresh"
+  },
+  {
+    "file": "r3/fresh/mixed.png",
+    "expected": {
+      "amount": null,
+      "date": "2026-12-02",
+      "merchant": "架空なぎさ商店",
+      "payment": "cash"
+    },
+    "split": "fresh"
+  }
+]

@@ -1,4 +1,4 @@
-name: Independent receipt OCR WASM lab r2
+name: Independent receipt OCR model comparison r3
 on:
   push:
     branches: ['ocr-lab-r2']
@@ -23,19 +23,21 @@ jobs:
           python-version: '3.11'
       - name: Install fixed OCR packages
         run: npm install --ignore-scripts --no-audit --no-fund --save-exact tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/jpn@1.0.0
-      - name: Prepare local assets and hash inventory
-        run: node ci/prepare.cjs
+      - name: Prepare local models and license inventory
+        run: |
+          node ci/prepare.cjs
+          python r3/prepare_models.py
       - name: Install browser
         run: |
           pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
-      - name: Actual Chromium WASM OCR test
-        run: python ci/browser_qa.py
-      - name: Preserve results and assets
+      - name: Actual Chromium model comparison
+        run: python r3/compare.py
+      - name: Preserve model assets and results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: receipt-ocr-wasm-r2
+          name: receipt-ocr-wasm-r3-models
           path: |
             ocr-lab-r2/results/
             ocr-lab-r2/site/assets/

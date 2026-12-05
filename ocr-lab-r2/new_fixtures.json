@@ -1,0 +1,62 @@
+[
+  {
+    "file": "new_fixtures/drug.png",
+    "expected": {
+      "amount": 728,
+      "date": "2026-11-29",
+      "merchant": "架空みどり薬局",
+      "payment": "electronic_money"
+    },
+    "split": "new"
+  },
+  {
+    "file": "new_fixtures/food.png",
+    "expected": {
+      "amount": 1150,
+      "date": "2026-11-30",
+      "merchant": "架空さくら食堂",
+      "payment": "qr"
+    },
+    "split": "new"
+  },
+  {
+    "file": "new_fixtures/book.png",
+    "expected": {
+      "amount": 1540,
+      "date": "2026-12-01",
+      "merchant": "架空書房",
+      "payment": "credit_card"
+    },
+    "split": "new"
+  },
+  {
+    "file": "new_fixtures/receipt.png",
+    "expected": {
+      "amount": 2780,
+      "date": "2026-12-02",
+      "merchant": "架空駅前商店",
+      "payment": "cash"
+    },
+    "split": "new"
+  },
+  {
+    "file": "new_fixtures/conflict.png",
+    "expected": {
+      "amount": null,
+      "date": "2026-12-03",
+      "merchant": "架空雑貨店",
+      "payment": "cash"
+    },
+    "split": "new"
+  },
+  {
+    "file": "new_fixtures/missing.png",
+    "expected": {
+      "amount": null,
+      "date": "",
+      "merchant": "架空文具店",
+      "payment": ""
+    },
+    "split": "new"
+  }
+]
