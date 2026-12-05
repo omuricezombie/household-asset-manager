@@ -235,6 +235,13 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0275-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0274-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0275_room_static.json "$GITHUB_WORKSPACE/"
+      - name: Historical v0.2.76-candidate.1 provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0276c1-approved"
+          git archive c6ed8a021678f498c26b8a425ddef6bab592e4d2 | tar -x -C "$RUNNER_TEMP/ham-v0276c1-approved"
+          cd "$RUNNER_TEMP/ham-v0276c1-approved"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0275-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0276c1_room_static.json "$GITHUB_WORKSPACE/"
       - run: python tests/pet_room_static_qa.py
       - run: node tests/dcard_pending_parser_qa.cjs
       - run: node tests/dcard_pending_store_qa.cjs
@@ -301,7 +308,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0276c1_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0276_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -317,7 +324,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0276c1.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0276.html
       - run: python tests/qa_advance_r1.py
       - name: Advance purpose r3 standalone regression
         run: |
@@ -330,7 +337,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0276c1-qa
+          name: adult-v0276-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -365,6 +372,7 @@ jobs:
             AI_QA_0275c1*.json
             AI_QA_0275*.json
             AI_QA_0276c1*.json
+            AI_QA_0276*.json
             artifacts/pending_r7/qa_ui.json
             artifacts/dcard_pending_idb_qa.json
             artifacts/yari_idb_qa.json
