@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.75';
+  const APP_VERSION='0.2.76';
   const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
   const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
@@ -304,6 +304,9 @@
     const yariRows=p.stores.settings.filter(row=>row?.key==='yarikuriV1');
     if(yariRows.length>1)throw new Error('仮やりくり設定が重複しています。');
     if(yariRows.length&&global.YariStore)global.YariStore.validate(yariRows[0].value);
+    const pendingRows=p.stores.settings.filter(row=>row?.key==='dcardPendingV1');
+    if(pendingRows.length>1)throw new Error('途中CSV設定が重複しています。');
+    if(pendingRows.length)global.DCardPendingStore.validate(pendingRows[0].value);
     return true;
   }
   async function replaceAllStores(storesData){

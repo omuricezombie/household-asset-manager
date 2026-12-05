@@ -1,22 +1,25 @@
 {
-  "base_commit": "5703466e72f3f9944fea93b5e1ded239f96a600f",
+  "base_commit": "a62fcdba321ede6dd5a83ef444ac2d65163d5d68",
   "approved_runtime_delta": {
-    "app.js": "1e32f20da655dad2a448a64f8252f4538db00e441d660c2c36cf28146617b182",
-    "db.js": "49f2738a24e14aaa103a85e238b0f4882442a20a1097de2301b89ba7f6d138a6",
-    "index.html": "bb81f2c2d19e214e18d5ff8769bedcc60b63470a266a4d0cc874ba2a60d23747",
-    "pet-adult-animal.css": "a951cd369575eb5a69d045b4de47af4c71650837401dec231a7e016dd9734a69",
-    "pet-adult-animal.js": "0f687a41d40f3936c5d9e90d5b80b4f775a4f7b8c49072f70f108d1a80adb02f",
-    "pet-adult-four.js": "00a42010cdd872faa6f30c3c76af5e68a4a8eb7432771c950aab59b00cc2a8ed",
-    "pet-brush.css": "d17ea2dddc98a9ee43318e45a34c1abaec685b7f0270b44924b1bbb89eab55ac",
-    "pet-game.css": "b9e0cdebf1947c3afae761d3e0873d2f6e0b16268fa994dbcccb395742b9436a",
-    "pet-illustration.js": "a396e8c4c9ac346230e1efff77aa31d9a2d2d41af7837903c5c2f1f45e5dc9af",
-    "pet-sleep.css": "ed6afb5a825b84d72310b1f9f81cddaf5dc046c30cd876a247f74915d236f8db",
-    "pet-teen.css": "dbace9ef1d9ae63b45281a53488dac1735f8d4138c1c7763f1fd559808e10263",
-    "pet-teen.js": "4ada10ccb73ebfafbd9135528a03716cffc62e6f465fc41a893a19d45a7cf1af",
-    "service-worker.js": "e0d539285a1a8209d9c4590c58e18eb3adfdfcdbf7258a38ee5d5b9423f906b3",
-    "yari-card.js": "8052dd75c00cb1840b58685a550f2b44ed36eb93ba7abc647dbcf153ee2c609b",
-    "yari-model.js": "5e20373d863d4b4a77663dd6e6533130cf4938230dfbf72051f01ff17e07d0d3"
+    "app.js": "e8a8289eeabc76684fdc330df66720a4f1eb2433781c536b315776ebccf87044",
+    "db.js": "d1b525b758ddfcd883ec0118cd1a91b1035083369ba22e68d7f82d4044acdcf2",
+    "dcard-pending-model.js": "6f5f9a6e8d7286402c6e6512fb4b04da095b9a4ea1eb81249dce74edebe63460",
+    "dcard-pending-store.js": "3597edb607e108db908d02a7f7eca25258eccd2346abddf581001d75fd2613a5",
+    "dcard-pending-ui.js": "01b26c7c60fe597e5b6e6fdaca9e66226a0f370188980ebe5a9bee8d8c8df541",
+    "dcard-pending-view.js": "96f73dcb4878084d888597e51e2a0900cb887f6d7da16df7835727f28e06a730",
+    "index.html": "af318c5405179beae2c7dbd66fffef5e473539e67be803c254c373a7e895d890",
+    "pet-adult-animal.css": "e62099df19d375eb141a0e502cbad74d391aa70bacd7901613364e4af5b2b384",
+    "pet-adult-animal.js": "cb9c97341001306adea6b696f9b24b64ca849e7130229c63a15f3dd6d8dab6e8",
+    "pet-adult-four.js": "71126e95e765207ea47ba2ebcd4555369b3287068c2df30c223c4271c5417103",
+    "pet-brush.css": "9894adc446abbf1a26595d1959f7a9331a9c01340bfa3c5bd0b5020761339988",
+    "pet-game.css": "feacdba40d22b99b01bed9e21fc5641d11845c921e2c817680e3e90fbefa971c",
+    "pet-illustration.js": "e23b8017cc7e45365ddef4db30d56bfda4ad3491fa47df88e15a075ab5b63fb5",
+    "pet-sleep.css": "10518caa6c67cb876dd63fa48e937ba7001ce513c56c30ffbdc5dbd6085f0423",
+    "pet-teen.css": "7f7b2ac778c3c434a6d739fa0d3ba9caf67c9e6d88db0712518369c7e26cbcf8",
+    "pet-teen.js": "94c5db6047176b9cd729e4021a7cbe24a95819f564fbda223b8b84e2d0abc15c",
+    "service-worker.js": "b6a806789e8c1833097465963b746552313918456357fb6ea5e7f08f3a849005",
+    "yari-card.js": "aaaad3fd2d32178efef8961ba9ba4ade19cc47dbdffaebe38a0631f289b15414"
   },
-  "qa_fixture_sha256": "3c34d708c52f716b529a02dc97fb91cb523189ba45fb5dd58f41b2980a074c79",
-  "human_qa_approved_scope": "Advance purpose r2/r3 Human QA accepted; candidate.1 CI 111/111, new real IDB 22/22; release preparation changes version/cache and QA expectations only. Integrated Android production verification pending."
+  "qa_fixture_sha256": "9e70982ceb114e272f097385badf0852aa67bf49a939662f70ef2fb49c1ee3ce",
+  "human_qa_approved_scope": "Pending CSV r4/r5/r7 standalone Human QA accepted; candidate.1 CI 119/119, new real IDB 26/26; release preparation changes version/cache and QA expectations only. Integrated Android production verification pending."
 }
