@@ -195,7 +195,7 @@ function setupNavigationHistory(initialScreen='home'){
     const st=e.state;
     if(st?.hamNav==='screen'){
       if(st.screen==='home'&&currentScreen==='home'&&!st.manageMenu&&!$('manageMenu').open){
-        if(st.yariPanel){HAM.Yarikuri.restorePanel(st.yariMonth===selectedMonth);return;}
+        if(st.yariPanel){HAM.Yarikuri.restorePanel(st.yariMonth===selectedMonth,st.yariPanelKind);return;}
         if(HAM.Yarikuri.panelOpen()){HAM.Yarikuri.close();return;}
       }
       const wasMenu=$('manageMenu').open||$('manageNav').getAttribute('aria-expanded')==='true';
@@ -245,7 +245,22 @@ function bankReferenceNote(bank){
   if(bank.missing)notes.push('未確認の銀行残高があります。');
   return notes.join(' ');
 }
+// Read-only reference: coherent evidence, no writes or changes to official cashflow/targets.
+async function pendingMonthlyMarkup(month){
+  try{
+    if(month>DB.currentMonth()||!await DB.get('settings',DCardPendingStore.KEY))return '';
+    const evidence=await DB.householdEvidence(),setting=evidence.settings.find(x=>x.key===DCardPendingStore.KEY);
+    if(!setting||month>DB.currentMonth()||profilePolicyAt(profileNormalize(evidence.settings.find(x=>x.key===PROFILE_KEY)?.value),month).mode!=='dcard')return '';
+    const r=DCardPendingView.monthlyReference(DCardPendingStore,setting.value,evidence.cardImports,evidence.transactions.filter(t=>t.month===month),month,DB.ymd(),A.effExpense);
+    if(!r)return '';
+    const msg=r.blocked?(r.ambiguous?'カード系手入力明細との重複の可能性があるため、参考合算を保留しています。':'重複候補・請求月不明の明細があるため、参考合算を保留しています。'):'途中CSVは立替・臨時支出等の区分が未調整です。未取得明細もあります。';
+    return `<div class="alert" data-pending-month="${esc(month)}"><h3>${esc(monthLabel(month))}の支出把握額（参考）</h3><div class="status-row"><span>登録済み実支出</span><strong>${formatYen(r.registered)}</strong></div><div class="status-row"><span>途中CSV利用額</span><strong>${r.pending==null?'合算保留':formatYen(r.pending)}</strong></div><div class="status-row"><strong>支出把握額（参考）</strong><strong>${r.total==null?'算定保留':formatYen(r.total)}</strong></div><p class="finance-note">${esc(msg)} 登録済み実支出には家賃なども含むため、やりくり速報とは集計範囲が異なります。正式収支・貯蓄・生活費目標・月末確定には加算しません。</p></div>`;
+  }catch(e){console.warn('途中CSV参考表示失敗',e);return '<p class="finance-note">途中CSVの参考値を確認できません。正式集計には影響ありません。</p>';}
+}
+let pendingHomeRequest=0;
+async function renderPendingMonthlyHome(month){const req=++pendingHomeRequest;$('pendingMonthlyHome').replaceChildren();const html=await pendingMonthlyMarkup(month);if(req===pendingHomeRequest&&currentScreen==='home'&&selectedMonth===month)$('pendingMonthlyHome').innerHTML=html;}
 async function renderHome(){
+  const referenceMonth=selectedMonth;await renderPendingMonthlyHome(referenceMonth);
   await renderHomeAlerts();
   await HAM.Yarikuri.render(selectedMonth);
   const cur=await A.summary(selectedMonth),prev=await A.summary(DB.prevMonth(selectedMonth));
@@ -835,8 +850,9 @@ async function handleCsvFile(file){
     await refreshCsvDraftControls();
   }catch(e){
     console.error('CSV準備失敗',e);
-    $('csvPreview').innerHTML=`<div class="alert warn"><strong>CSVを解析できませんでした</strong><div class="muted">${esc(e.message)}</div></div>`;
-    if(preparedCsv)renderCsvPrepared();
+    $('csvPreview').innerHTML=`<div class="alert warn"><strong>CSVを解析できませんでした</strong><div class="muted">${esc(e.message)}。途中CSVはホームのやりくり速報から取り込んでください。</div></div>`;
+    if(preparedCsv){renderCsvPrepared();toast('CSVを読み込めません。既存の下書きは保持しています。');}
+    $('dcardFile').value='';
   }
 }
 function applyCsvMerchantName(input,{final=false}={}){
@@ -1429,6 +1445,7 @@ async function renderHistory(){
   const lookup=id=>{if(!staged.has(id))staged.set(id,$(id).cloneNode(false));return staged.get(id);};
   try{
   mode=await readAnalysisMode();
+  lookup('pendingMonthlyAnalysis').innerHTML=await pendingMonthlyMarkup(month);
   if(mode==='simple'){await renderSimpleAnalysis(month,lookup);}else{
   const months=[];let m=month;for(let i=0;i<6;i++){months.push(m);m=DB.prevMonth(m);}const sums=[];for(const x of months)sums.push(await A.summary(x));lookup('historyMonthly').innerHTML=sums.map(s=>`<tr><td>${esc(s.month)}</td><td>${formatYen(s.income)}</td><td>${formatYen(s.expense)}</td><td>${formatYen(s.saving)}</td><td>${formatYen(s.assets.total)}</td></tr>`).join('');const cur=sums[0],prev=sums[1];renderMonthlyCashflow(sums,lookup);const bankDeltas=await Promise.all(months.map(m=>A.bankBalanceDelta(m)));lookup('historyBankDelta').innerHTML=bankDeltas.map((b,i)=>'<tr><td>'+esc(b.month.slice(2).replace('-', '/'))+'</td><td>'+(b.available?esc(A.formatSigned(b.delta)):'—')+'</td><td>'+formatYen(sums[i].saving)+'</td></tr>').join('');renderBars('historyCategories',A.objDiff(cur.categories,prev.categories).slice(0,8),true,lookup);const merch=Object.entries(cur.merchants).map(([key,value])=>({key,current:value,delta:value-(prev.merchants[key]||0)})).sort((a,b)=>b.current-a.current).slice(0,8);renderBars('historyMerchants',merch,false,lookup);const ml={breakfast:'朝',lunch:'昼',dinner:'夜',snack:'間食・飲料',other:'その他',unclassified:'未分類'};const meal=Object.entries(cur.meals).map(([k,v])=>({key:ml[k]||k,current:v,delta:v-(prev.meals[k]||0)})).filter(x=>x.current||x.delta);renderBars('historyMeals',meal,false,lookup);await renderAnnualExpense(month,lookup);const profileModels=new Map();await renderHouseholdQuality(month,lookup,profileModels);await renderStockYearComparison(month,lookup);profileDisplay=await profileReadDisplay();if(!(profileDisplay.hiddenCards||[]).includes('annualExpenseCard'))renderYearComparison(await A.confirmedYearComparison(month,profileModels),lookup);if(!(profileDisplay.hiddenCards||[]).includes('historyCashflowChart'))renderSavingsTrend(await A.savingsTrend(sums,profileModels),lookup);profileDisplay.assetTrendHidden=assetTrendHidden(await DB.get('settings',ASSET_TREND_DISPLAY_KEY));if(!profileDisplay.assetTrendHidden)renderConfirmedAssetTrend(await A.confirmedAssetTrend(months),lookup);}
   }catch(err){if(request!==analysisRenderRequest||selectedMonth!==month)return false;throw err;}
@@ -2193,7 +2210,8 @@ async function saveHouseholdProfile(){if(profileBusy||!profileDraft)return;const
 function bindHouseholdProfile(){const root=$('profileEditor');root.addEventListener('change',e=>{if(profileBusy||!profileDraft)return;const t=e.target;if(t.dataset.profileAnalysis){const h=new Set(profileDraft.display.hiddenCards||[]);if(t.checked)h.delete(t.dataset.profileAnalysis);else h.add(t.dataset.profileAnalysis);profileDraft.display.hiddenCards=[...h];$('profileAnalysisSummary').textContent=profileAnalysisCount()+'項目表示';$('profileSaved').textContent='';}else if(t.id==='profileAssetTrendVisible'){profileDraft.assetTrendHidden=!t.checked;$('profileAnalysisSummary').textContent=profileAnalysisCount()+'項目表示';$('profileSaved').textContent='';}else if(t.id==='profileReminderDay'){if(t.value)profileDraft.display.reminderDay=Number(t.value);else delete profileDraft.display.reminderDay;$('profileReminderSummary').textContent=t.value?t.value+'日':'従来の設定';$('profileSaved').textContent='';}else if(t.id==='profileGoalBasis'){$('profileGoalCategories').classList.toggle('hidden',t.value!=='selected');$('profileSaved').textContent='';}else if(t.id==='profilePaymentMethod'||t.id==='profilePaymentFunding'){if(t.id==='profilePaymentMethod')$('profilePaymentFunding').value='';updatePaymentDefaultFields();$('profileSaved').textContent='';}else if(t.name==='profileMode'){$('profileSaved').textContent='';profileDraft.policy.mode=t.value;renderHouseholdProfile();}else if(t.dataset.profileRequired){$('profileSaved').textContent='';const key=t.dataset.profileRequired;const a=profileDraft.policy.required;profileDraft.policy.required=t.checked?[...new Set([...a,key])]:a.filter(k=>k!==key);renderHouseholdProfile();}});root.addEventListener('click',e=>{const t=e.target.closest('[data-profile-action]');if(!t||!profileDraft||profileBusy)return;const list=profileDraft.display[t.dataset.profileList];const i=Number(t.dataset.profileI);if(!list||!Number.isInteger(i)||i<0||i>=list.length)return;$('profileSaved').textContent='';if(t.dataset.profileAction==='delete')list.splice(i,1);else{const j=i+(t.dataset.profileAction==='up'?-1:1);if(j<0||j>=list.length)return;[list[i],list[j]]=[list[j],list[i]];}renderHouseholdProfile();});for(const name of ['priority','exclude'])$('profile-'+name+'-add').onclick=()=>{if(profileBusy||!profileDraft)return;const c=$('profile-'+name+'-select').value;const list=profileDraft.display[name];if(PROFILE_CATEGORIES.includes(c)&&!list.includes(c)){$('profileSaved').textContent='';list.push(c);renderHouseholdProfile();}};$('profileShowAll').onclick=()=>{if(profileBusy||!profileDraft)return;delete profileDraft.display.hiddenCards;profileDraft.assetTrendHidden=false;$$('[data-profile-analysis],#profileAssetTrendVisible').forEach(x=>x.checked=true);$('profileAnalysisSummary').textContent=profileAnalysisCount()+'項目表示';$('profileSaved').textContent='';};root.addEventListener('input',e=>{if(e.target.closest('#profileGoals'))$('profileSaved').textContent='';});$('profileReset').onclick=()=>{if(profileBusy||!profileDraft)return;$('profileSaved').textContent='';profileDraft=newStartMonth?{policy:{mode:'manual',required:[]},display:{priority:['食費','日用品'],exclude:[]}}:{policy:profileDefaultPolicy(),display:profileDefault().display};profileDraft.assetTrendHidden=false;renderHouseholdProfile();profileRenderOptional();};$('profileSave').onclick=saveHouseholdProfile;$('profileBack').onclick=()=>{if(!profileBusy)history.back();};$('profileQuick').onclick=()=>{if(!profileBusy)openInputPanel('cash-presets');};}
 
 function bind(){
-  HAM.Yarikuri.bind({selected:()=>selectedMonth,active:()=>currentScreen==='home',panelOpened:()=>{if(historyReady&&!history.state?.yariPanel)history.pushState({hamNav:'screen',screen:'home',panel:null,yariPanel:true,yariMonth:selectedMonth},'',location.href);},panelClosed:()=>{if(history.state?.yariPanel)history.back();},mode:async m=>profilePolicyAt(profileNormalize((await DB.get('settings',PROFILE_KEY))?.value),m).mode});
+  HAM.PendingCSV.bind({changed:()=>currentScreen==='home'?renderHome():undefined,closed:()=>HAM.Yarikuri.dismissPending()});
+  HAM.Yarikuri.bind({selected:()=>selectedMonth,active:()=>currentScreen==='home',panelOpened:(kind='manual')=>{if(historyReady){const st={hamNav:'screen',screen:'home',panel:null,yariPanel:true,yariPanelKind:kind,yariMonth:selectedMonth};history[history.state?.yariPanel?'replaceState':'pushState'](st,'',location.href);}},panelClosed:()=>{if(history.state?.yariPanel)history.back();},mode:async m=>profilePolicyAt(profileNormalize((await DB.get('settings',PROFILE_KEY))?.value),m).mode});
   bindAnalysisMode();
   bindHouseholdProfile();
   bindClassificationEdits();
