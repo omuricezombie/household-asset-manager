@@ -21,11 +21,11 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(**launch);ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1)
  p=ctx.new_page();p.set_default_timeout(10000);p.on('pageerror',lambda e:errors.append(str(e)))
  if standalone:
-  p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0277_analysis_swipe_qa.html')).read_text(),wait_until='domcontentloaded')
+  p.set_content(Path(os.environ.get('QA_HTML','artifacts/household_v0278_analysis_swipe_qa.html')).read_text(),wait_until='domcontentloaded')
   p.locator('.qa-note').evaluate('e=>e.remove()') # match production geometry for touch coordinates
  else:
-  p.goto(f'http://localhost:{server.server_port}/index.html?v=0277',wait_until='domcontentloaded')
- p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('boot expected version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.77')
+  p.goto(f'http://localhost:{server.server_port}/index.html?v=0278',wait_until='domcontentloaded')
+ p.wait_for_function('!!window.HAM?.DB&&!document.body.classList.contains("app-booting")');ck('boot expected version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.78')
  if not standalone:
   p.add_script_tag(content=Path('tests/analysis_swipe_fixture.js').read_text());p.evaluate('seedAnalysisQA()')
   ck('isolated test IndexedDB schema',p.evaluate('HAM.DB.SCHEMA_VERSION')==3)
@@ -79,7 +79,7 @@ with sync_playwright() as pw:
  p.locator('#householdQualityRows .quality-month-row').first.wait_for(state='visible')
  gesture('#householdQualityRows .quality-month-row',130,0);waitmonth(prior);ck('quality rows swipe',month()==prior);ck('quality details retained',details.evaluate('e=>e.open'))
  gesture('#historyBankDelta tr td',-130,0);waitmonth(current);ck('bank table swipe',month()==current)
- p.locator('[data-nav=correction]').click();p.locator('#manualOrdinaryDetails > summary').click();gesture('#manualOrdinaryRows [data-manual-ordinary-id]',130,0);ck('editable card excluded',month()==current)
+ p.locator('[data-nav=correction]').click();p.locator('[data-repair-mode=legacy]').click() if p.locator('#repairMenu').count() and p.locator('#repairMenu').is_visible() else None;p.locator('#manualOrdinaryDetails > summary').click();gesture('#manualOrdinaryRows [data-manual-ordinary-id]',130,0);ck('editable card excluded',month()==current)
  p.locator('#historyMerchantEditWrap summary').click();p.locator('#historyMerchantFilter').fill('確認用');p.locator('#historyMerchantFilter').evaluate('e=>e.blur()');p.wait_for_timeout(150);p.locator('[data-nav=history]').click();gesture('#historyCategories .bar-item',130,0);waitmonth(prior);ck('merchant filter retained',p.locator('#historyMerchantFilter').input_value()=='確認用');ck('merchant details open retained',p.locator('#historyMerchantEditWrap').evaluate('e=>e.open'))
  ck('swipes did not modify finance or settings',readonly_data()==before)
  pick(current);ck('global picker still works',month()==current)
@@ -91,4 +91,4 @@ with sync_playwright() as pw:
  ck('no browser page errors',not errors)
  b.close()
 if server:server.shutdown()
-Path('AI_QA_0277_analysis_swipe.json').write_text(json.dumps({'mode':'standalone memory DB' if standalone else 'actual localhost IndexedDB','count':len(checks),'checks':checks,'errors':errors},ensure_ascii=False,indent=2));print('ANALYSIS SWIPE PASS',len(checks))
+Path('AI_QA_0278_analysis_swipe.json').write_text(json.dumps({'mode':'standalone memory DB' if standalone else 'actual localhost IndexedDB','count':len(checks),'checks':checks,'errors':errors},ensure_ascii=False,indent=2));print('ANALYSIS SWIPE PASS',len(checks))

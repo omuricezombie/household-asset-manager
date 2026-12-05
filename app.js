@@ -109,7 +109,7 @@ function readRefreshTab(){
 async function showScreen(name,{push=true,panel=null,replace=false}={}){
   if(name==='pet'&&!HAM.PetGame?.isEnabled())name='home';
   if(currentScreen==='correction'&&!confirmDiscardCorrection()){
-    if(!push&&historyReady)history.pushState({hamNav:'screen',screen:'correction',panel:null},'',location.href);
+    if(!push&&historyReady)history.pushState({hamNav:'screen',screen:'correction',panel:null,repairNav:RepairUI.snapshot()},'',location.href);
     return false;
   }
   if(currentScreen==='monthend' && !(await flushMonthEndEdits())){
@@ -120,7 +120,7 @@ async function showScreen(name,{push=true,panel=null,replace=false}={}){
   if(name==='input'&&currentScreen!=='input'&&push)resetInputToCurrentMonth();
   const replacingYari=push&&history.state?.yariPanel===true;
   if(name!=='home'||replacingYari){HAM.Yarikuri.close();assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
-  const correctionTransition=currentScreen!==name&&(currentScreen==='correction'||name==='correction');
+  const correctionTransition=currentScreen!==name&&(currentScreen==='correction'||name==='correction');if(name==='correction'&&currentScreen!=='correction')RepairUI.reset();
   if(currentScreen!==name)cancelSwipeAnchor();
   if(currentScreen==='history'&&name!=='history'&&pendingAnalysisMonth)$('globalMonth').value=selectedMonth;
   currentScreen=name;
@@ -164,7 +164,7 @@ function hideManageMenu(){
 function openManageMenu(){
   if(manageMenuBusy||manageMenuDismissed||!historyReady||history.state?.manageMenu||$('manageMenu').open||document.body.classList.contains('app-locked'))return;
   const replacingYari=history.state?.yariPanel===true;if(replacingYari)HAM.Yarikuri.close();
-  history[replacingYari?'replaceState':'pushState']({hamNav:'screen',screen:currentScreen,panel:currentPanel,manageMenu:true},'',location.href);
+  history[replacingYari?'replaceState':'pushState']({hamNav:'screen',screen:currentScreen,panel:currentPanel,manageMenu:true,...(currentScreen==='correction'?{repairNav:RepairUI.snapshot()}: {})},'',location.href);
   displayManageMenu();
 }
 function dismissManageMenu(){
@@ -205,7 +205,7 @@ function setupNavigationHistory(initialScreen='home'){
       }
       manageMenuDismissed=false;
       const ok=await showScreen(st.screen||'home',{push:false,panel:st.panel||null});
-      if(ok&&st.manageMenu)displayManageMenu();
+      if(ok&&st.screen==='correction')await RepairUI.select(st.repairNav||{mode:'menu'},{restore:true,scroll:false});if(ok&&st.manageMenu)displayManageMenu();
       return;
     }
     if(st?.hamNav==='exit-guard'){
@@ -213,7 +213,7 @@ function setupNavigationHistory(initialScreen='home'){
         history.pushState({hamNav:'screen',screen:currentScreen,panel:currentPanel},'',location.href);
         return;
       }
-      if(currentScreen==='correction'&&!confirmDiscardCorrection()){history.pushState({hamNav:'screen',screen:'correction',panel:null},'',location.href);return;}
+      if(currentScreen==='correction'&&!confirmDiscardCorrection()){history.pushState({hamNav:'screen',screen:'correction',panel:null,repairNav:RepairUI.snapshot()},'',location.href);return;}
       const exit=confirm('家計・資産管理を終了しますか？');
       if(exit){
         historyReady=false;
@@ -1553,7 +1553,7 @@ async function saveManualCashDateEdit(button){
     return false;
   }finally{button.disabled=false;}
 }
-function renderBars(id,rows,showDelta,lookup=$){const max=Math.max(1,...rows.map(x=>Math.abs(x.current)));lookup(id).innerHTML=rows.length?`<div class="bar-list">${rows.map(x=>`<div class="bar-item"><span>${id==='historyMeals'&&x.key==='未分類'&&x.current>0?`<button type="button" class="meal-revise-link" data-meal-revise aria-label="食費の未分類明細を修正">未分類 ›</button>`:esc(x.key)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.min(100,Math.abs(x.current)/max*100)}%"></span></span><span>${formatYen(x.current)}${showDelta?`<small class="${x.delta<=0?'good':'warn'}"> ${A.formatSigned(x.delta)}</small>`:''}</span></div>`).join('')}</div>`:'<p class="muted">表示できるデータがありません。</p>';}
+function renderBars(id,rows,showDelta,lookup=$){const max=Math.max(1,...rows.map(x=>Math.abs(x.current)));lookup(id).innerHTML=rows.length?`<div class="bar-list">${rows.map(x=>`<div class="bar-item"><span>${id==='historyMeals'&&x.key==='未分類'&&x.current>0?`<button type="button" class="meal-revise-link" data-meal-revise aria-label="食費の未分類明細を修正">未分類 ›</button>`:( ['historyCategories','historyMerchants'].includes(id)&&x.current>0?`<button type="button" class="meal-revise-link" data-repair-analysis="${esc(x.key)}">${esc(x.key)} ›</button>`:esc(x.key))}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.min(100,Math.abs(x.current)/max*100)}%"></span></span><span>${formatYen(x.current)}${showDelta?`<small class="${x.delta<=0?'good':'warn'}"> ${A.formatSigned(x.delta)}</small>`:''}</span></div>`).join('')}</div>`:'<p class="muted">表示できるデータがありません。</p>';}
 
 
 let historicalRemitPlan=null;
@@ -1854,7 +1854,7 @@ async function saveAdvanceHistoryEdit(el){
   }catch(e){toast(saved?'保存済みです。画面を開き直してください。':'修正できません：'+e.message);}finally{classificationBusy=false;button.disabled=false;}
 }
 function bindClassificationEdits(){
-  $('historyMeals').addEventListener('click',async e=>{if(!e.target.closest('[data-meal-revise]')||currentScreen!=='history'||pendingAnalysisMonth||swipeBusy)return;$('mealCorrectionAll').checked=false;if(await showScreen('correction')){$('mealCorrectionDetails').open=true;$('mealCorrectionDetails').scrollIntoView({block:'start'});}});
+  $('historyMeals').addEventListener('click',async e=>{if(!e.target.closest('[data-meal-revise]')||currentScreen!=='history'||pendingAnalysisMonth||swipeBusy)return;$('mealCorrectionAll').checked=false;if(await showScreen('correction'))RepairUI.legacyOpen('mealCorrectionDetails');});
   $('mealCorrectionAll').onchange=async e=>{if(classificationBusy||correctionDirty(null,$('mealCorrectionRows'))&&!confirm('未保存の食事区分があります。破棄して表示を変更しますか？')){e.target.checked=!e.target.checked;return;}await renderMealCorrectionRows();};
   $('mealCorrectionRows').onclick=e=>{const b=e.target.closest('[data-meal-correction-save]');if(b)void saveMealCorrection(b.closest('[data-meal-correction-row]'));};
   $('advanceHistoryRows').onclick=e=>{const b=e.target.closest('[data-advance-history-save]');if(b)void saveAdvanceHistoryEdit(b.closest('[data-advance-history-row]'));};
@@ -1865,7 +1865,59 @@ const correctionBaseline=new WeakMap();
 function captureCorrectionBaseline(holder=document.querySelector('[data-screen="correction"]')){holder.querySelectorAll(correctionSelector).forEach(el=>correctionBaseline.set(el,el.type==='checkbox'?el.checked:el.value));}
 function correctionDirty(exclude=null,holder=document.querySelector('[data-screen="correction"]')){return [...holder.querySelectorAll(correctionSelector)].some(el=>!el.disabled&&!(exclude&&exclude.contains(el))&&correctionBaseline.has(el)&&(el.type==='checkbox'?el.checked:el.value)!==correctionBaseline.get(el));}
 function confirmDiscardCorrection(exclude=null){return !correctionDirty(exclude)||confirm('未保存の修正があります。破棄して移動・更新しますか？');}
-async function renderCorrections(){await renderClassificationEdits();await renderOrdinaryNonCashEdits();await renderManualCashDateEdits();await renderManualAdvancePaymentEdits();await renderAdvanceCardTransactions();await renderHistoryMerchantEdits();await renderHistoryOtherExpenses();captureCorrectionBaseline();}
+// Correction navigation layer; existing transaction editors and writes remain authoritative.
+const RepairUI=(()=>{
+ const specs=[
+  ['mealCorrectionDetails','data-meal-correction-row','食事区分','category'],
+  ['advanceHistoryDetails','data-advance-history-row','全額立替の目的・メモ','advance'],
+  ['manualOrdinaryDetails','data-manual-ordinary-id','支出の内容・金額・日付・支払方法','manual'],
+  ['cashCorrectionDetails','data-cash-edit-row','現金支出・立替の修正','advance'],
+  ['manualAdvanceEditDetails','data-manual-advance-payment','非現金立替の内容','advance'],
+  ['cardAdvanceCorrectionDetails','data-card-advance','カード明細の立替設定','advance'],
+  ['historyMerchantEditWrap','data-history-merchant-row','カテゴリ・店名','category'],
+  ['historyOtherExpenseWrap','data-history-other-id','他人負担の設定','advance']
+ ];
+ const groups={category:['mealCorrectionDetails','manualOrdinaryDetails','historyMerchantEditWrap','cashCorrectionDetails','manualAdvanceEditDetails'],advance:['advanceHistoryDetails','manualOrdinaryDetails','cashCorrectionDetails','manualAdvanceEditDetails','cardAdvanceCorrectionDetails','historyOtherExpenseWrap'],manual:['manualOrdinaryDetails','cashCorrectionDetails']};
+ let state={mode:'menu'},entries=[],request=0, busy=false,parent=false;
+ const card=id=>$(id).closest('.card');
+ const target=(id,attr,tx)=>Array.from($(id).querySelectorAll('['+attr+']')).find(e=>e.getAttribute(attr)===tx);
+ function rowNode(el){return el.matches('button,input')?el.closest('.status-row,.review-row')||el:el;}
+ function clean(){for(const [id,attr] of specs){card(id).classList.remove('repair-hide');$(id).querySelectorAll('.repair-hide,.repair-hit').forEach(el=>el.classList.remove('repair-hide','repair-hit'));}}
+ function renderList(){
+  const q=$('repairQuery').value.trim().normalize('NFKC').toLowerCase().replace(/,/g,''),f=$('repairFilter').value;const norm=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/,/g,'');
+  const rows=entries.filter(e=>{const t=e.t;return (f==='all'||f==='unclassified'&&(t.category||'未分類')==='未分類'||f==='advance'&&(Number(t.advanceShare)>0||t.advanceRecordId||t.kind==='advance_pending'||t.kind==='advance_linked')||f==='cash'&&t.paymentMethod==='cash'||f==='card'&&t.sourceType==='dcard_csv'||f==='manual'&&t.sourceType==='manual')&&(!q||(state.queryKind==='category'?norm(t.category||'未分類')===q:state.queryKind==='merchant'?norm(t.merchantNormalized||t.merchantRaw)===q:[t.merchantNormalized,t.merchantRaw,t.date,t.amount,t.category||'未分類'].some(v=>norm(v).includes(q))));});
+  $('repairCount').textContent=`${rows.length}件（対象月の修正可能な取引）`+(state.queryKind?'・分析の'+(state.queryKind==='category'?'カテゴリ':'店舗')+'で絞り込み中。検索欄を変更すると通常検索に戻ります。':'');
+  $('repairResults').replaceChildren();
+  for(const {t,actions} of rows.slice(0,100)){
+    const d=document.createElement('details');d.className='repair-result';const sum=document.createElement('summary');const a=document.createElement('span');a.textContent=(t.merchantNormalized||t.merchantRaw||t.category||'名称なし')+'　'+formatYen(t.amount);const meta=document.createElement('small');meta.textContent=[t.date,t.category||'未分類',t.sourceType==='dcard_csv'?'取込カード':t.paymentMethod==='cash'?'現金':'手入力',Number(t.advanceShare)>0?'立替あり':'',t.isOtherPersonExpense?'他人負担':''].filter(Boolean).join(' / ');sum.append(a,meta);d.append(sum);for(const spec of actions){const b=document.createElement('button');b.type='button';b.textContent=spec[2]+' ›';b.onclick=()=>void select({mode:'target',id:spec[0],tx:t.id});d.append(b);} $('repairResults').append(d);
+  }
+  if(!rows.length)$('repairResults').textContent='該当する修正可能な取引がありません。検索条件を変えるか、従来の個別メニューを確認してください。';else if(rows.length>100){const p=document.createElement('p');p.className='muted';p.textContent='先頭100件を表示。検索で絞り込んでください。';$('repairResults').append(p);}
+ }
+ function apply({scroll=false}={}){
+  clean();$('repairSearch').hidden=state.mode!=='search';$('repairBack').hidden=state.mode==='menu';$('repairMenu').hidden=state.mode!=='menu';$('repairTitle').textContent=({menu:'修正したい内容を選ぶ',search:'取引を探して修正',category:'カテゴリ・食事区分',advance:'立替・他人負担',manual:'金額・日付・支払方法',legacy:'従来の個別修正メニュー',target:'選んだ取引を修正'})[state.mode]||'取引修正';
+  const visible=state.mode==='legacy'?specs.map(x=>x[0]):state.mode==='target'?[state.id]:groups[state.mode]||[];
+  for(const [id] of specs)card(id).classList.toggle('repair-hide',!visible.includes(id));
+  if(state.mode==='search'){renderList();}
+  if(state.mode==='target'){
+    const spec=specs.find(s=>s[0]===state.id),el=spec&&target(spec[0],spec[1],state.tx);
+    if(!el){state={mode:'search',queryKind:state.queryKind};apply();$('repairNotice').textContent='対象の修正項目がなくなりました。修正可能な取引を選び直してください。';return;}
+    const row=rowNode(el);for(const other of $(spec[0]).querySelectorAll('['+spec[1]+']'))if(other!==el)rowNode(other).classList.add('repair-hide');
+    for(let p=row;p&&p!==card(spec[0]);p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+    row.classList.add('repair-hit');if(scroll)row.scrollIntoView({block:'start'});
+  }else if(scroll)$('repairTop').scrollIntoView({block:'start'});
+ }
+ async function refresh(){const token=++request,month=selectedMonth;const rows=await DB.getAll('transactions');if(token!==request||month!==selectedMonth)return;entries=rows.filter(t=>t.month===month).map(t=>({t,actions:specs.filter(s=>{const el=target(s[0],s[1],t.id);return el&&!el.disabled;})})).filter(e=>e.actions.length).sort((a,b)=>String(b.t.date).localeCompare(String(a.t.date))||String(a.t.id).localeCompare(String(b.t.id)));apply();}
+ function snapshot(){return {...state,hasParent:parent,query:$('repairQuery').value,filter:$('repairFilter').value};}
+ function remember(replace=false,keepParent=false){if(!keepParent)parent=!replace;if(historyReady)history[replace?'replaceState':'pushState']({...history.state,hamNav:'screen',screen:'correction',panel:null,repairNav:snapshot()},'',location.href);}
+ async function select(next,{replace=false,restore=false,scroll=true}={}){if(busy)return false;if(!restore&&!confirmDiscardCorrection())return false;busy=true;try{$('repairNotice').textContent='';if(correctionDirty())await renderCorrections();if(next.mode==='search'){if(next.query!==undefined)$('repairQuery').value=next.query;if(next.filter!==undefined)$('repairFilter').value=next.filter;if(!$('mealCorrectionAll').checked){$('mealCorrectionAll').checked=true;await renderMealCorrectionRows();}if($('historyMerchantFilter').value){$('historyMerchantFilter').value='';$('historyMerchantFilter').dataset.previousFilter='';await renderHistoryMerchantEdits();captureCorrectionBaseline($('historyMerchantEditList'));}}state={mode:next.mode,id:next.id,tx:next.tx,queryKind:next.queryKind??(next.mode==='target'||next.mode==='search'&&next.query===undefined?state.queryKind:undefined)};await refresh();apply({scroll});if(!restore)remember(replace);else parent=!!next.hasParent;return true;}finally{busy=false;}}
+ function reset(){request++;parent=false;state={mode:'menu'};entries=[];$('repairQuery').value='';$('repairFilter').value='all';$('repairNotice').textContent='';apply();}
+ function bind(){document.querySelectorAll('[data-repair-mode]').forEach(b=>b.onclick=()=>void select({mode:b.dataset.repairMode,query:'',filter:'all'}));$('repairBack').onclick=()=>{if(history.state?.repairNav?.hasParent){history.back();return;}void select({mode:state.mode==='target'?'search':'menu'},{replace:true});};$('repairQuery').oninput=()=>{state.queryKind=undefined;renderList();remember(true,true);};$('repairFilter').onchange=()=>{renderList();remember(true,true);};}
+ async function analysisLink(query,filter='all',queryKind){if(currentScreen!=='history'||pendingAnalysisMonth||swipeBusy)return;if(await showScreen('correction'))await select({mode:'search',query,filter,queryKind},{replace:true});}
+ function legacyOpen(id){state={mode:'legacy'};apply();$(id).open=true;$(id).scrollIntoView({block:'start'});remember(true);}
+ return {refresh,reset,bind,select,analysisLink,legacyOpen,snapshot};
+})();
+
+async function renderCorrections(){await renderClassificationEdits();await renderOrdinaryNonCashEdits();await renderManualCashDateEdits();await renderManualAdvancePaymentEdits();await renderAdvanceCardTransactions();await renderHistoryMerchantEdits();await renderHistoryOtherExpenses();captureCorrectionBaseline();if(currentScreen==='correction')await RepairUI.refresh();}
 async function renderAll(){await renderHome();await renderMonthEnd();await renderHistory();if(currentScreen==='correction')await renderCorrections();await renderData();}
 
 let swipeTouchStart=null;
@@ -2294,7 +2346,7 @@ function bind(){
   $('manageMenuClose').onclick=dismissManageMenu;
   $('manageMenu').addEventListener('cancel',e=>{e.preventDefault();dismissManageMenu();});
   $('manageMenu').onclick=e=>{if(e.target===$('manageMenu'))dismissManageMenu();};
-  $$('[data-nav]').forEach(b=>b.onclick=()=>b.closest('#manageMenu')?navigateManageMenu(b.dataset.nav):showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){d.open=true;d.scrollIntoView({block:'start'});}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
+  RepairUI.bind();for(const id of ['historyCategories','historyMerchants'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-repair-analysis]');if(b)void RepairUI.analysisLink(b.dataset.repairAnalysis,b.dataset.repairAnalysis==='未分類'&&id==='historyCategories'?'unclassified':'all',id==='historyCategories'?'category':'merchant');});$$('[data-nav]').forEach(b=>b.onclick=()=>b.closest('#manageMenu')?navigateManageMenu(b.dataset.nav):showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){RepairUI.legacyOpen(b.dataset.correctionOpen);}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
   $('globalMonth').onchange=async()=>{if(homeSwipeAnchor)homeSwipeAnchor.cancelled=true;if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}if(pendingAnalysisMonth){pendingAnalysisMonth=null;analysisRenderRequest++;cancelSwipeAnchor();}if(history.state?.yariPanel){HAM.Yarikuri.close();history.replaceState({hamNav:'screen',screen:'home',panel:null},'',location.href);}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
   for(const id of ['cashAmount','incomeAmount','rentAmount'])setupAmountInput($(id));
   setupAmountInput($('advanceTotal'),updateAdvanceCalc);

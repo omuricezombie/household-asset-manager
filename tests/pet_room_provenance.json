@@ -1,22 +1,20 @@
 {
-  "base_commit": "0f08bbfa46060482319a4b47f008bda029bf2ccc",
+  "base_commit": "3f5248ba7e662611ce5607ed318d52943efa6842",
   "approved_runtime_delta": {
-    "app.js": "02b2ab44871a4b9a4413945581f14870db77198167a80a227b9eb509d5fdd7a9",
-    "db.js": "0c6990ca19f380b3acd7ab37066f1ef2ad3ed72ea1c9655e77fb06894f75b539",
-    "index.html": "65ddbde0dbe9d97e307144ae24e0322a462cebb816785b5ca80c540f980775fa",
-    "pet-adult-animal.css": "c4fdc85a0c0800262a16c67d245cbf9b8038d387f53afdaede8b451c5a6105d9",
-    "pet-adult-animal.js": "5ff1c41551d958a5e3507ae1837c0d15110e4ffc7bb348f4d348f5515cc921e9",
-    "pet-adult-four.js": "a47d5d79639e7e34c4405b598464f4bb15f9faf2a469dce27fed5766f054366a",
-    "pet-brush.css": "6c2049551c14cbc01c7728c570779d291888ffee23b1236e0c7c95dda6370f3b",
-    "pet-game.css": "5486af3c16a88b9f83ab82be38143f2532c529950949d3b53853272d0e1d1dce",
-    "pet-illustration.js": "ac0a136494bd5a0b03491b7fbb2031c1caedba08a80623e9a174d3df080cb99b",
-    "pet-sleep.css": "bb10e8a43ef3575446fc9374c8fb1f61a22cb49f701f452b9912c280a7d44429",
-    "pet-teen.css": "40311041ef148a0055c463d0ee73f5d6cf7fd116c5dbf5f8584bb72e9e640980",
-    "pet-teen.js": "7c814fa07a2201c4b467e3f7e37d74e041e0c1eb4e2600d1475f9ffdac74ca34",
-    "service-worker.js": "0a6e5c019cea64b665160bcb932e21a20a7a17b4d32fbe174d336a366f9e0a58",
-    "yari-card.js": "17d9140ac9d0b8c56f7c7fdcfb76b6e9460139aa98d033419989095eb1222a56",
-    "yari-model.js": "c9c5cca326cdf670a8485044c7ade53b4310db9fd781a823e6681f47fabbb9b3"
+    "app.js": "599ab6ef1f079f38a36e6251b84d1bf1bd426a03b45390f653679237a956cae0",
+    "db.js": "7f1ed5d21d2f550778fbfceae4ea91bedbbd47ac33f9eee7118020a1b922a967",
+    "index.html": "0824dfdbfd43dd0a5ecc439d06f6c8eef4df23fc0344a2a45bf7d879bd9c372e",
+    "pet-adult-animal.css": "78dbe9deb3b9b73b26c61011af6f300c891b37291e0172a2cfb069d11521b907",
+    "pet-adult-animal.js": "c83bc5c043707f3dbc225178ba4c552b1a8f9de4c99af58ea93592997c644962",
+    "pet-adult-four.js": "771d33682b2b4714ea3939efb47ec62f3a94ecba1bb992219094d0ca3b96f227",
+    "pet-brush.css": "4df214a1073af2c745dd3e95b092fcb5fcfd48fbc5294d7205329ec83f35b407",
+    "pet-game.css": "2552588b52442a6ee51948b7768bb1f434c9d5f01ffac26470bea837cb5a9bbd",
+    "pet-illustration.js": "54da6668804417413a276029612a995b87f4ed67dce2e80ea3bf5f3e9eba5457",
+    "pet-sleep.css": "bdacb9b57a02fa42413caca3accfa0424c6f8af41823ce8abc26d594f9ee9f63",
+    "pet-teen.css": "c1ac7066015b2124feaa041bfd40ac658a7b1c10f82dd3da334cc62780007156",
+    "pet-teen.js": "ce36f03ae19d77b5726159d2250f2928d226d7ae2b3bd29e579830be519629d6",
+    "service-worker.js": "f1b7a0759be4515c1d6f2be9190285a3021f2f59f74ed111452dea39d0b973ed",
+    "styles.css": "24855d271b83b32c3e33a7b100d5f7ce34c834ce7ff660a8007664e8f647775d"
   },
-  "qa_fixture_sha256": "bc00207d1c7405689bed761b937cea15beb221b01456745c7255615dd45fdede",
-  "human_qa_approved_scope": "Home swipe and yari display r1 Human QA accepted; candidate.1 CI 124/124, new real IDB 19/19; release preparation changes version/cache and QA expectations only. Integrated Android production verification pending."
+  "qa_fixture_sha256": "58cd11fba61f9726b12eab6a1a70bd706ce0d2b024c973440e2c497910148d4f"
 }
