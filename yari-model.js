@@ -31,7 +31,19 @@
   return {covered,current,count:chosen.length,total:chosen.length||covered?tally(chosen):null,today:current?tally(chosen.filter(x=>x.date===today)):null,todayCount:current?chosen.filter(x=>x.date===today).length:0,week:current?tally(chosen.filter(x=>x.date>=weekStart)):null,weekCount:current?chosen.filter(x=>x.date>=weekStart).length:0,categories,officialTotal:official.reduce((s,x)=>s+officialAmount(x),0),officialCount:official.length,sampleCount:sample.length,sampleTotal:sample.reduce((s,x)=>s+x.amount,0),cashCount:cash.length,cashTotal:cash.reduce((s,x)=>s+effExpense(x),0),source:covered?'csv':'receipt'};
  }
  // Presentation-only grouping. No reclassification of formal or provisional records.
- const focusGroups=[{label:'食費',categories:['食費']},{label:'日用品',categories:['日用品']},{label:'趣味・娯楽・交際',categories:['趣味費','娯楽費','漫画・本','リフレッシュ費','貸本','交際費']}];
+ const focusGroups=[{label:'食費',categories:['食費']},{label:'漫画・本',categories:['漫画・本']},{label:'その他の趣味・娯楽・交際',categories:['趣味費','娯楽費','リフレッシュ費','貸本','交際費']}];
+ // Apply the new fallback to old unselected locks without rewriting saved settings.
+ // Confirmed ranked slots remain selected; the manga/book category is never bundled.
+ function displayFocusGroups(choice){
+  if(!choice?.selected)return clone(focusGroups);
+  return choice.groups.map(g=>{
+   if(!['趣味・娯楽・交際','その他の趣味・娯楽・交際'].includes(g.label))return clone(g);
+   // Legacy selected fallback bundled books. Use its slot for books instead;
+   // no saved lock migration, and the other ranked slot remains intact.
+   if(g.categories.includes('漫画・本'))return {label:'漫画・本',categories:['漫画・本']};
+   return clone(g);
+  });
+ }
  function focus(categories,groups=focusGroups){return groups.map(({label,categories:keys})=>{const present=keys.filter(k=>Object.prototype.hasOwnProperty.call(categories,k));return {label,amount:present.length?present.reduce((a,k)=>a+categories[k],0):null};});}
  // Previous confirmed month, regular personal expenses only. No ranking of necessities.
  const focusCandidates=['日用品','趣味費','娯楽費','漫画・本','リフレッシュ費','貸本','交際費','衣料費','美容費'];
@@ -52,5 +64,5 @@
   for(const def of focusGroups.slice(1)){if(groups.length>=3)break;const keys=def.categories.filter(k=>!groups.some(g=>g.categories.includes(k)));if(keys.length)groups.push({label:keys.length===def.categories.length?def.label:'その他の趣味・娯楽・交際',categories:keys});}
   return {selected:true,groups};
  }
- const api={add,aggregate,focus,chooseFocus,remove:(rows,id)=>rows.filter(x=>x.id!==id),cats,clone};if(typeof module!=='undefined')module.exports=api;else g.YariModel=api;
+ const api={add,aggregate,focus,chooseFocus,displayFocusGroups,remove:(rows,id)=>rows.filter(x=>x.id!==id),cats,clone};if(typeof module!=='undefined')module.exports=api;else g.YariModel=api;
 })(typeof window==='undefined'?globalThis:window);

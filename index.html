@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0276">
-  <link rel="stylesheet" href="pet-game.css?v=0276">
-  <link rel="stylesheet" href="pet-hq.css?v=0276">
-  <link rel="stylesheet" href="pet-brush.css?v=0276">
-  <link rel="stylesheet" href="pet-ball.css?v=0276">
-  <link rel="stylesheet" href="pet-sleep.css?v=0276">
-  <link rel="stylesheet" href="pet-teen.css?v=0276">
-  <link rel="stylesheet" href="pet-adult-animal.css?v=0276">
-  <link rel="stylesheet" href="pet-adult-four.css?v=0276">
-  <link rel="stylesheet" href="pet-room.css?v=0276">
+  <link rel="stylesheet" href="styles.css?v=0277c1">
+  <link rel="stylesheet" href="pet-game.css?v=0277c1">
+  <link rel="stylesheet" href="pet-hq.css?v=0277c1">
+  <link rel="stylesheet" href="pet-brush.css?v=0277c1">
+  <link rel="stylesheet" href="pet-ball.css?v=0277c1">
+  <link rel="stylesheet" href="pet-sleep.css?v=0277c1">
+  <link rel="stylesheet" href="pet-teen.css?v=0277c1">
+  <link rel="stylesheet" href="pet-adult-animal.css?v=0277c1">
+  <link rel="stylesheet" href="pet-adult-four.css?v=0277c1">
+  <link rel="stylesheet" href="pet-room.css?v=0277c1">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.76</p>
+      <p class="sub">v0.2.77-candidate.1</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -50,7 +50,7 @@
         </section>
  <form id="yariManualPanel" class="yari-panel hidden"><div class="section-title-row"><strong>dカード利用額だけ入力</strong><button type="button" id="yariManualClose" class="text-btn">閉じる</button></div><label>金額（円）<input id="yariAmount" type="number" inputmode="numeric" min="1" max="99999999" step="1" placeholder="例：500" required></label><label>仮分類（任意）<select id="yariCategory"></select></label><button type="submit" class="primary sticky-action">仮保存</button></form>
  <div class="yari-status" role="status" id="yariStatus"></div><button type="button" id="yariUndo" class="text-btn hidden">直前の仮記録を取り消す</button>
- <details id="yariDetails"><summary>仮記録・取り消し</summary><div id="yariRecent"></div></details>
+ <details id="yariDetails" class="hidden"><summary>仮記録・取り消し</summary><div id="yariRecent"></div></details>
  <p class="muted yari-foot">途中CSVには未反映・未調整の利用額が含まれる場合があります。仮記録は正式な収支・資産・月末確認・育成に反映しません。現金の自分負担支出は正式入力から自動反映するため再入力不要です。</p>
 </div>
 
@@ -599,29 +599,29 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=0276"></script>
-  <script src="dcard-import.js?v=0276"></script>
-  <script src="dcard-pending-model.js?v=0276"></script>
-  <script src="dcard-pending-store.js?v=0276"></script>
-  <script src="dcard-pending-view.js?v=0276"></script>
-  <script src="dcard-pending-ui.js?v=0276"></script>
-  <script src="analysis.js?v=0276"></script>
-  <script src="pet-art.js?v=0276"></script>
-  <script src="pet-illustration.js?v=0276"></script>
-  <script src="sleep-controller.js?v=0276"></script>
-  <script src="teen-art-data.js?v=0276"></script>
-  <script src="pet-teen.js?v=0276"></script>
-  <script src="adult-animal-art-data.js?v=0276"></script>
-  <script src="pet-adult-animal.js?v=0276"></script>
-  <script src="adult-four-art-data.js?v=0276"></script>
-  <script src="pet-adult-four-core.js?v=0276"></script>
-  <script src="pet-adult-four.js?v=0276"></script>
-  <script src="pet-game.js?v=0276"></script>
-  <script src="pet-room-store.js?v=0276"></script>
-  <script src="pet-room.js?v=0276"></script>
-  <script src="yari-model.js?v=0276"></script>
-  <script src="yari-store.js?v=0276"></script>
-  <script src="yari-card.js?v=0276"></script>
-  <script src="app.js?v=0276"></script>
+    <script src="db.js?v=0277c1"></script>
+  <script src="dcard-import.js?v=0277c1"></script>
+  <script src="dcard-pending-model.js?v=0277c1"></script>
+  <script src="dcard-pending-store.js?v=0277c1"></script>
+  <script src="dcard-pending-view.js?v=0277c1"></script>
+  <script src="dcard-pending-ui.js?v=0277c1"></script>
+  <script src="analysis.js?v=0277c1"></script>
+  <script src="pet-art.js?v=0277c1"></script>
+  <script src="pet-illustration.js?v=0277c1"></script>
+  <script src="sleep-controller.js?v=0277c1"></script>
+  <script src="teen-art-data.js?v=0277c1"></script>
+  <script src="pet-teen.js?v=0277c1"></script>
+  <script src="adult-animal-art-data.js?v=0277c1"></script>
+  <script src="pet-adult-animal.js?v=0277c1"></script>
+  <script src="adult-four-art-data.js?v=0277c1"></script>
+  <script src="pet-adult-four-core.js?v=0277c1"></script>
+  <script src="pet-adult-four.js?v=0277c1"></script>
+  <script src="pet-game.js?v=0277c1"></script>
+  <script src="pet-room-store.js?v=0277c1"></script>
+  <script src="pet-room.js?v=0277c1"></script>
+  <script src="yari-model.js?v=0277c1"></script>
+  <script src="yari-store.js?v=0277c1"></script>
+  <script src="yari-card.js?v=0277c1"></script>
+  <script src="app.js?v=0277c1"></script>
 </body>
 </html>

@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
    state='async()=> (await HAM.DB.get("settings","dcardPendingV1"))?.value??null'
    finance='async()=>Object.fromEntries(await Promise.all(HAM.DB.STORES.filter(k=>k!=="meta"&&k!=="settings").map(async k=>[k,await HAM.DB.getAll(k)])))'
    p=page();ready(p,'/old/index.html');ck('old actual version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.75');p.evaluate('''async()=>{const d=HAM.DB;await d.put('settings',{key:'householdProfileV1',value:{version:1,policies:[{from:'2026-01',mode:'dcard',required:[]}],display:{priority:['食費','日用品'],exclude:[]}}});await d.put('settings',{key:'petGameStateV1',value:{version:2,enabled:false}});await d.put('transactions',{id:'pending-qa-cash',month:'2026-12',date:'2026-12-01',kind:'expense',amount:500,category:'食費',sourceType:'manual',paymentMethod:'cash'});}''');oldBackup=p.evaluate('HAM.DB.buildBackup()');initial=p.evaluate(finance);ck('old no pending data',p.evaluate(state) is None)
-   ready(p,'/index.html');ck('new version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.76');ck('same DB/schema',p.evaluate('HAM.DB.DB_NAME')=='householdAssetManagerDB_v2' and p.evaluate('HAM.DB.SCHEMA_VERSION')==3);ck('old data retained',p.evaluate(finance)==initial)
+   ready(p,'/index.html');ck('new version',p.evaluate('HAM.DB.APP_VERSION')=='0.2.77-candidate.1');ck('same DB/schema',p.evaluate('HAM.DB.DB_NAME')=='householdAssetManagerDB_v2' and p.evaluate('HAM.DB.SCHEMA_VERSION')==3);ck('old data retained',p.evaluate(finance)==initial)
    def open_pending(p):
     p.locator('[data-nav=home]').click();p.locator('#yariPendingOpen').click();p.locator('#pendingFile').wait_for(state='visible')
    def load(p,amount):
