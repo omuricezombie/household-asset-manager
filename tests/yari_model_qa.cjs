@@ -20,9 +20,9 @@ ck('past complete replacement',()=>{const a=calc('2026-10',true,[{date:'2026-10-
 ck('zero registered in covered month',()=>assert.equal(calc('2026-09',true).total,0));
 ck('week excludes prior month',()=>{const a=calc('2026-12',false,[{date:'2026-11-30',amount:10},{date:'2026-12-01',amount:100,category:'食費'}]);assert.equal(a.week,100);assert.equal(a.todayCount,0)});
 ck('immutable',()=>{const before=JSON.stringify({rows,formal});calc();assert.equal(JSON.stringify({rows,formal}),before)});
-ck('focus three only',()=>assert.deepEqual(M.focus({'食費':600,'日用品':500,'趣味費':100,'漫画・本':200,'リフレッシュ費':300,'貸本':100,'交際費':400,'医療':900,'家賃':10000,'未分類':300}),[{label:'食費',amount:600},{label:'日用品',amount:500},{label:'趣味・娯楽・交際',amount:1100}]));
+ck('focus three only',()=>assert.deepEqual(M.focus({'食費':600,'日用品':500,'趣味費':100,'漫画・本':200,'リフレッシュ費':300,'貸本':100,'交際費':400,'医療':900,'家賃':10000,'未分類':300}),[{label:'食費',amount:600},{label:'漫画・本',amount:200},{label:'その他の趣味・娯楽・交際',amount:900}]));
 ck('focus unknown not zero',()=>assert(M.focus({'未分類':1500}).every(x=>x.amount===null)));
 ck('focus registered zero preserved',()=>assert.equal(M.focus({'食費':0})[0].amount,0));
-ck('focus refund preserved',()=>assert.equal(M.focus({'漫画・本':-50})[2].amount,-50));
+ck('focus refund preserved',()=>assert.equal(M.focus({'漫画・本':-50})[1].amount,-50));
 ck('focus pure',()=>{const data={'食費':600,'未分類':500};const before=JSON.stringify(data);M.focus(data);assert.equal(JSON.stringify(data),before)});
 console.log('TOTAL',n);

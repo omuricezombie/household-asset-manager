@@ -121,7 +121,7 @@ async function showScreen(name,{push=true,panel=null,replace=false}={}){
   const replacingYari=push&&history.state?.yariPanel===true;
   if(name!=='home'||replacingYari){HAM.Yarikuri.close();assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
   const correctionTransition=currentScreen!==name&&(currentScreen==='correction'||name==='correction');
-  if(currentScreen!==name&&analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;
+  if(currentScreen!==name)cancelSwipeAnchor();
   if(currentScreen==='history'&&name!=='history'&&pendingAnalysisMonth)$('globalMonth').value=selectedMonth;
   currentScreen=name;
   rememberActiveTab(name);
@@ -154,7 +154,7 @@ function updateNavSelection(name){
 }
 function displayManageMenu(){
   if(document.body.classList.contains('app-locked')||$('manageMenu').open)return;
-  if(analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;
+  cancelSwipeAnchor();
   $('manageMenu').showModal();$('manageNav').setAttribute('aria-expanded','true');
 }
 function hideManageMenu(){
@@ -1798,7 +1798,7 @@ function refreshVisibleBreakdown(){
   if(currentScreen!=='home'||!activeAssetBreakdownKind)return;
   const inline=!$('assetBreakdownInline').classList.contains('hidden');
   const modal=$('assetBreakdownDialog').open;
-  if(inline||modal)void openAssetBreakdown(activeAssetBreakdownKind);
+  if(inline||modal)return openAssetBreakdown(activeAssetBreakdownKind);
 }
 
 // Classification corrections: meal allocation follows actual household expense;
@@ -1878,6 +1878,9 @@ function monthShift(month,direction){
 }
 // Preserve a stable analysis block, not the absolute document scroll coordinate.
 let analysisSwipeAnchor=null;
+let homeSwipeAnchor=null;
+const activeSwipeAnchor=()=>analysisSwipeAnchor||homeSwipeAnchor;
+function cancelSwipeAnchor(){const a=activeSwipeAnchor();if(a)a.cancelled=true;}
 let pendingAnalysisMonth=null;
 function captureAnalysisSwipeAnchor(target,y){
   const screen=target?.closest('[data-screen="history"]');
@@ -1902,17 +1905,51 @@ function restoreAnalysisSwipeAnchor(anchor){
   offset=Math.min(offset,Math.max(0,rect.height-1));
   window.scrollTo({top:window.scrollY+rect.top+offset-anchor.viewportY,behavior:'instant'});
 }
+// Home cards can appear, disappear or change height while awaiting IndexedDB reads.
+// Keep a stable block at the touched viewport position; if the block disappears,
+// use the next visible home card. At the top, stay at the top.
+function captureHomeSwipeAnchor(target,y){
+  const screen=target?.closest('[data-screen="home"]');
+  if(!screen||!screen.classList.contains('active'))return null;
+  let card=target;while(card&&card.parentElement!==screen)card=card.parentElement;
+  if(!card||card===screen)return null;
+  let block=target;while(block!==card&&block.parentElement!==card)block=block.parentElement;
+  const rect=block.getBoundingClientRect(),offset=Math.max(0,Math.min(rect.height,y-rect.top));
+  return {screen,card,block,offset,viewportY:rect.top+offset,atTop:window.scrollY<=1&&['homeAlerts','yariCard'].includes(card.id),cancelled:false};
+}
+function restoreHomeSwipeAnchor(anchor){
+  if(!anchor||anchor.cancelled||currentScreen!=='home'||document.hidden||document.body.classList.contains('app-locked')||$('manageMenu')?.open||$('assetBreakdownDialog')?.open)return;
+  if(anchor.atTop){if(window.scrollY>1)window.scrollTo({top:0,behavior:'instant'});return;}
+  let block=anchor.block,rect=block.getBoundingClientRect(),offset=anchor.offset;
+  if(!block.isConnected||rect.height<1){
+    block=anchor.card;offset=0;rect=block.getBoundingClientRect();
+    if(!block.isConnected||rect.height<1){
+      const siblings=[...anchor.screen.children],i=siblings.indexOf(anchor.card);
+      block=[...siblings.slice(i+1),...siblings.slice(0,i).reverse()].find(x=>x.getBoundingClientRect().height>0);
+      if(!block)return;rect=block.getBoundingClientRect();
+    }
+  }
+  offset=Math.min(offset,Math.max(0,rect.height-1));
+  const top=window.scrollY+rect.top+offset-anchor.viewportY;
+  if(Math.abs(top-window.scrollY)>1)window.scrollTo({top,behavior:'instant'});
+}
 async function changeSelectedMonth(target,anchor=null){
   if(swipeBusy||target===selectedMonth||target>DB.currentMonth()||target<'2000-01')return false;
   swipeBusy=true;
   const previousMonth=selectedMonth, fromAnalysis=currentScreen==='history';
   if(fromAnalysis)pendingAnalysisMonth={target,committed:false};
   if(fromAnalysis&&anchor){analysisSwipeAnchor=anchor;document.documentElement.classList.add('analysis-swipe-restoring');}
+  let homeObserver=null;
+  if(currentScreen==='home'&&anchor){
+    homeSwipeAnchor=anchor;document.documentElement.classList.add('analysis-swipe-restoring');
+    homeObserver=new MutationObserver(()=>restoreHomeSwipeAnchor(homeSwipeAnchor));
+    homeObserver.observe(anchor.screen,{subtree:true,childList:true,attributes:true,characterData:true});
+  }
   try{
     selectedMonth=target;
     if(!fromAnalysis)$('globalMonth').value=target;
     for(const id of ['cashDate','incomeDate','rentDate','advanceDate'])$(id).value=dateForSelected();
-    if(currentScreen==='home'){await renderHome();refreshVisibleBreakdown();}
+    if(currentScreen==='home'){await renderHome();await refreshVisibleBreakdown();restoreHomeSwipeAnchor(homeSwipeAnchor);}
     if(fromAnalysis)await renderHistory();
     return true;
   }catch(err){
@@ -1923,7 +1960,7 @@ async function changeSelectedMonth(target,anchor=null){
       for(const id of ['cashDate','incomeDate','rentDate','advanceDate'])$(id).value=dateForSelected();
     }
     toast('分析を更新できませんでした。再度お試しください。');return false;
-  }finally{if(pendingAnalysisMonth&&!pendingAnalysisMonth.committed&&selectedMonth===target)$('globalMonth').value=target;pendingAnalysisMonth=null;analysisSwipeAnchor=null;document.documentElement.classList.remove('analysis-swipe-restoring');swipeBusy=false;}
+  }finally{if(pendingAnalysisMonth&&!pendingAnalysisMonth.committed&&selectedMonth===target)$('globalMonth').value=target;pendingAnalysisMonth=null;analysisSwipeAnchor=null;homeObserver?.disconnect();homeSwipeAnchor=null;document.documentElement.classList.remove('analysis-swipe-restoring');swipeBusy=false;}
 }
 
 function bindBreakdownSwipe(){
@@ -1958,13 +1995,13 @@ function bindMonthSwipe(){
   if(!main)return;
   let pendingAnchorTouch=null;
   main.addEventListener('touchmove',e=>{
-    if(!analysisSwipeAnchor||!pendingAnchorTouch)return;
-    const t=e.touches[0];if(e.touches.length!==1||!t||Math.abs(t.clientY-pendingAnchorTouch.y)>16&&Math.abs(t.clientY-pendingAnchorTouch.y)>Math.abs(t.clientX-pendingAnchorTouch.x))analysisSwipeAnchor.cancelled=true;
+    if(!activeSwipeAnchor()||!pendingAnchorTouch)return;
+    const t=e.touches[0];if(e.touches.length!==1||!t||Math.abs(t.clientY-pendingAnchorTouch.y)>16&&Math.abs(t.clientY-pendingAnchorTouch.y)>Math.abs(t.clientX-pendingAnchorTouch.x))cancelSwipeAnchor();
   },{passive:true});
-  main.addEventListener('wheel',e=>{if(analysisSwipeAnchor&&e.deltaY)analysisSwipeAnchor.cancelled=true;},{passive:true});
+  main.addEventListener('wheel',e=>{if(e.deltaY)cancelSwipeAnchor();},{passive:true});
   main.addEventListener('touchstart',e=>{
-    pendingAnchorTouch=analysisSwipeAnchor&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
-    if(analysisSwipeAnchor&&e.touches.length>1)analysisSwipeAnchor.cancelled=true;
+    pendingAnchorTouch=activeSwipeAnchor()&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
+    if(e.touches.length>1)cancelSwipeAnchor();
     swipeTouchStart=null;
     if(currentScreen!=='home'&&currentScreen!=='history')return;
     if(document.body.classList.contains('app-locked')||e.touches.length!==1)return;
@@ -1996,7 +2033,7 @@ function bindMonthSwipe(){
     const dx=touch.clientX-start.x,dy=touch.clientY-start.y;
     if(Math.abs(dx)<90||Math.abs(dx)<Math.abs(dy)*1.6||Date.now()-start.time>1300)return;
     if(start.metric)swipeMetricClickGuard={metric:start.metric,time:Date.now()};
-    const anchor=start.screen==='history'?captureAnalysisSwipeAnchor(start.target,start.y):null;
+    const anchor=start.screen==='history'?captureAnalysisSwipeAnchor(start.target,start.y):captureHomeSwipeAnchor(start.target,start.y);
     void changeSelectedMonth(monthShift(selectedMonth,dx<0?1:-1),anchor);
   },{passive:true});
   // An asset card's synthetic click after a swipe must not open its details.
@@ -2009,7 +2046,7 @@ function bindMonthSwipe(){
       e.stopImmediatePropagation();
     }
   },true);
-  main.addEventListener('touchcancel',()=>{if(analysisSwipeAnchor&&pendingAnchorTouch)analysisSwipeAnchor.cancelled=true;pendingAnchorTouch=null;swipeTouchStart=null;},{passive:true});
+  main.addEventListener('touchcancel',()=>{if(pendingAnchorTouch)cancelSwipeAnchor();pendingAnchorTouch=null;swipeTouchStart=null;},{passive:true});
 }
 // Household profile: settings, input, analysis and month-end integration.
 const PROFILE_KEY='householdProfileV1';
@@ -2258,7 +2295,7 @@ function bind(){
   $('manageMenu').addEventListener('cancel',e=>{e.preventDefault();dismissManageMenu();});
   $('manageMenu').onclick=e=>{if(e.target===$('manageMenu'))dismissManageMenu();};
   $$('[data-nav]').forEach(b=>b.onclick=()=>b.closest('#manageMenu')?navigateManageMenu(b.dataset.nav):showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){d.open=true;d.scrollIntoView({block:'start'});}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
-  $('globalMonth').onchange=async()=>{if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}if(pendingAnalysisMonth){pendingAnalysisMonth=null;analysisRenderRequest++;if(analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;}if(history.state?.yariPanel){HAM.Yarikuri.close();history.replaceState({hamNav:'screen',screen:'home',panel:null},'',location.href);}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
+  $('globalMonth').onchange=async()=>{if(homeSwipeAnchor)homeSwipeAnchor.cancelled=true;if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}if(pendingAnalysisMonth){pendingAnalysisMonth=null;analysisRenderRequest++;cancelSwipeAnchor();}if(history.state?.yariPanel){HAM.Yarikuri.close();history.replaceState({hamNav:'screen',screen:'home',panel:null},'',location.href);}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
   for(const id of ['cashAmount','incomeAmount','rentAmount'])setupAmountInput($(id));
   setupAmountInput($('advanceTotal'),updateAdvanceCalc);
   setupAmountInput($('advanceOwn'),updateAdvanceCalc);
@@ -2336,7 +2373,7 @@ function checkUnlockIdle(){
 function showLock(){
   if(!lockConfig())return;
   clearUnlockSession();
-  if(analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;
+  cancelSwipeAnchor();
   if($('manageMenu').open){hideManageMenu();if(history.state?.manageMenu){manageMenuDismissed=true;history.back();}}
   document.body.classList.add('app-locked');
   $('lockOverlay').classList.remove('hidden');
@@ -2455,7 +2492,7 @@ function setupLock(){
   for(const type of ['pointerdown','keydown']){
     document.addEventListener(type,()=>recordUnlockActivity(),{passive:true});
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&analysisSwipeAnchor)analysisSwipeAnchor.cancelled=true;if(!document.hidden)checkUnlockIdle();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelSwipeAnchor();if(!document.hidden)checkUnlockIdle();});
   window.addEventListener('pageshow',()=>checkUnlockIdle());
   lockIdleTimer=setInterval(checkUnlockIdle,15000);
   updateLockSettings();
