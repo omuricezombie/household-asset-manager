@@ -1,13 +1,13 @@
-name: Independent PaddleOCR Japanese comparison
+name: Independent PaddleOCR local asset trial
 on:
   push:
     branches: ['ocr-lab-r2']
 permissions:
   contents: read
 jobs:
-  compare:
+  bundle:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: ocr-lab-r2
@@ -21,28 +21,33 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install fixed browser SDK
+      - name: Install fixed SDK and runtime
         run: |
-          npm install --ignore-scripts --no-audit --no-fund --save-exact @paddleocr/paddleocr-js@0.4.2 vite@6.3.5
+          npm install --ignore-scripts --no-audit --no-fund --save-exact @paddleocr/paddleocr-js@0.4.2 vite@6.3.5 onnxruntime-web@1.31.1 @techstark/opencv-js@4.10.0-release.1
           npm ls --all > paddle-dependencies.txt
-      - name: Build independent static harness
+      - name: Acquire official models and runtime assets
         run: |
-          mkdir -p paddle/public/ort
-          cp node_modules/onnxruntime-web/dist/*.wasm node_modules/onnxruntime-web/dist/*.mjs paddle/public/ort/
+          mkdir -p paddle/public/ort paddle/public/models paddle/public/licenses paddle/results
+          cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs paddle/public/ort/
+          for kind in det rec; do curl -fL --retry 2 --max-time 180 "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_${kind}_onnx_infer.tar" -o "paddle/public/models/${kind}.tar"; done
+          curl -fL --retry 2 --max-time 60 https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/LICENSE -o paddle/public/licenses/PaddleOCR-LICENSE
+          python paddle/inventory.py
           cp receipt_parser_lab2.js paddle/public/parser.js
           npx vite build paddle --base ./
+          python paddle/inventory.py --dist
       - name: Install browser
         run: |
-          pip install playwright==1.56.0 pillow==11.3.0
+          pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
-      - name: Compare actual Japanese text detection and recognition
-        run: python paddle/qa.py
-      - name: Preserve results and dependency inventory
+      - name: Real same-origin only OCR check
+        run: python paddle/local_qa.py
+      - name: Preserve local asset bundle
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: paddle-ocr-lab-r1
+          name: paddle-ocr-v6-local-assets
           path: |
+            ocr-lab-r2/paddle/dist/
             ocr-lab-r2/paddle/results/
             ocr-lab-r2/package-lock.json
             ocr-lab-r2/paddle-dependencies.txt
