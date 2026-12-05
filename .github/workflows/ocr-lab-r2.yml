@@ -28,7 +28,7 @@ jobs:
       - name: Acquire official models and runtime assets
         run: |
           mkdir -p paddle/public/ort paddle/public/models paddle/public/licenses paddle/results
-          cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs paddle/public/ort/
+          cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs paddle/public/ort/
           for kind in det rec; do curl -fL --retry 2 --max-time 180 "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_${kind}_onnx_infer.tar" -o "paddle/public/models/${kind}.tar"; done
           curl -fL --retry 2 --max-time 60 https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/LICENSE -o paddle/public/licenses/PaddleOCR-LICENSE
           python paddle/inventory.py
