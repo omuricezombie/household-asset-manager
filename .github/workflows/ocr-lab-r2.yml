@@ -1,13 +1,13 @@
-name: Independent receipt OCR single HTML trial r1
+name: Independent PaddleOCR Japanese comparison
 on:
   push:
     branches: ['ocr-lab-r2']
 permissions:
   contents: read
 jobs:
-  trial:
+  compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 18
     defaults:
       run:
         working-directory: ocr-lab-r2
@@ -21,26 +21,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install fixed OCR packages
-        run: npm install --ignore-scripts --no-audit --no-fund --save-exact tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/jpn@1.0.0
-      - name: Prepare local models and license inventory
+      - name: Install fixed browser SDK
         run: |
-          node ci/prepare.cjs
-          python r3/prepare_models.py
-      - name: Build standalone HTML with verified assets
-        run: python r3/build_trial.py
+          npm install --ignore-scripts --no-audit --no-fund --save-exact @paddleocr/paddleocr-js@0.4.2 vite@6.3.5
+          npm ls --all > paddle-dependencies.txt
+      - name: Build independent static harness
+        run: |
+          mkdir -p paddle/public/ort
+          cp node_modules/onnxruntime-web/dist/*.wasm node_modules/onnxruntime-web/dist/*.mjs paddle/public/ort/
+          cp receipt_parser_lab2.js paddle/public/parser.js
+          npx vite build paddle --base ./
       - name: Install browser
         run: |
-          pip install playwright==1.56.0
+          pip install playwright==1.56.0 pillow==11.3.0
           python -m playwright install --with-deps chromium
-      - name: Actual offline file HTML QA
-        run: python r3/trial_qa.py
-      - name: Preserve independent HTML and results
+      - name: Compare actual Japanese text detection and recognition
+        run: python paddle/qa.py
+      - name: Preserve results and dependency inventory
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: receipt-ocr-single-html-r1
+          name: paddle-ocr-lab-r1
           path: |
-            ocr-lab-r2/results/
+            ocr-lab-r2/paddle/results/
+            ocr-lab-r2/package-lock.json
+            ocr-lab-r2/paddle-dependencies.txt
           if-no-files-found: warn
           retention-days: 14
