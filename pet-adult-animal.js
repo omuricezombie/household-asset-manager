@@ -3,7 +3,7 @@
 'use strict';
 const HAM=global.HAM,meta=HAM.AdultAnimalArt,dirNames=['front','left','back','right'],path='assets/hq-adult-animal/',media=matchMedia('(prefers-reduced-motion: reduce)');
 let target=null,layer=null,read=null,timer=0,generation=0,loaded=null,loading=null,last='',actionKey='',nextBlink=0,blinkAt=-1,nextMotion=0,motionAt=0,motionKind='',previousDir=-1;
-const load=p=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve([p,im]);im.onerror=()=>reject(Error(p));im.src=p+'?v=0277';});
+const load=p=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve([p,im]);im.onerror=()=>reject(Error(p));im.src=p+'?v=0278c1';});
 function assets(){if(!loading)loading=Promise.all([...new Set([...['blink.webp','mouth.webp','sleep.webp','food.svg','brush.svg'].map(n=>path+n),...Object.values(meta).map(v=>v.src)])].map(load)).then(Object.fromEntries).catch(e=>{loading=null;throw e});return loading;}
 function halt(){clearTimeout(timer);timer=0;}
 function stop(){halt();generation++;if(layer){const art=target?.querySelector('.pet-illustration');if(art)delete art.dataset.adultLive;if(target)delete target.dataset.adultAction;layer.remove();}target=layer=read=loaded=null;last=actionKey='';}
