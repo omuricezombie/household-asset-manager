@@ -1,0 +1,54 @@
+[
+  {
+    "file": "fixtures/holdout_branch.png",
+    "seconds": 0.294,
+    "exit": 0,
+    "text": "ファミリーマート 架空駅前店\n2026/12/05 07:30\n\nお茶 130円\n\nお弁当 550円\nお買上げ合計 yes0\nクレジットカード\n",
+    "stderr": "",
+    "expected": {
+      "amount": 680,
+      "date": "2026-12-05",
+      "merchant": "ファミリーマート 架空駅前店",
+      "payment": "credit_card"
+    }
+  },
+  {
+    "file": "fixtures/holdout_spaced_total.png",
+    "seconds": 0.179,
+    "exit": 0,
+    "text": "2026/12/04\n小計1.200\n消費税 120\n合 計1320円\n現金 2.000円\n釣銭 680円\n",
+    "stderr": "",
+    "expected": {
+      "amount": 1320,
+      "date": "2026-12-04",
+      "merchant": "架空薬局",
+      "payment": "cash"
+    }
+  },
+  {
+    "file": "fixtures/holdout_era_qr.png",
+    "seconds": 0.324,
+    "exit": 0,
+    "text": "架空食堂 南店\n令和8年12月3日\n定食 890円\n合計 890円\nPayPay\n",
+    "stderr": "",
+    "expected": {
+      "amount": 890,
+      "date": "2026-12-03",
+      "merchant": "架空食堂 南店",
+      "payment": "qr"
+    }
+  },
+  {
+    "file": "fixtures/holdout_cut.png",
+    "seconds": 0.177,
+    "exit": 0,
+    "text": "架空商店\n2026/12/02\n商品 650円\n小計 650円\n消費税 65円\n合計 判読不能\n",
+    "stderr": "",
+    "expected": {
+      "amount": null,
+      "date": "2026-12-02",
+      "merchant": "架空商店",
+      "payment": ""
+    }
+  }
+]

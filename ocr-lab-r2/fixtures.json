@@ -1,0 +1,134 @@
+[
+  {
+    "name": "convenience",
+    "variation": "clean",
+    "file": "fixtures/convenience_clean.png",
+    "expected": {
+      "amount": 300,
+      "date": "2026-12-05",
+      "merchant": "架空コンビニ",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "convenience",
+    "variation": "photo_like",
+    "file": "fixtures/convenience_photo_like.png",
+    "expected": {
+      "amount": 300,
+      "date": "2026-12-05",
+      "merchant": "架空コンビニ",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "supermarket",
+    "variation": "clean",
+    "file": "fixtures/supermarket_clean.png",
+    "expected": {
+      "amount": 1274,
+      "date": "2026-12-04",
+      "merchant": "架空スーパー 東店",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "supermarket",
+    "variation": "photo_like",
+    "file": "fixtures/supermarket_photo_like.png",
+    "expected": {
+      "amount": 1274,
+      "date": "2026-12-04",
+      "merchant": "架空スーパー 東店",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "clinic",
+    "variation": "clean",
+    "file": "fixtures/clinic_clean.png",
+    "expected": {
+      "amount": 2450,
+      "date": "2026-12-03",
+      "merchant": "架空中央病院",
+      "payment": "card"
+    }
+  },
+  {
+    "name": "clinic",
+    "variation": "photo_like",
+    "file": "fixtures/clinic_photo_like.png",
+    "expected": {
+      "amount": 2450,
+      "date": "2026-12-03",
+      "merchant": "架空中央病院",
+      "payment": "card"
+    }
+  },
+  {
+    "name": "restaurant",
+    "variation": "clean",
+    "file": "fixtures/restaurant_clean.png",
+    "expected": {
+      "amount": 980,
+      "date": "2026-12-02",
+      "merchant": "架空食堂",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "restaurant",
+    "variation": "photo_like",
+    "file": "fixtures/restaurant_photo_like.png",
+    "expected": {
+      "amount": 980,
+      "date": "2026-12-02",
+      "merchant": "架空食堂",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "ambiguous",
+    "variation": "clean",
+    "file": "fixtures/ambiguous_clean.png",
+    "expected": {
+      "amount": null,
+      "date": "2026-12-01",
+      "merchant": "架空店舗",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "ambiguous",
+    "variation": "photo_like",
+    "file": "fixtures/ambiguous_photo_like.png",
+    "expected": {
+      "amount": null,
+      "date": "2026-12-01",
+      "merchant": "架空店舗",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "invalid_date",
+    "variation": "clean",
+    "file": "fixtures/invalid_date_clean.png",
+    "expected": {
+      "amount": 1100,
+      "date": "",
+      "merchant": "架空書店",
+      "payment": "cash"
+    }
+  },
+  {
+    "name": "invalid_date",
+    "variation": "photo_like",
+    "file": "fixtures/invalid_date_photo_like.png",
+    "expected": {
+      "amount": 1100,
+      "date": "",
+      "merchant": "架空書店",
+      "payment": "cash"
+    }
+  }
+]

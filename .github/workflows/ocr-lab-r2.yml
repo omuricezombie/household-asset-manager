@@ -1,0 +1,44 @@
+name: Independent receipt OCR WASM lab r2
+on:
+  push:
+    branches: ['ocr-lab-r2']
+permissions:
+  contents: read
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ocr-lab-r2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install fixed OCR packages
+        run: npm install --ignore-scripts --no-audit --no-fund --save-exact tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/jpn@1.0.0
+      - name: Prepare local assets and hash inventory
+        run: node ci/prepare.cjs
+      - name: Install browser
+        run: |
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Actual Chromium WASM OCR test
+        run: python ci/browser_qa.py
+      - name: Preserve results and assets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: receipt-ocr-wasm-r2
+          path: |
+            ocr-lab-r2/results/
+            ocr-lab-r2/site/assets/
+            ocr-lab-r2/package-lock.json
+          if-no-files-found: warn
+          retention-days: 14
