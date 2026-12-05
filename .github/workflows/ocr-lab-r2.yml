@@ -1,11 +1,11 @@
-name: Independent PaddleOCR local asset trial
+name: Independent PaddleOCR standalone trial r1
 on:
   push:
     branches: ['ocr-lab-r2']
 permissions:
   contents: read
 jobs:
-  bundle:
+  trial:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -22,10 +22,8 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install fixed SDK and runtime
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund --save-exact @paddleocr/paddleocr-js@0.4.2 vite@6.3.5 onnxruntime-web@1.31.1 @techstark/opencv-js@4.10.0-release.1
-          npm ls --all > paddle-dependencies.txt
-      - name: Acquire official models and runtime assets
+        run: npm install --ignore-scripts --no-audit --no-fund --save-exact @paddleocr/paddleocr-js@0.4.2 vite@6.3.5 onnxruntime-web@1.31.1 @techstark/opencv-js@4.10.0-release.1
+      - name: Acquire official models and build assets
         run: |
           mkdir -p paddle/public/ort paddle/public/models paddle/public/licenses paddle/results
           cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs paddle/public/ort/
@@ -35,21 +33,26 @@ jobs:
           cp receipt_parser_lab2.js paddle/public/parser.js
           npx vite build paddle --base ./
           python paddle/inventory.py --dist
-      - name: Install browser
+          mkdir -p paddle/trial/assets/paddle
+          cp -r paddle/dist paddle/trial/assets/paddle/
+          python paddle/trial/build_trial.py
+      - name: Install Chromium
         run: |
           pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
-      - name: Real same-origin only OCR check
-        run: python paddle/local_qa.py
-      - name: Preserve local asset bundle
+      - name: Strict offline file QA (synthetic only)
+        env:
+          STRICT_FILE: '1'
+          OCR_CHROMIUM: ''
+        run: |
+          python paddle/trial/qa_trial.py
+          python -c "import json; r=json.load(open('paddle/trial/qa_result.json')); assert r['mode']=='file' and len(r['checks'])==14 and all(r['checks'].values()) and not r.get('error'),r"
+      - name: Preserve results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: paddle-ocr-v6-local-assets
+          name: paddle-standalone-r1-file-qa
           path: |
-            ocr-lab-r2/paddle/dist/
-            ocr-lab-r2/paddle/results/
-            ocr-lab-r2/package-lock.json
-            ocr-lab-r2/paddle-dependencies.txt
+            ocr-lab-r2/paddle/trial/qa_result.json
+            ocr-lab-r2/paddle/trial/asset_inventory.json
           if-no-files-found: warn
-          retention-days: 14

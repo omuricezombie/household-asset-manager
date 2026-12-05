@@ -1,0 +1,736 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob: data:; img-src blob: data:; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>レシート実OCR 確認試作 r4</title><style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif;--bg:#f4f6f8;--card:#fff;--line:#dbe1e7;--text:#182330;--muted:#566475;--accent:#254b70} @media(prefers-color-scheme:dark){:root{--bg:#111827;--card:#1e293b;--line:#435166;--text:#f0f4f8;--muted:#bbc7d5;--accent:#a9c9ec}} *{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0}main{max-width:600px;margin:auto;padding:14px}h1{font-size:21px;margin:6px 0}h2{font-size:16px;margin:0 0 12px}p{font-size:13px;color:var(--muted);line-height:1.55}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}label{display:block;font-size:13px;font-weight:600;margin-top:12px}input,select,textarea,button{font:inherit;color:inherit;max-width:100%;width:100%;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:12px}input[type=file]{padding:8px;font-size:13px}button{font-weight:700;min-height:44px;cursor:pointer}button.primary{background:var(--accent);color:var(--card)}button:disabled{opacity:.45;cursor:default}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.muted{font-size:12px;color:var(--muted)}#preview{display:block;margin:12px auto 0;max-height:230px;max-width:100%;object-fit:contain;border:1px solid var(--line);border-radius:8px}#preview[hidden]{display:none}#status{font-size:14px;min-height:1.5em;margin-bottom:6px;overflow-wrap:anywhere}progress{width:100%;height:9px}details{margin-top:12px}summary{font-size:13px;cursor:pointer}textarea{min-height:140px;font-size:12px;line-height:1.45}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px}.metric{font-size:12px;color:var(--muted)}#warnings{white-space:pre-line;color:var(--muted);font-size:13px}input[type=number]{font-size:22px;font-weight:700}
+#previewWrap{position:relative;width:fit-content;max-width:100%;margin:12px auto 0;line-height:0}#previewWrap[hidden],#cropBox[hidden],#cropControls[hidden],#cropDetails[hidden]{display:none}#previewWrap #preview{margin:0;max-height:390px;display:block}#cropBox{position:absolute;pointer-events:none;border:2px solid #1687ed;box-shadow:0 0 0 999px #0005;box-sizing:border-box}#previewWrap{overflow:hidden;border-radius:8px}#cropControls input[type=range]{padding:4px;min-height:36px}#cropControls label{margin-top:0}.crop-toggle{display:flex;align-items:center;gap:8px}.crop-toggle input{width:22px;height:22px;flex:none}#rotationTools[hidden]{display:none}#rotationTools button{white-space:normal}</style></head><body><main><h1>レシート入力</h1><p>実OCR確認試作 r4｜日本語 fastモデル・自動紙面検出・明暗補正<br>写真は端末内で処理します。家計データへの保存は行いません。</p><section><h2>1. レシートを選択</h2><label>画像ファイル<input id="file" type="file" accept="image/*"></label><label>カメラで撮影<input id="camera" type="file" accept="image/*" capture="environment"></label><div id="previewWrap" hidden><img id="preview" alt="レシート画像" hidden><div id="cropBox" hidden></div></div><div id="rotationTools" class="row" hidden><button id="rotateLeft" type="button" disabled>↶ 左に90°</button><button id="rotateRight" type="button" disabled>↷ 右に90°</button></div><details id="cropDetails" hidden><summary>読めない場合：レシートの範囲と明暗を調整</summary><p>通常は自動補正します。自動で読めない場合だけ、レシートの範囲を手動で調整してください。</p><label class="crop-toggle"><input id="cropEnabled" type="checkbox"> 範囲を調整して明暗補正する</label><div id="cropControls" hidden><div class="row"><label>左端 <output id="leftValue">0%</output><input id="cropLeft" type="range" min="0" max="60" value="0"></label><label>右端 <output id="rightValue">0%</output><input id="cropRight" type="range" min="0" max="60" value="0"></label><label>上端 <output id="topValue">0%</output><input id="cropTop" type="range" min="0" max="60" value="0"></label><label>下端 <output id="bottomValue">0%</output><input id="cropBottom" type="range" min="0" max="60" value="0"></label></div><button id="cropReset" type="button">範囲を元に戻す</button><p>青い枠の内側が読取範囲です。枠の外は読み取りません。</p></div></details><div class="row"><button id="read" class="primary" disabled>読み取る</button><button id="cancel" disabled>取消</button></div><button id="sample" style="margin-top:8px">架空レシートで試す</button><p id="status" role="status" aria-live="polite">画像を選択してください。</p><progress id="progress" value="0" max="1" hidden></progress><div id="timing" class="metric"></div></section><section><h2>2. 読取結果（修正可）</h2><label>金額（円）<input id="amount" type="number" inputmode="numeric" min="1" step="1"></label><label>日付<input id="date" type="date"></label><label>店舗名<input id="merchant" type="text" maxlength="120"></label><label>支払方法<select id="payment"><option value="">未確認</option><option value="cash">現金</option><option value="credit_card">クレジットカード</option><option value="qr">QR決済</option><option value="electronic_money">電子マネー</option></select></label><p id="warnings" role="status"></p><details><summary>OCRが読み取った文字</summary><textarea id="raw" readonly></textarea></details><p>内容を確認してください。読めない項目は空欄です。試作のため保存ボタンや分類学習はありません。</p></section><details><summary>使用したOSSとライセンス</summary><pre id="licenses">Tesseract.js 6.0.1 / core 6.0.0 / Apache-2.0
+Japanese tessdata_fast 4.1.0 / Apache-2.0
+https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0
+https://github.com/naptha/tesseract.js
+
+js-LICENSE.md
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      &quot;License&quot; shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      &quot;Licensor&quot; shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      &quot;Legal Entity&quot; shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      &quot;control&quot; means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      &quot;You&quot; (or &quot;Your&quot;) shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      &quot;Source&quot; form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      &quot;Object&quot; form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      &quot;Work&quot; shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      &quot;Derivative Works&quot; shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      &quot;Contribution&quot; shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, &quot;submitted&quot;
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as &quot;Not a Contribution.&quot;
+
+      &quot;Contributor&quot; shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a &quot;NOTICE&quot; text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an &quot;AS IS&quot; BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets &quot;{}&quot;
+      replaced with your own identifying information. (Don&#x27;t include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same &quot;printed page&quot; as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright {yyyy} {name of copyright owner}
+
+   Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+
+core-LICENSE
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      &quot;License&quot; shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      &quot;Licensor&quot; shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      &quot;Legal Entity&quot; shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      &quot;control&quot; means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      &quot;You&quot; (or &quot;Your&quot;) shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      &quot;Source&quot; form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      &quot;Object&quot; form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      &quot;Work&quot; shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      &quot;Derivative Works&quot; shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      &quot;Contribution&quot; shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, &quot;submitted&quot;
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as &quot;Not a Contribution.&quot;
+
+      &quot;Contributor&quot; shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a &quot;NOTICE&quot; text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an &quot;AS IS&quot; BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets &quot;{}&quot;
+      replaced with your own identifying information. (Don&#x27;t include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same &quot;printed page&quot; as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright {yyyy} {name of copyright owner}
+
+   Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+
+
+LICENSE
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      &quot;License&quot; shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      &quot;Licensor&quot; shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      &quot;Legal Entity&quot; shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      &quot;control&quot; means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      &quot;You&quot; (or &quot;Your&quot;) shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      &quot;Source&quot; form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      &quot;Object&quot; form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      &quot;Work&quot; shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      &quot;Derivative Works&quot; shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      &quot;Contribution&quot; shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, &quot;submitted&quot;
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as &quot;Not a Contribution.&quot;
+
+      &quot;Contributor&quot; shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a &quot;NOTICE&quot; text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an &quot;AS IS&quot; BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets &quot;[]&quot;
+      replaced with your own identifying information. (Don&#x27;t include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same &quot;printed page&quot; as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+</pre></details></main><script>/* Tesseract runtime omitted from template: not used in PaddleOCR build. */</script><script>(function(g){'use strict';
+// Lab only. Do not repair uncertain OCR digits or infer amounts from subtotal/tax.
+const label='(?:お買上げ?合計|お支払い?金額|税込合計|合計金額|合計)';
+function money(s){const m=s.trim().match(/^([¥\\])?\s*(\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+|\d+)\s*(円)?$/);if(!m||m[2].includes('.')&&!m[1]&&!m[3])return null;const n=Number(m[2].replace(/[,.]/g,''));return Number.isSafeInteger(n)&&n>0?n:null;}
+function validDate(y,m,d){const v=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const t=new Date(v+'T00:00:00Z');return Number.isInteger(y)&&y>=1989&&y<=2099&&!isNaN(t)&&t.toISOString().slice(0,10)===v?v:'';}
+const compactJapanese=s=>s.replace(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])/gu,'$1');
+function parse(text){const lines=String(text||'').normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean),amounts=[],dates=[],payments=[],shops=[];let badTotal=false,badDate=false;
+for(let i=0;i<lines.length;i++){const l=lines[i];const joined=compactJapanese(l);const a=joined.match(new RegExp('^'+label+'\\s*[:：]?\\s*(.*)$'));if(a){const n=money(a[1]||lines[i+1]||'');if(n===null)badTotal=true;else amounts.push(n);}
+for(const d of l.matchAll(/(?<!\d)(20\d{2}|19\d{2})\s*[年/.-]\s*(\d{1,2})\s*[月/.-]\s*(\d{1,2})\s*日?(?!\d)/g)){const v=validDate(+d[1],+d[2],+d[3]);if(v)dates.push(v);else badDate=true;}
+for(const d of joined.matchAll(/(令和|平成)\s*(元|\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g)){const n=d[2]==='元'?1:+d[2];const v=validDate((d[1]==='令和'?2018:1988)+n,+d[3],+d[4]);const eraOK=n>0&&(d[1]==='令和'?v>='2019-05-01':v>='1989-01-08'&&v<='2019-04-30');if(v&&eraOK)dates.push(v);else badDate=true;}
+const shop=l.match(/^店\s*舗\s*[:：]\s*(.+)$/);if(shop)shops.push(shop[1]);const p=joined.replace(/^支払方法\s*[:：]?\s*/,'');if(/^現金(?:\s.*)?$/.test(p))payments.push('cash');if(/^クレジットカード(?:\s.*)?$/.test(p))payments.push('credit_card');if(/^(?:PayPay|楽天ペイ|d払い|au PAY|メルペイ|QRコード決済)(?:\s+\d[\d,.]*\s*円?)?$/i.test(p))payments.push('qr');if(/^(?:電子マネー|Suica|PASMO|iD|QUICPay|nanaco|WAON)(?:\s+\d[\d,.]*\s*円?)?$/i.test(p))payments.push('electronic_money');}
+const unique=a=>[...new Set(a)];const am=unique(amounts),da=unique(dates),pa=unique(payments),sh=unique(shops);const first=lines[0]||'';const inferred=sh.length===0&&first.length<=80&&!/[\d¥\\]/.test(first)&&/(?:コンビニ|スーパー|病院|食堂|書店|店舗|薬局|商店|店)(?:\s*[^\d¥\\]*)?$/.test(compactJapanese(first))&&!/(?:領収書|レシート|お客様|控え|支払|合計|^店舗\s*:)/.test(compactJapanese(first))?first:'';const amount=!badTotal&&am.length===1?am[0]:null,date=!badDate&&da.length===1?da[0]:'',payment=pa.length===1?pa[0]:'',merchant=sh.length===1?sh[0].slice(0,120):inferred;
+return {amount,date,merchant,payment,merchantCompact:compactJapanese(merchant),merchantInferred:!!inferred,warnings:[...(!amount?['合計金額を確認してください。']:[]),...(!date?['日付を確認してください。']:[]),...(!payment?['支払方法を確認してください。']:[]),...(!merchant||inferred||compactJapanese(merchant)!==merchant?['店舗名を確認してください。']:[])]};}
+g.ReceiptOCRLab2={parse};if(typeof module!=='undefined')module.exports=g.ReceiptOCRLab2;
+})(globalThis);
+
+(function(g){'use strict';const original=g.ReceiptOCRLab2.parse;const compact=s=>s.replace(/\s+/g,'');
+const parseMoney=s=>{const m=s.trim().match(/^[。:_\s]*[¥\\]?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*(?:円)?$/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isSafeInteger(n)&&n>0?n:null;};
+function parse(text){const p=original(text);const lines=String(text||'').normalize('NFKC').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const pay=[],tax=[],explicit=[];let totalUnread=false,taxLines=0;const methodMap={'d払い':'qr','PayPay':'qr','楽天ペイ':'qr','auPAY':'qr','メルペイ':'qr','QRコード決済':'qr','クレジットカード':'credit_card','Suica':'electronic_money','PASMO':'electronic_money','iD':'electronic_money','QUICPay':'electronic_money','nanaco':'electronic_money','WAON':'electronic_money'};
+const flex=s=>Array.from(s).join(String.raw`\s*`);const settlement=new RegExp(String.raw`^(${Object.keys(methodMap).map(flex).join('|')})\s*支\s*払(?:\s*い|\s*額|\s*金\s*額)?\s*(.*)$`,'i');
+for(const l of lines){const x=compact(l);const t=x.match(/^(?:お買上げ?合計|お支払い?金額|税込合計|合計金額|合計)[:：]?(.*)$/);if(t){const v=parseMoney(t[1]);if(v!==null)explicit.push(v);else totalUnread=true;}const s=l.match(settlement);if(s){const k=Object.keys(methodMap).find(k=>k.toLowerCase()===compact(s[1]).toLowerCase());if(k)pay.push({method:methodMap[k],amount:parseMoney(s[2])});}if(/^\(?税率\d{1,2}%対象/.test(x)){taxLines++;const a=l.match(/^\(\s*税\s*率\s*\d{1,2}\s*%\s*対\s*象\s*([¥\\]\s*\d{1,3}(?:,\d{3})+|[¥\\]\s*\d+)\s*\)$/);if(a){const v=parseMoney(a[1]);if(v!==null)tax.push(v);}}}
+const uniq=a=>[...new Set(a)];const methods=uniq(pay.map(x=>x.method));const priorPayment=p.payment;const methodConflict=methods.length>1||!!(priorPayment&&methods.some(x=>x!==priorPayment));if(methods.length===1&&!p.payment)p.payment=methods[0];else if(methodConflict)p.payment='';
+// Require two matching monetary readings, no competing tender/partial/refund or unread tax target. Never join separated digits.
+if(p.amount==null&&!totalUnread&&explicit.length===0&&!methodConflict&&pay.length===1&&taxLines===1&&tax.length===1&&pay[0].amount!==null&&pay[0].amount===tax[0]&&!lines.some(l=>/^(?:現金|お預り|お預かり|釣銭|お釣り|返金|返品|取消|値引|ポイント|商品券|ギフト券|併用|一部支払|残額|未払|クーポン)/.test(compact(l))||/(?:一部支払|分割支払|併用決済|残額|未払金)/.test(compact(l)))){p.amount=pay[0].amount;p.warnings.push('支払額と税率対象額の一致から取得しました。金額を確認してください。');}
+if(!p.merchant){const shops=[];for(let i=1;i<Math.min(lines.length,9);i++){const addr=compact(lines[i]);const s=lines[i-1];if(/^(?:東京都|北海道|(?:京都|大阪)府|[\p{Script=Han}]{2,3}県)/u.test(addr)&&/市|区|町|村/.test(addr)&&/^.{2,60}(?:店|支店)$/.test(s)&&!/[0-9¥\\:：]/.test(s)&&!/(領収書|レシート|支払|合計|事業者|電話|税率)/.test(s))shops.push(s);}const u=uniq(shops);if(u.length===1){p.merchant=u[0];p.merchantInferred=true;p.warnings.push('支店名を取得しました。店舗名を確認してください。');}}
+p.warnings=p.warnings.filter(x=>!(p.amount!=null&&x==='合計金額を確認してください。')&&!(p.payment&&x==='支払方法を確認してください。'));return p;}
+g.ReceiptOCRLab2={parse};})(globalThis);
+</script><script type="application/json" id="embedded">{"sample": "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"}</script><script>'use strict';
+(()=>{
+const $=id=>document.getElementById(id),nativeWorker=window.Worker;
+let chosen=null,previewURL=null,active=null,sequence=0,sourceFile=null,angle=0,rotating=false,rotationEpoch=0;
+const sides=['Left','Right','Top','Bottom'];const values=()=>Object.fromEntries(sides.map(k=>[k.toLowerCase(),Number($('crop'+k).value)/100]));
+function cropUI(){const v=values();$('cropControls').hidden=!$('cropEnabled').checked;$('cropBox').hidden=!$('cropEnabled').checked||!chosen;for(const k of sides)$(k.toLowerCase()+'Value').textContent=Math.round(v[k.toLowerCase()]*100)+'%';Object.assign($('cropBox').style,{left:v.left*100+'%',right:v.right*100+'%',top:v.top*100+'%',bottom:v.bottom*100+'%'});}
+function resetCrop(){for(const k of sides)$('crop'+k).value=0;$('cropEnabled').checked=false;cropUI();}
+for(const k of sides)$('crop'+k).oninput=()=>{const other={Left:'Right',Right:'Left',Top:'Bottom',Bottom:'Top'}[k];$('crop'+k).value=Math.min(Number($('crop'+k).value),80-Number($('crop'+other).value));cropUI();};$('cropEnabled').onchange=cropUI;$('cropReset').onclick=resetCrop;
+const status=(message)=>{$('status').textContent=message;};
+const busy=(v)=>{$('read').disabled=v||rotating||!chosen;$('cancel').disabled=!v;$('progress').hidden=!v;for(const id of ['rotateLeft','rotateRight'])$(id).disabled=v||rotating||!sourceFile;$('rotationTools').hidden=!sourceFile;};
+function clearFields(){for(const id of ['amount','date','merchant','payment','raw'])$(id).value='';$('warnings').textContent='';$('timing').textContent='';}
+const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function getAssets(){return JSON.parse($('embedded').textContent);}
+function urlFor(job,data,type){const u=URL.createObjectURL(new Blob([data],{type}));job.urls.push(u);return u;}
+function dispose(job,hard=true){if(job.disposed)return;job.disposed=true;clearTimeout(job.timer);if(hard&&job.raw){job.raw.onmessage=null;job.raw.onerror=null;job.raw.terminate();}for(const u of job.urls)URL.revokeObjectURL(u);job.urls.length=0;job.raw=null;}
+function cancel(message='読み取りを取り消しました。'){const job=active;if(!job)return;active=null;sequence++;job.reject(new Error('cancelled'));dispose(job);busy(false);status(message);}
+function alive(job){return active===job&&!job.disposed&&job.seq===sequence;}
+function check(job){if(!alive(job))throw Error('cancelled');}
+function choose(file){rotationEpoch++;rotating=false;sourceFile=null;angle=0;cancel();clearFields();if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;$('preview').hidden=true;$('previewWrap').hidden=true;$('cropDetails').hidden=true;$('preview').removeAttribute('src');chosen=null;resetCrop();
+ if(!file){busy(false);status('画像を選択してください。');return false;}
+ if(!file.type.startsWith('image/')||file.size>12*1024*1024){busy(false);status('12MB以内の画像ファイルを選択してください。');return false;}
+ sourceFile=file;chosen=file;previewURL=URL.createObjectURL(file);$('preview').src=previewURL;$('preview').hidden=false;$('previewWrap').hidden=false;$('cropDetails').hidden=false;cropUI();busy(false);status('画像を選択しました。読み取るを押してください。');return true;
+}
+// Rotate decoded pixels, not just CSS. Always derive from the original file.
+async function rotate(delta){
+ if(!sourceFile||active||rotating)return false;
+ const epoch=++rotationEpoch,source=sourceFile,next=(angle+delta+360)%360;rotating=true;busy(false);status('画像の向きを調整中…');let bmp=null;
+ try{
+  let result=source;
+  if(next){bmp=await createImageBitmap(source,{imageOrientation:'from-image'});if(epoch!==rotationEpoch)return false;
+   const scale=Math.min(1,Math.sqrt(16e6/(bmp.width*bmp.height)),8192/Math.max(bmp.width,bmp.height));const w=Math.max(1,Math.round(bmp.width*scale)),h=Math.max(1,Math.round(bmp.height*scale));const c=document.createElement('canvas');c.width=next%180?h:w;c.height=next%180?w:h;const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(next*Math.PI/180);ctx.drawImage(bmp,-w/2,-h/2,w,h);
+   result=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('画像の回転に失敗しました。')),'image/png'));
+  }
+  if(epoch!==rotationEpoch||sourceFile!==source)return false;
+  const nextURL=URL.createObjectURL(result),previousURL=previewURL;chosen=result;angle=next;previewURL=nextURL;$('preview').src=nextURL;if(previousURL)URL.revokeObjectURL(previousURL);clearFields();resetCrop();status('向きを変更しました。読み取るを押してください。');return true;
+ }catch(e){if(epoch===rotationEpoch)status('画像の回転に失敗しました。元の画像のままです。');return false;}
+ finally{if(bmp)bmp.close();if(epoch===rotationEpoch){rotating=false;busy(false);}}
+}
+$('rotateLeft').onclick=()=>void rotate(-90);$('rotateRight').onclick=()=>void rotate(90);
+async function prepareImage(file,job){const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});try{check(job);const v=job.crop||{left:0,right:0,top:0,bottom:0};const x=Math.round(bmp.width*v.left),y=Math.round(bmp.height*v.top),w=Math.max(1,Math.round(bmp.width*(1-v.left-v.right))),h=Math.max(1,Math.round(bmp.height*(1-v.top-v.bottom)));const scale=Math.min(1,2400/Math.max(w,h),Math.sqrt(3e6/(w*h)));if(scale>=1&&!job.crop)return file;const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bmp,x,y,w,h,0,0,c.width,c.height);
+if(job.crop){const im=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<im.data.length;i+=4){const g=Math.round(im.data[i]*.299+im.data[i+1]*.587+im.data[i+2]*.114);im.data[i]=im.data[i+1]=im.data[i+2]=g;}ctx.putImageData(im,0,0);const bg=document.createElement('canvas');bg.width=c.width;bg.height=c.height;const b=bg.getContext('2d',{willReadFrequently:true});b.fillStyle='#aaa';b.fillRect(0,0,bg.width,bg.height);b.filter=`blur(${Math.max(8,Math.min(30,Math.round(c.width/41)))}px)`;b.drawImage(c,0,0);b.filter='none';const bi=b.getImageData(0,0,c.width,c.height);for(let i=0;i<im.data.length;i+=4){const g=Math.min(255,Math.round(230*im.data[i]/Math.max(1,bi.data[i])));im.data[i]=im.data[i+1]=im.data[i+2]=g;}ctx.putImageData(im,0,0);}const blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('画像変換失敗')),'image/png'));check(job);return blob;}finally{bmp.close();}}
+
+// Low-resolution line-evidence detector. No fixed coordinates or merchant-specific rules.
+function estimatePaper(bmp){
+ const w=Math.min(256,bmp.width),h=Math.max(1,Math.round(bmp.height*w/bmp.width));if(h<120||h>900)return null;
+ const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.filter='blur(1px)';ctx.drawImage(bmp,0,0,w,h);const data=ctx.getImageData(0,0,w,h).data;const g=new Float32Array(w*h);for(let i=0;i<g.length;i++)g[i]=.299*data[i*4]+.587*data[i*4+1]+.114*data[i*4+2];
+ const px=(x,y)=>g[y*w+x],pos=(line,y)=>Math.round(line.x+line.dx*(y/h-.5));const grad=(line,y)=>{const x=pos(line,y);return x>=3&&x<w-3?px(x+2,y)-px(x-2,y):0;};
+ function search(lo,hi){let best=null;for(let x=Math.ceil(w*lo);x<Math.floor(w*hi);x++){for(let dx=-Math.round(w*.09);dx<=w*.09;dx+=3){let score=0,signed=0,coverage=0,n=0;const line={x,dx};for(let y=Math.round(h*.30);y<h*.85;y+=3){const d=grad(line,y);score+=Math.min(Math.abs(d),30);signed+=Math.max(-30,Math.min(30,d));coverage+=Math.abs(d)>=9?1:0;n++;}score/=n;coverage/=n;const rank=score+Math.abs(signed/n)*.12;if(!best||rank>best.rank)best={x,dx,score,coverage,rank};}}return best;}
+ const l=search(.035,.42),r=search(.58,.965);if(!l||!r||Math.min(l.score,r.score)<12||Math.min(l.coverage,r.coverage)<.62||Math.abs(l.dx-r.dx)>w*.11)return null;
+ const span=r.x-l.x;if(span<w*.40||span>w*.94)return null;
+ // Find the first sustained pair of side edges; retain margin before it, never truncate the lower receipt.
+ let top=0;const window=Math.max(8,Math.round(h*.027));for(let y=0;y<h*.30;y+=2){let left=0,right=0;for(let j=y;j<y+window;j++){left+=Math.min(30,Math.abs(grad(l,j)));right+=Math.min(30,Math.abs(grad(r,j)));}if(Math.min(left,right)/window>=10){let ok=0;for(let k=0;k<3;k++){const yy=y+k*window;let a=0,b=0;for(let j=yy;j<yy+window;j++){a+=Math.min(30,Math.abs(grad(l,j)));b+=Math.min(30,Math.abs(grad(r,j)));}if(Math.min(a,b)/window>=8)ok++;}if(ok>=2){top=Math.max(0,y-Math.round(h*.02));break;}}}
+ // Interior rectangle, retaining the entire lower edge. Strongly skewed receipts are left to manual fallback.
+ const left=Math.max(pos(l,top),pos(l,h-1))+Math.round(w*.010),right=Math.min(pos(r,top),pos(r,h-1))-Math.round(w*.010);
+ if(right-left<w*.38||top>h*.30)return null;
+ return {left:left/w,right:1-right/w,top:top/h,bottom:0};
+}
+async function findPaper(file,job){const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});try{check(job);return estimatePaper(bmp);}finally{bmp.close();}}
+// Only use fallback for missing values. Distinct, explicit monetary/date/method values in the first pass veto recovery.
+function hasConflict(text){const lines=String(text||'').normalize('NFKC').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const amounts=new Set(),dates=new Set(),methods=new Set();for(let i=0;i<lines.length;i++){const s=lines[i].replace(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])/gu,'$1');const m=s.match(/^(?:お買上げ?合計|お支払い?金額|税込合計|合計金額|合計)\s*[:：]?\s*(.*)$/);if(m){const a=(m[1]||lines[i+1]||'').trim().match(/^([¥\\])?\s*(\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+|\d+)\s*(円)?$/);if(a&&(!a[2].includes('.')||a[1]||a[3]))amounts.add(Number(a[2].replace(/[,.]/g,'')));}for(const d of s.matchAll(/(?<!\d)(20\d{2}|19\d{2})\s*[年/.-]\s*(\d{1,2})\s*[月/.-]\s*(\d{1,2})/g))dates.add(`${+d[1]}-${+d[2]}-${+d[3]}`);const q=s.replace(/^支払方法\s*[:：]?\s*/,'');if(/^現金(?:\s|$)/.test(q))methods.add('cash');if(/^クレジットカード(?:\s|$)/.test(q))methods.add('credit_card');if(/^(?:d払い|PayPay|楽天ペイ|au PAY|メルペイ|QRコード決済)(?:\s|支払|$)/i.test(q))methods.add('qr');if(/^(?:電子マネー|Suica|PASMO|iD|QUICPay|nanaco|WAON)(?:\s|支払|$)/i.test(q))methods.add('electronic_money');}return {amount:amounts.size>1,date:dates.size>1,payment:methods.size>1};}
+function mergeResults(primary,fallback,raw){const p={...primary,warnings:[...primary.warnings]},veto=hasConflict(raw);for(const k of ['amount','date','payment']){if(veto[k]||primary[k]&&fallback[k]&&primary[k]!==fallback[k]){p[k]=k==='amount'?null:'';p.warnings.push('複数の読取結果が一致しません。'+({amount:'金額',date:'日付',payment:'支払方法'}[k])+'を確認してください。');}else if(!primary[k]&&fallback[k])p[k]=fallback[k];}if(!p.merchant&&fallback.merchant)p.merchant=fallback.merchant;p.warnings=[...new Set([...p.warnings.filter(x=>!(p.amount&&x==='合計金額を確認してください。')&&!(p.date&&x==='日付を確認してください。')&&!(p.payment&&x==='支払方法を確認してください。')), ...fallback.warnings.filter(x=>x.includes('一致から')||x.includes('店舗名')),'自動画像補正を使用しました。読取結果を確認してください。'])];return p;}
+
+async function create(job){const assets=getAssets();const modelTarget='https://receipt-assets.invalid/jpn.traineddata.gz';
+ // Single self-contained worker: core runs before vendor worker, model response supplied from embedded bytes.
+ // This avoids importScripts/fetch of separate blob URLs under file:// opaque origin.
+ const prefix=`const originalFetch=self.fetch.bind(self);self.fetch=(input,init)=>{const u=typeof input==='string'?input:input.url||String(input);if(u===${JSON.stringify(modelTarget)})return Promise.resolve(new Response(Uint8Array.from(atob(${JSON.stringify(assets.model)}),c=>c.charCodeAt(0)),{headers:{'Content-Type':'application/gzip'}}));if(u.startsWith('blob:')||u.startsWith('data:'))return originalFetch(input,init);throw Error('Blocked external OCR request');};\n`;
+ const worker=urlFor(job,prefix+new TextDecoder().decode(decode(assets.core))+'\n;\n'+new TextDecoder().decode(decode(assets.worker)),'application/javascript');
+ // Isolated demo only: capture the worker synchronously for abort during createWorker.
+ // No vendor byte changes. This capture adapter must be re-evaluated before application integration.
+ function CapturedWorker(...args){const raw=new nativeWorker(...args);job.raw=raw;return raw;}CapturedWorker.prototype=nativeWorker.prototype;
+ let pending;window.Worker=CapturedWorker;try{pending=Tesseract.createWorker('jpn',1,{workerPath:worker,corePath:worker+'#.js',langPath:'https://receipt-assets.invalid',workerBlobURL:false,cacheMethod:'none',logger:m=>{if(!alive(job))return;$('progress').value=Number(m.progress)||0;status(m.status==='recognizing text'?'レシートを読み取り中…':'OCRを準備中…');},errorHandler:e=>{if(alive(job))job.reject(new Error(String(e)));}});}finally{window.Worker=nativeWorker;}
+ if(!job.raw){pending.catch(()=>{});throw Error('OCRの起動制御に対応していない環境です。');}
+ const api=await pending;check(job);await api.setParameters({tessedit_pageseg_mode:'6'});check(job);return api;
+}
+async function start(options={}){if(active||rotating||!chosen)return false;clearFields();const job={seq:++sequence,urls:[],raw:null,disposed:false,reject:null,timer:null,crop:$('cropEnabled').checked?values():null};const stop=new Promise((_,reject)=>job.reject=reject);active=job;busy(true);$('progress').value=0;status('画像を準備中…');const t=performance.now();job.timer=setTimeout(()=>job.reject(new Error('読み取りがタイムアウトしました。もう一度お試しください。')),options.deadlineMs??45000);
+ const task=(async()=>{const file=await prepareImage(chosen,job);check(job);if(options.failBeforeInit)throw Error('試験用初期化失敗');const api=await create(job);check(job);const init=performance.now()-t;const r=await api.recognize(file);check(job);let parsed=ReceiptOCRLab2.parse(r.data.text),usedAuto=false,raw=r.data.text, detected=null;
+ if(!job.crop&&(!parsed.amount||!parsed.date||!parsed.payment||!parsed.merchant)){
+  detected=await findPaper(chosen,job);check(job);if(detected){status('紙面を自動検出して再読み取り中…');job.crop=detected;const corrected=await prepareImage(chosen,job);check(job);const second=await api.recognize(corrected);check(job);parsed=mergeResults(parsed,ReceiptOCRLab2.parse(second.data.text),raw);raw+='\n\n--- 自動画像補正 ---\n'+second.data.text;usedAuto=true;}}
+ const ms=performance.now()-t;await api.terminate();check(job);job.raw=null;return {r,init,ms,parsed,raw,usedAuto,detected};})();
+ try{const {r,init,ms,parsed,raw,usedAuto,detected}=await Promise.race([task,stop]);if(!alive(job))return false;const p=parsed;for(const id of ['amount','date','merchant','payment'])$(id).value=p[id]??'';$('raw').value=raw;$('warnings').textContent=p.warnings.join('\n');$('timing').textContent=`準備 ${(init/1000).toFixed(2)}秒 / 全体 ${(ms/1000).toFixed(2)}秒`;status(usedAuto?'自動画像補正で再読み取り完了。結果を確認してください。':'読み取り完了。金額・日付・支払方法を確認してください。');if(!p.amount||!p.merchant||!p.payment){$('cropDetails').open=true;}return true;}
+ catch(e){if(alive(job)){clearFields();status(e.message==='cancelled'?'取り消しました。':String(e.message||e));}return false;}
+ finally{if(active===job){active=null;dispose(job);busy(false);}}
+}
+$('file').onchange=e=>{choose(e.target.files[0]);e.target.value='';};$('camera').onchange=e=>{choose(e.target.files[0]);e.target.value='';};$('read').onclick=()=>void start();$('cancel').onclick=()=>cancel();$('sample').onclick=()=>{const file=new File([decode(getAssets().sample)],'sample.png',{type:'image/png'});if(choose(file))void start();};
+window.addEventListener('pagehide',()=>{rotationEpoch++;rotating=false;cancel();if(previewURL)URL.revokeObjectURL(previewURL);});document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)cancel('画面を離れたため読み取りを取り消しました。');});
+$('preview').onerror=()=>{if(chosen){choose(null);status('画像を表示できません。別の画像を選択してください。');}};
+// Standalone QA interface (no finance/data writes).
+window.ReceiptTrial={start,cancel,choose,rotate,detect:async()=>{if(!chosen)return null;const b=await createImageBitmap(chosen);try{return estimatePaper(b)}finally{b.close()}},mergeResults,state:()=>({active:!!active,worker:!!active?.raw,chosen:!!chosen,angle,rotating})};
+})();
+</script></body></html>
