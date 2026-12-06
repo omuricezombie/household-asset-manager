@@ -50,7 +50,7 @@
       if(t.kind==='expense'){
         const e=effExpense(t);expense+=e;if(t.isTemporaryExpense)temporary+=e;else normal+=e;
         const c=t.category||'未分類';categories[c]=(categories[c]||0)+e;
-        const m=t.merchantNormalized||t.merchantRaw||'';if(m)merchants[m]=(merchants[m]||0)+e;
+        const m=t.merchantNormalized||t.merchantRaw||'';if(m)Object.defineProperty(merchants,m,{value:(Object.hasOwn(merchants,m)?merchants[m]:0)+e,writable:true,enumerable:true,configurable:true});
         if(c==='食費'){const key=t.mealType||'unclassified';meals[key]=(meals[key]||0)+e;}
       }
       if(t.kind==='refund'){refund+=refundAmount(t);expense-=refundAmount(t);normal-=refundAmount(t);const c=t.category||'未分類';categories[c]=(categories[c]||0)-refundAmount(t);}

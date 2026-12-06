@@ -5,7 +5,7 @@ let target,layer,read,core,timer=0,generation=0,key='',last='',nextBlink=0,nextM
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),mix=C.mixTrack;
 function halt(){clearTimeout(timer);timer=0;}
 function stop(){halt();generation++;if(layer){delete layer.parentNode?.dataset?.fourLive;if(target)delete target.dataset.adultAction;layer.remove();}target=layer=read=core=null;key=last='';}
-function load(p){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(Error(p));im.src=p+'?v=0279';});}
+function load(p){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(Error(p));im.src=p+'?v=0280c1';});}
 function reset(now){nextBlink=now+3000+Math.random()*2500;nextMotion=now+4200+Math.random()*2300;blinkAt=motionAt=-1;previousDir=-1;}
 function available(){return target?.isConnected&&layer?.isConnected&&!document.hidden&&!document.body.classList.contains('app-locked')&&!!read?.();}
 function update(ch,getState){const art=ch?.querySelector('.pet-illustration'),species=ch?.dataset.type;if(!art||ch.dataset.growth!=='adult'||!A.SPECIES[species]){stop();return;}
