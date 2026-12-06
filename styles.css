@@ -359,3 +359,53 @@ html.analysis-swipe-restoring{overflow-anchor:none}
 .category-trend{border-top:1px solid var(--line);margin-top:14px;padding-top:8px;min-width:0}.category-trend summary{cursor:pointer;font-weight:600;padding:10px 0;font-size:14px}.category-trend h3{font-size:15px;margin:12px 0 6px}.category-factor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;border-bottom:1px solid var(--line);padding:9px 0;font-size:13px}.category-factor strong:first-child{overflow-wrap:anywhere}.category-factor strong:last-child{text-align:right;white-space:nowrap}.category-trend-label{display:block;margin:14px 0 8px;font-size:13px}.category-trend-label select{display:block;width:100%;min-width:0;margin-top:6px}.category-average th:first-child{width:22%}.category-average th:nth-child(2){width:41%}.category-average td:last-child{white-space:nowrap}.category-values strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 
 .long-history{border-top:1px solid var(--line);margin-top:12px;padding-top:4px;min-width:0}.long-chart{display:block;width:100%;height:auto;overflow:hidden;color:inherit}.long-chart text{fill:currentColor;font-size:10px}.long-grid{stroke:currentColor;opacity:.18;stroke-width:.7}.long-line{stroke:#3987c7;stroke-width:2;fill:none}.long-dot{fill:#3987c7}.long-partial{fill:none;stroke:#3987c7;stroke-width:2}.long-year-values>div,.long-month-values>div{display:grid;grid-template-columns: minmax(0,1fr) auto;gap:2px 8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px}.long-year-values strong,.long-month-values strong{white-space:nowrap;font-variant-numeric:tabular-nums}.long-year-values small,.long-month-values small{grid-column:1/-1;opacity:.8}.long-month-details{margin-top:8px}
+
+/* Consumption reference UI (r6) */
+#spendingReference [hidden]{display:none!important}
+#spendingReference{border-top:1px solid var(--line);padding-top:10px;margin:16px 0;min-width:0;overflow-wrap:anywhere}
+#spendingReference .ref-switch{display:flex;gap:8px;margin:8px 0 12px}#spendingReference .ref-switch button{flex:1;white-space:normal;padding:9px 4px;font-size:14px}
+#spendingReference .ref-months>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;font-size:12px;padding:5px 0;border-bottom:1px solid var(--line)}
+#spendingReference .reference-note{border-left:3px solid #bd8a38;padding:8px 10px;font-size:13px}
+#spendingReference #historyYearComparison{border:0;padding:0;margin:0}#spendingReference input[type=file]{max-width:100%;min-width:0}
+
+#spendingReference .analysis-choices{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#spendingReference .analysis-choices button{min-width:0;padding:11px 6px;min-height:65px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit;line-height:1.35;text-align:center}
+#spendingReference .analysis-choices strong{display:block;font-size:14px}
+#spendingReference .analysis-choices small{display:block;font-size:11px;margin-top:4px;color:var(--muted)}
+#spendingReference .analysis-choices [aria-pressed=true]{border:2px solid #5184bb;background:rgba(81,132,187,.10)}
+#spendingReference .purpose-group{border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:0 10px;min-width:0}
+#spendingReference .purpose-group>summary,#spendingReference .category-trend>summary,#spendingReference #extManage>summary,#spendingReference #extMaintenance>summary{padding:13px 0;min-height:44px;font-weight:650;line-height:1.4;cursor:pointer}
+#spendingReference .purpose-group>summary small,#spendingReference .category-trend>summary small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin:4px 0 0 16px}
+#spendingReference .purpose-group[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+#spendingReference .purpose-group>p:first-of-type{margin-top:6px}
+#spendingReference .mode-hint{margin:8px 0 14px;color:var(--muted);font-size:12px;line-height:1.6}
+#spendingReference .ext-controls{display:grid;grid-template-columns:1fr;gap:8px}
+#spendingReference .ext-controls button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit}
+#spendingReference .ext-controls button:disabled{opacity:.45}
+#spendingReference #extApply:not(:disabled){background:#2865a2;color:#fff;border-color:#2865a2}
+#spendingReference #extStatus{padding:8px;border:1px solid var(--line);border-radius:8px;margin:0;line-height:1.5}
+#spendingReference #extDataPicker select{width:100%;margin-bottom:8px}
+#spendingReference #extManage{border-top:1px solid var(--line);margin-top:12px}
+#spendingReference #extMaintenance{margin-top:8px;border-top:1px solid var(--line)}
+#spendingReference #extOutput .ext-meta{margin:8px 0}
+#spendingReference .reference-note{font-size:12px!important;line-height:1.6}
+#spendingReference #extOutput .long-year-values,#spendingReference #extOutput .long-month-values{max-height:420px;overflow:auto}
+#spendingReference #extOutput>p:first-child{margin-top:8px}
+#spendingReference .purpose-group h3{margin:12px 0 8px}
+#spendingReference .purpose-group table{font-size:12px}
+#spendingReference .purpose-group .trend-table td,#spendingReference .purpose-group .trend-table th{padding:5px 2px}
+#spendingReference .category-trend select,#spendingReference [data-ref-select]{width:100%;min-width:0}
+#spendingReference .purpose-group .yoy-row{padding:8px 0}
+#spendingReference .purpose-group .yoy-row-title{flex-wrap:wrap;gap:3px}
+#spendingReference .purpose-group .yoy-values strong{font-size:14px;overflow-wrap:anywhere}
+#spendingReference .purpose-group .trend-extension{border:0;padding:0;margin:0}
+#spendingReference .ext-summary{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:6px}
+#spendingReference .ref-switch button{border:1px solid var(--line)!important;border-radius:8px!important;background:transparent!important;color:inherit!important;min-height:44px;line-height:1.35}
+#spendingReference .ref-switch button[aria-pressed=true]{border:2px solid #5184bb!important;background:rgba(81,132,187,.14)!important;font-weight:700}
+#spendingReference .purpose-group .reference-note{margin:6px 0 12px}
+#spendingReference .purpose-group .purpose-group{margin:8px 0;border:0;border-top:1px solid var(--line);border-radius:0;padding:0}
+#spendingReference .purpose-group .purpose-group>summary{font-size:13px}
+#spendingReference .purpose-group .yoy-row-title strong{font-size:14px}
+#spendingReference .purpose-group .yoy-delta{font-size:12px}
+#spendingReference .purpose-group .yoy-values strong{font-size:15px}
+#spendingReference #extOutput .ext-meta{font-size:12px}

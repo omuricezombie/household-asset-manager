@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0279c1">
-  <link rel="stylesheet" href="pet-game.css?v=0279c1">
-  <link rel="stylesheet" href="pet-hq.css?v=0279c1">
-  <link rel="stylesheet" href="pet-brush.css?v=0279c1">
-  <link rel="stylesheet" href="pet-ball.css?v=0279c1">
-  <link rel="stylesheet" href="pet-sleep.css?v=0279c1">
-  <link rel="stylesheet" href="pet-teen.css?v=0279c1">
-  <link rel="stylesheet" href="pet-adult-animal.css?v=0279c1">
-  <link rel="stylesheet" href="pet-adult-four.css?v=0279c1">
-  <link rel="stylesheet" href="pet-room.css?v=0279c1">
+  <link rel="stylesheet" href="styles.css?v=0279c2">
+  <link rel="stylesheet" href="pet-game.css?v=0279c2">
+  <link rel="stylesheet" href="pet-hq.css?v=0279c2">
+  <link rel="stylesheet" href="pet-brush.css?v=0279c2">
+  <link rel="stylesheet" href="pet-ball.css?v=0279c2">
+  <link rel="stylesheet" href="pet-sleep.css?v=0279c2">
+  <link rel="stylesheet" href="pet-teen.css?v=0279c2">
+  <link rel="stylesheet" href="pet-adult-animal.css?v=0279c2">
+  <link rel="stylesheet" href="pet-adult-four.css?v=0279c2">
+  <link rel="stylesheet" href="pet-room.css?v=0279c2">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.79-candidate.1</p>
+      <p class="sub">v0.2.79-candidate.2</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -263,7 +263,7 @@
         <h2 id="annualExpenseTitle">年間累計</h2>
         <p id="annualExpenseNote" class="muted"></p>
         <div id="annualExpenseTotals" class="metric-grid"></div>
-        <div id="historyYearComparison"></div>
+        <section id="spendingReference" aria-label="消費傾向分析"><h3>消費傾向の分析</h3><nav aria-label="分析するデータ" class="analysis-choices"><button aria-pressed="true" id="showHousehold" type="button"><strong>家計簿の記録</strong><small>収支・支出の比較</small></button><button aria-pressed="false" id="showExternal" type="button"><strong>過去の購入履歴など</strong><small>外部資料の長期分析</small></button></nav><div id="householdPane"><h3>家計簿の記録を分析</h3><p class="finance-note">家計簿に入力した金額を使います。上の年間累計と比較対象月が異なる場合があります。</p><div class="ref-switch"><button aria-pressed="true" id="referenceMode" type="button">入力済み（参考）</button><button aria-pressed="false" id="confirmedMode" type="button">月末確認済み</button></div><p class="mode-hint" id="modeHint">月末確認前の入力も使います。未登録月は除外し、金額は参考値として表示します。</p><div hidden="" id="historyYearComparison"></div><div id="registeredReference"></div></div><div hidden="" id="externalReference"><h3>過去の購入履歴など</h3><p class="finance-note">メール管理などで集計した資料を見ます。家計簿の収支には加算しません。</p><div hidden="" id="extDataPicker"><label for="extSelect">何の履歴を見ますか？</label><select aria-label="表示する参考資料" id="extSelect"></select></div><div id="extOutput"></div><details id="extManage" open=""><summary>参考資料を追加・管理する</summary><p class="finance-note">参考資料専用のJSONを選び、内容を確認してから登録します。同じ資料は差し替えます。</p><div class="ext-controls"><label for="extFile">参考資料ファイル（JSON）</label><input accept=".json,application/json" id="extFile" type="file"/><p id="extStatus" role="status">資料を選択してください。</p><button disabled="" id="extApply" type="button">選んだ資料を登録</button></div><details id="extMaintenance"><summary>登録済み資料の削除・書き出し</summary><p class="finance-note">端末に保存され、家計簿のJSONバックアップにも含まれます。参考資料だけを書き出すこともできます。</p><div class="ext-controls"><button disabled="" id="extDelete" type="button">表示中の資料を削除</button><button disabled="" id="extExport" type="button">登録済み資料をJSON保存</button></div></details></details></div></section>
         <h3>収入内訳の累計</h3>
         <div class="table-wrap"><table><thead><tr><th>収入種別</th><th>累計／月平均</th><th>構成比</th></tr></thead><tbody id="annualIncomeCategories"></tbody></table></div>
         <h3>支出内訳の累計</h3>
@@ -604,29 +604,32 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
 
-    <script src="db.js?v=0279c1"></script>
-  <script src="dcard-import.js?v=0279c1"></script>
-  <script src="dcard-pending-model.js?v=0279c1"></script>
-  <script src="dcard-pending-store.js?v=0279c1"></script>
-  <script src="dcard-pending-view.js?v=0279c1"></script>
-  <script src="dcard-pending-ui.js?v=0279c1"></script>
-  <script src="analysis.js?v=0279c1"></script>
-  <script src="pet-art.js?v=0279c1"></script>
-  <script src="pet-illustration.js?v=0279c1"></script>
-  <script src="sleep-controller.js?v=0279c1"></script>
-  <script src="teen-art-data.js?v=0279c1"></script>
-  <script src="pet-teen.js?v=0279c1"></script>
-  <script src="adult-animal-art-data.js?v=0279c1"></script>
-  <script src="pet-adult-animal.js?v=0279c1"></script>
-  <script src="adult-four-art-data.js?v=0279c1"></script>
-  <script src="pet-adult-four-core.js?v=0279c1"></script>
-  <script src="pet-adult-four.js?v=0279c1"></script>
-  <script src="pet-game.js?v=0279c1"></script>
-  <script src="pet-room-store.js?v=0279c1"></script>
-  <script src="pet-room.js?v=0279c1"></script>
-  <script src="yari-model.js?v=0279c1"></script>
-  <script src="yari-store.js?v=0279c1"></script>
-  <script src="yari-card.js?v=0279c1"></script>
-  <script src="app.js?v=0279c1"></script>
+    <script src="external-reference-model.js?v=0279c2"></script>
+  <script src="db.js?v=0279c2"></script>
+  <script src="dcard-import.js?v=0279c2"></script>
+  <script src="dcard-pending-model.js?v=0279c2"></script>
+  <script src="dcard-pending-store.js?v=0279c2"></script>
+  <script src="dcard-pending-view.js?v=0279c2"></script>
+  <script src="dcard-pending-ui.js?v=0279c2"></script>
+  <script src="analysis.js?v=0279c2"></script>
+  <script src="registered-reference-model.js?v=0279c2"></script>
+  <script src="spending-reference-view.js?v=0279c2"></script>
+  <script src="pet-art.js?v=0279c2"></script>
+  <script src="pet-illustration.js?v=0279c2"></script>
+  <script src="sleep-controller.js?v=0279c2"></script>
+  <script src="teen-art-data.js?v=0279c2"></script>
+  <script src="pet-teen.js?v=0279c2"></script>
+  <script src="adult-animal-art-data.js?v=0279c2"></script>
+  <script src="pet-adult-animal.js?v=0279c2"></script>
+  <script src="adult-four-art-data.js?v=0279c2"></script>
+  <script src="pet-adult-four-core.js?v=0279c2"></script>
+  <script src="pet-adult-four.js?v=0279c2"></script>
+  <script src="pet-game.js?v=0279c2"></script>
+  <script src="pet-room-store.js?v=0279c2"></script>
+  <script src="pet-room.js?v=0279c2"></script>
+  <script src="yari-model.js?v=0279c2"></script>
+  <script src="yari-store.js?v=0279c2"></script>
+  <script src="yari-card.js?v=0279c2"></script>
+  <script src="app.js?v=0279c2"></script>
 </body>
 </html>
