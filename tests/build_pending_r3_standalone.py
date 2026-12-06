@@ -19,5 +19,9 @@ def inline(m):
   a=s.index('  async function updateYarikuri(mutator){');b=s.index('  const EXTERNAL_REFERENCE_KEY=',a);s=s[:a]+"  async function updateYarikuri(mutator){const old=(await get('settings','yarikuriV1'))?.value;const next=mutator(old);if(next===undefined)return old;global.YariStore.validate(next);await put('settings',{key:'yarikuriV1',value:next});return next;}\n"+s[b:]
  if n=='db.js':
   a=s.index('  async function mutateExternalReference(');b=s.index('  async function mergeExternalReference(',a);s=s[:a]+"  async function mutateExternalReference(mutator){const old=await readExternalReference();const next=validateExternalReference({version:1,datasets:mutator(old)});if(next.datasets.length)await put('settings',{key:EXTERNAL_REFERENCE_KEY,value:next});else await del('settings',EXTERNAL_REFERENCE_KEY);return next.datasets;}\n"+s[b:]
+ if n=='db.js':
+  # Standalone fixture deliberately replaces real IndexedDB I/O; use only the in-memory stores.
+  a=s.index('  async function readAllStores(){');b=s.index('  // Separate reference-only setting.',a);s=s[:a]+"  async function readAllStores(){return clone(mem); }\n"+s[b:]
+  a=s.index('  async function replaceAllStores(storesData){');b=s.index('  async function restoreBackup(',a);s=s[:a]+"  async function replaceAllStores(storesData){const next=clone(storesData);for(const name of STORES)mem[name]=next[name];}\n"+s[b:]
  return '<script>'+s.replace('</script','<\\/script')+'</script>'
 html=re.sub(r'<script src="([^\"]+)"\s*></script>',inline,html);out.write_text(html);print(out,out.stat().st_size)
