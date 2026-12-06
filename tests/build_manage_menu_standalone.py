@@ -1,7 +1,7 @@
 """Standalone Human QA: candidate markup/styles/scripts; only DB I/O and boot seed replaced. No real DB or SW."""
 from pathlib import Path
 import re,sys
-out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('artifacts/household_v0278_manage_menu_qa.html')
+out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('artifacts/household_v0279_manage_menu_qa.html')
 out.parent.mkdir(parents=True,exist_ok=True)
 html=Path('index.html').read_text();css='\n'.join(Path(n).read_text() for n in re.findall(r'<link rel="stylesheet" href="([^?]+)\?[^\"]+">',html))
 # No production assets or real data needed for analysis-only confirmation.
@@ -40,7 +40,9 @@ def inline(m):
   # Explicitly keep this QA document off session/history persistent settings (if file URL disallows pushState).
   # Actual application gesture and render paths remain unmodified.
  if n=='db.js' and '  async function updateYarikuri(mutator){' in s:
-  a=s.index('  async function updateYarikuri(mutator){');b=s.index('  async function buildBackup(){',a);s=s[:a]+"  async function updateYarikuri(mutator){const old=(await get('settings','yarikuriV1'))?.value;const next=mutator(old);if(next===undefined)return old;global.YariStore.validate(next);await put('settings',{key:'yarikuriV1',value:next});return next;}\n"+s[b:]
+  a=s.index('  async function updateYarikuri(mutator){');b=s.index('  const EXTERNAL_REFERENCE_KEY=',a);s=s[:a]+"  async function updateYarikuri(mutator){const old=(await get('settings','yarikuriV1'))?.value;const next=mutator(old);if(next===undefined)return old;global.YariStore.validate(next);await put('settings',{key:'yarikuriV1',value:next});return next;}\n"+s[b:]
+ if n=='db.js':
+  a=s.index('  async function mutateExternalReference(');b=s.index('  async function mergeExternalReference(',a);s=s[:a]+"  async function mutateExternalReference(mutator){const old=await readExternalReference();const next=validateExternalReference({version:1,datasets:mutator(old)});if(next.datasets.length)await put('settings',{key:EXTERNAL_REFERENCE_KEY,value:next});else await del('settings',EXTERNAL_REFERENCE_KEY);return next.datasets;}\n"+s[b:]
  return '<script>'+s.replace('</script','<\\/script')+'</script>'
 html=re.sub(r'<script src="([^\"]+)"\s*></script>',inline,html)
 out.write_text(html);print(out,out.stat().st_size)

@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.78';
+  const APP_VERSION='0.2.79';
   const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
   const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
@@ -278,6 +278,38 @@
     }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
     await done;return next;
   }
+  // Independent reference-only setting: no changes to schema, stores or finance aggregates.
+  const EXTERNAL_REFERENCE_KEY='externalReferenceV1';
+  function validateExternalReference(value){
+    if(!value||value.version!==1||!Array.isArray(value.datasets))throw new Error('参考資料の保存形式が不正です。');
+    if(!global.ExternalReference)throw new Error('参考資料の検証機能を読み込めません。');
+    return {version:1,datasets:value.datasets.length?global.ExternalReference.validate({format:'household-reference-v1',datasets:value.datasets}).datasets:[]};
+  }
+  async function readExternalReference(){
+    const row=await get('settings',EXTERNAL_REFERENCE_KEY);
+    return row===undefined?[]:validateExternalReference(row.value).datasets;
+  }
+  async function mutateExternalReference(mutator){
+    const tx=ensure().transaction('settings','readwrite'),done=txP(tx),s=tx.objectStore('settings');done.catch(()=>{});
+    let next;
+    try{
+      const row=await reqP(s.get(EXTERNAL_REFERENCE_KEY));
+      const old=row===undefined?[]:validateExternalReference(row.value).datasets;
+      next=validateExternalReference({version:1,datasets:mutator(old)});
+      if(next.datasets.length)s.put({key:EXTERNAL_REFERENCE_KEY,value:next});
+      else s.delete(EXTERNAL_REFERENCE_KEY);
+    }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
+    await done;return next.datasets;
+  }
+  async function mergeExternalReference(pack){
+    // Validate before the transaction, then merge against the latest committed state.
+    const p=global.ExternalReference.validate(pack);
+    return mutateExternalReference(old=>global.ExternalReference.merge(old,p));
+  }
+  async function deleteExternalReference(id){
+    if(typeof id!=='string'||!id)throw new Error('資料を選択してください。');
+    return mutateExternalReference(old=>old.filter(d=>d.id!==id));
+  }
   async function buildBackup(){
     await touchMeta();
     const stores=await readAllStores();
@@ -293,6 +325,9 @@
     for(const s of STORES) if(Number(p.counts?.[s])!==p.stores[s].length) throw new Error(`${s} の件数が一致しません。`);
     const hash=await sha256Text(stableStringify(p.stores));
     if(hash!==p.integrity?.dataHash) throw new Error('バックアップの整合性確認に失敗しました。');
+    const externalRows=p.stores.settings.filter(row=>row?.key===EXTERNAL_REFERENCE_KEY);
+    if(externalRows.length>1)throw new Error('参考資料設定が重複しています。');
+    if(externalRows.length)validateExternalReference(externalRows[0].value);
     const growthKeys=new Set();
     for(const row of p.stores.settings){if(typeof row?.key==='string'&&row.key.startsWith(GROWTH_PREFIX)){
       if(row.key.length===GROWTH_PREFIX.length||growthKeys.has(row.key)||!validPetGrowth(row.value))throw new Error('成長設定が不正です。');
@@ -326,5 +361,5 @@
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,updateYarikuri,householdEvidence,assetTrendEvidence,commitRewardLedger,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,updateYarikuri,householdEvidence,assetTrendEvidence,commitRewardLedger,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta,readExternalReference,mergeExternalReference,deleteExternalReference};
 })(window);

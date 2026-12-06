@@ -6,9 +6,9 @@ s=s.replace("'hq-growth/animal-teen' in key", "'hq-growth/animal-' in key or 'hq
 s=s.replace('points:500,items:[],bonus:0},\'2026-02\'', 'points:100,items:[],bonus:0},\'2026-02\'',1)
 s=s.replace("uid:()=>crypto.randomUUID()", "uid:()=>('test-'+Date.now()+'-'+Math.random().toString(36).slice(2))")
 exec(s)
-html=html.replace('<p class="sub">v0.2.78</p>','<p class="sub">成長確認・保留 0.2.78（統合確認）</p>')
+html=html.replace('<p class="sub">v0.2.79</p>','<p class="sub">成長確認・保留 0.2.79（統合確認）</p>')
 html=html.replace('</body>', '''<script>
-const banner=document.createElement('section');banner.className='card';banner.style.cssText='margin:12px;padding:12px';banner.innerHTML=`<strong>成長確認・保留 0.2.78｜試験専用</strong><p class="muted">動物風の相棒・架空データです。成長ポイントだけを切り替えて確認できます。家計や本番保存に接続しません。画面更新で試験データは初期化されます。</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button data-points="100">Lv.2（幼体）</button><button data-points="250">Lv.3（成長条件）</button><button data-points="1000">Lv.6（成体条件）</button><button data-points="5000">Lv.12（最高Lv）</button><button id="mockReload">保存状態の再読込</button><button id="mockFailure">次回成長保存を失敗</button><button id="mockReset">試験初期化</button><button id="jumpGrowth">成長確認へ移動</button></div><p id="mockStatus" role="status" class="muted"></p>`;
+const banner=document.createElement('section');banner.className='card';banner.style.cssText='margin:12px;padding:12px';banner.innerHTML=`<strong>成長確認・保留 0.2.79｜試験専用</strong><p class="muted">動物風の相棒・架空データです。成長ポイントだけを切り替えて確認できます。家計や本番保存に接続しません。画面更新で試験データは初期化されます。</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button data-points="100">Lv.2（幼体）</button><button data-points="250">Lv.3（成長条件）</button><button data-points="1000">Lv.6（成体条件）</button><button data-points="5000">Lv.12（最高Lv）</button><button id="mockReload">保存状態の再読込</button><button id="mockFailure">次回成長保存を失敗</button><button id="mockReset">試験初期化</button><button id="jumpGrowth">成長確認へ移動</button></div><p id="mockStatus" role="status" class="muted"></p>`;
 document.querySelector('[data-screen="pet"]').prepend(banner);
 const msg=t=>document.querySelector('#mockStatus').textContent=t;
 window.growthFixture={
@@ -21,5 +21,5 @@ window.growthFixture={
 for(const b of banner.querySelectorAll('[data-points]'))b.onclick=()=>void growthFixture.points(Number(b.dataset.points));
 document.querySelector('#mockReload').onclick=()=>void growthFixture.reload();document.querySelector('#mockFailure').onclick=()=>growthFixture.fail();document.querySelector('#mockReset').onclick=()=>void growthFixture.reset();document.querySelector('#jumpGrowth').onclick=()=>{const e=document.querySelector('#petGrowthPanel');(e.classList.contains('hidden')?document.querySelector('#petRoom'):e).scrollIntoView({block:'center'});};
 </script></body>''')
-(r/'growth_choice_0278.html').write_text(html)
+(r/'growth_choice_0279.html').write_text(html)
 print('preview bytes',len(html.encode()))
