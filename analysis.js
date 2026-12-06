@@ -270,17 +270,95 @@
     const now=totals('now'),prior=totals('old'),delta=Object.fromEntries([...keys,'rate'].map(k=>[k,now[k]===null||prior[k]===null?null:now[k]-prior[k]]));
     return {year,priorYear,throughMonth,pairs,months:sample.map(p=>p.month),count:sample.length,now,prior,delta};
   }
-  async function confirmedYearComparison(month,profileModels=new Map()){
+  // Read-only extension: paired calendar-month progress and independently confirmed rolling averages.
+  function rollingComparisonMonths(throughMonth,currentMonth){
+    const index=m=>Number(m.slice(0,4))*12+Number(m.slice(5))-1;
+    const end=Math.min(index(throughMonth),index(currentMonth)-1);
+    return Array.from({length:12},(_,i)=>end-11+i).filter(v=>v>=12).map(v=>String(Math.floor(v/12)).padStart(4,'0')+'-'+String(v%12+1).padStart(2,'0'));
+  }
+  function comparisonDetailFromTrends(comparison,currentMonth,trends){
+    const keys=['income','expense','saving','normal','temporary'];
+    let previous=0,current=0;
+    const progress=comparison.pairs.map(p=>{
+      if(!p.included)return {month:p.month,included:false,prior:null,now:null,delta:null,monthDelta:null,normalDelta:null,temporaryDelta:null};
+      previous+=p.old.expense;current+=p.now.expense;
+      return {month:p.month,included:true,prior:previous,now:current,delta:current-previous,monthDelta:p.now.expense-p.old.expense,normalDelta:p.now.normal-p.old.normal,temporaryDelta:p.now.temporary-p.old.temporary};
+    });
+    const top=progress.filter(r=>r.included&&r.monthDelta!==0).sort((a,b)=>Math.abs(b.monthDelta)-Math.abs(a.monthDelta)||a.month-b.month).slice(0,3);
+    const months=rollingComparisonMonths(comparison.throughMonth,currentMonth),byMonth=new Map(trends.map(r=>[r.month,r]));
+    const rolling=[3,6,12].map(length=>{
+      const window=months.slice(-length),rows=window.map(m=>byMonth.get(m)).filter(r=>r?.confirmed===true&&r.month<currentMonth&&keys.every(k=>Number.isFinite(r[k])));
+      const values=Object.fromEntries(keys.map(k=>[k,rows.length?rows.reduce((sum,r)=>sum+r[k],0)/rows.length:null]));
+      return {length,start:window[0]||null,end:window.at(-1)||null,count:rows.length,months:rows.map(r=>r.month),complete:rows.length===length,...values};
+    });
+    return {progress,top,rolling};
+  }
+  // Use the exact same confirmed months and net expense category totals as the parent comparison.
+  function categoryTrendFromSummaries(comparison,detail,sums){
+    const byMonth=new Map(sums.map(s=>[s.month,s]));
+    const monthKey=(y,m)=>String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0');
+    const pairs=comparison.pairs.filter(p=>p.included).map(p=>({prior:monthKey(comparison.priorYear,p.month),now:monthKey(comparison.year,p.month)}));
+    const used=[...new Set([...pairs.flatMap(p=>[p.prior,p.now]),...detail.rolling.flatMap(r=>r.months)])];
+    const valid=s=>s&&Number.isFinite(s.expense)&&s.categories&&typeof s.categories==='object'&&Object.values(s.categories).every(Number.isFinite)&&Math.abs(Object.values(s.categories).reduce((a,b)=>a+b,0)-s.expense)<0.000001;
+    if(used.some(m=>!valid(byMonth.get(m))))return {available:false,rows:[],top:[],reason:'不整合'};
+    const names=[...new Set(used.flatMap(m=>Object.entries(byMonth.get(m).categories).filter(([,v])=>v!==0).map(([k])=>k)))];
+    const value=(m,k)=>{const c=byMonth.get(m).categories;return Object.hasOwn(c,k)?c[k]:0;};
+    const total=(months,k)=>months.length?months.reduce((n,m)=>n+value(m,k),0):null;
+    const rows=names.map(category=>{
+      const prior=total(pairs.map(p=>p.prior),category),now=total(pairs.map(p=>p.now),category);
+      return {category,prior,now,delta:prior===null?null:now-prior,rolling:detail.rolling.map(r=>({length:r.length,start:r.start,end:r.end,count:r.count,complete:r.complete,mean:r.count?total(r.months,category)/r.count:null}))};
+    }).sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0)||Math.max(...b.rolling.map(r=>Math.abs(r.mean??0)))-Math.max(...a.rolling.map(r=>Math.abs(r.mean??0)))||a.category.localeCompare(b.category,'ja'));
+    return {available:true,rows,top:rows.filter(r=>r.delta!==null&&r.delta!==0).slice(0,3)};
+  }
+  // Optional long-term detail, calculated only when requested. No annualization or gap filling.
+  function categoryHistoryMonths(through,current){
+    const valid=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&Number(m.slice(0,4))>=1;
+    if(!valid(through)||!valid(current))throw new Error('対象月が正しくありません。');
+    const idx=m=>Number(m.slice(0,4))*12+Number(m.slice(5))-1;
+    const end=Math.min(idx(through),idx(current)-1),year=Math.floor(end/12);
+    const key=i=>String(Math.floor(i/12)).padStart(4,'0')+'-'+String(i%12+1).padStart(2,'0');
+    const start=Math.max(12,(year-4)*12);
+    return {months:Array.from({length:Math.max(0,end-start+1)},(_,i)=>key(start+i)),end:key(end),recentStart:key(Math.max(12,end-35))};
+  }
+  function categoryHistoryFromSummaries(through,current,trends,sums){
+    const range=categoryHistoryMonths(through,current),byMonth=new Map(sums.map(s=>[s.month,s])),byTrend=new Map(trends.map(s=>[s.month,s]));
+    const valid=s=>s&&Number.isFinite(s.expense)&&s.categories&&typeof s.categories==='object'&&Object.values(s.categories).every(Number.isFinite)&&Math.abs(Object.values(s.categories).reduce((a,b)=>a+b,0)-s.expense)<0.000001;
+    const months=range.months.map(month=>{const s=byMonth.get(month),confirmed=byTrend.get(month)?.confirmed===true;return {month,confirmed,valid:confirmed&&valid(s),categories:confirmed&&valid(s)?s.categories:null};});
+    return {...range,months};
+  }
+  function categoryHistorySeries(model,category){
+    const monthly=model.months.map(r=>({month:r.month,value:r.valid?(Object.hasOwn(r.categories,category)?r.categories[category]:0):null,invalid:r.confirmed&&!r.valid}));
+    const byYear=new Map();for(const m of monthly){const y=m.month.slice(0,4);if(!byYear.has(y))byYear.set(y,[]);byYear.get(y).push(m);}
+    const annual=[...byYear].map(([year,rows])=>{const valid=rows.filter(r=>r.value!==null);return {year,count:valid.length,elapsed:rows.length,value:valid.length?valid.reduce((n,r)=>n+r.value,0):null,complete:valid.length===12,invalid:rows.some(r=>r.invalid)};});
+    return {annual,monthly:monthly.filter(r=>r.month>=model.recentStart)};
+  }
+  async function confirmedCategoryHistory(month,profileModels=new Map()){
+    const [tx,statuses,imports]=await Promise.all([DB().getAll('transactions'),DB().getAll('monthStatus'),DB().getAll('cardImports')]);
+    const current=DB().currentMonth(),range=categoryHistoryMonths(month,current),groups=new Map(range.months.map(m=>[m,[]]));
+    for(const t of tx)if(groups.has(t.month))groups.get(t.month).push(t);
+    const closed=new Set(statuses.filter(s=>s.completedAt).map(s=>s.month)),models=new Map();
+    for(const m of range.months)if(closed.has(m))models.set(m,profileModels.has(m)?profileModels.get(m):await profileEvidence(m));
+    const sums=range.months.map(m=>cashflowSummary(m,groups.get(m)));
+    const trends=savingsTrendFromSummaries(sums,models,statuses,imports,current,DB().ymd());
+    // As in the existing comparison, require completed status before admitting a month.
+    return categoryHistoryFromSummaries(month,current,trends.map(r=>({...r,confirmed:closed.has(r.month)&&r.confirmed})),sums);
+  }
+  async function confirmedYearComparison(month,profileModels=new Map(),includeDetail=false){
     const [tx,statuses,imports]=await Promise.all([DB().getAll('transactions'),DB().getAll('monthStatus'),DB().getAll('cardImports')]);
     const year=Number(month.slice(0,4)),end=Number(month.slice(5)),current=DB().currentMonth();
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||year<2)throw new Error('対象月が正しくありません。');
-    const months=[year,year-1].flatMap(y=>Array.from({length:end},(_,i)=>String(y).padStart(4,'0')+'-'+String(i+1).padStart(2,'0')));
+    const pairedMonths=[year,year-1].flatMap(y=>Array.from({length:end},(_,i)=>String(y).padStart(4,'0')+'-'+String(i+1).padStart(2,'0')));
+    const months=includeDetail?[...new Set([...pairedMonths,...rollingComparisonMonths(month,current)])]:pairedMonths;
     const groups=new Map(months.map(m=>[m,[]]));for(const t of tx)if(groups.has(t.month))groups.get(t.month).push(t);
     const closed=new Set(statuses.filter(s=>s.completedAt).map(s=>s.month)),models=new Map();
     // Only a completed status can qualify. Avoid expensive profile checks for empty/unclosed months.
     for(const m of months)if(m<current&&closed.has(m))models.set(m,profileModels.has(m)?profileModels.get(m):await profileEvidence(m));
     const sums=months.map(m=>cashflowSummary(m,groups.get(m)));
-    return yearComparisonFromTrends(month,current,savingsTrendFromSummaries(sums,models,statuses,imports,current,DB().ymd()));
+    const trends=savingsTrendFromSummaries(sums,models,statuses,imports,current,DB().ymd());
+    const comparison=yearComparisonFromTrends(month,current,trends);
+    if(!includeDetail)return comparison;
+    const detail=comparisonDetailFromTrends(comparison,current,trends);
+    return {...comparison,detail:{...detail,categories:categoryTrendFromSummaries(comparison,detail,sums)}};
   }
   function livingExpenseAnalysis(report){
     const sample=report.sample||[],size=sample.length;
@@ -538,5 +616,5 @@
   function formatYen(n){return new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(num(n));}
   function formatSigned(n){const v=num(n);return `${v>0?'+':''}${formatYen(v)}`;}
 
-  HAM.Analysis={cashflowSummary,yearComparisonFromTrends,confirmedYearComparison,savingsTrendFromSummaries,savingsTrend,assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
+  HAM.Analysis={cashflowSummary,yearComparisonFromTrends,comparisonDetailFromTrends,categoryTrendFromSummaries,categoryHistoryMonths,categoryHistoryFromSummaries,categoryHistorySeries,confirmedCategoryHistory,confirmedYearComparison,savingsTrendFromSummaries,savingsTrend,assetTrendFromEvidence,confirmedAssetTrend,monthTransactions,summary,annualCumulative,householdQualityReport,livingExpenseAnalysis,cardCoverage,assetSummary,homeAssetSummary,hasReceivedSalary,bankBalanceDelta,stockYearComparison,liveCashBalance,cashMovementAmount,outstandingAdvances,pointTotal,paymentPlansUpcoming,objDiff,threeMonthAverage,spendingOutlook,monthlyReview,insights,formatYen,formatSigned,effExpense};
 })(window);
