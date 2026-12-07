@@ -77,7 +77,27 @@ try:
   c.set_offline(True);p.reload();boot(p,'0.2.81-lab');ck('new version offline with changed image URL',p.evaluate('''async u=>{let i=new Image();i.src=u.replace('0280','0281');await i.decode();return i.naturalWidth>0}''',asset) and sentinel(p)==data);c.set_offline(False)
   # Actual stable rollback is tested for online reload + offline boot; legacy claim
   # cannot guarantee old tabs remain coherent. Do not treat this as safe hot rollback.
-  change(version='rollback');update(p);p.wait_for_function('''async n=>{let r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&!r.installing&&!r.waiting&&(await caches.keys()).includes(n)}''',arg=legacy,timeout=90000);p.close();p=controlled(c,'0.2.80');ck('actual stable rollback reload preserves synthetic IDB',sentinel(p)==data)
+  # Use the actual old worker, not an activation-state truthiness shortcut.
+  p.evaluate("window.__beforeRollbackController=navigator.serviceWorker.controller;window.__rollbackChanges=0;navigator.serviceWorker.addEventListener('controllerchange',()=>window.__rollbackChanges++)")
+  change(version='rollback')
+  with lock:hits.clear()
+  update(p)
+  deadline=time.monotonic()+90; last=None
+  expected=[x['url'] for x in json.loads((root/'rollback'/'lab-manifest.json').read_text())['core']+json.loads((root/'rollback'/'lab-manifest.json').read_text())['assets']]
+  while time.monotonic()<deadline:
+   result=p.evaluate('''async ([n,expected])=>{const r=await navigator.serviceWorker.getRegistration(),ctrl=navigator.serviceWorker.controller,names=await caches.keys();let count=0,missing=[];if(names.includes(n)){const cache=await caches.open(n),keys=new Set((await cache.keys()).map(k=>k.url));count=keys.size;missing=expected.filter(u=>!keys.has(new URL(u,r.scope).href))}else missing=expected;return {active:r?.active?.state??null,waiting:r?.waiting?.state??null,installing:r?.installing?.state??null,controller:ctrl?.state??null,controllerChanged:ctrl!==window.__beforeRollbackController,controllerIsActive:ctrl===r?.active,changes:window.__rollbackChanges,cachePresent:names.includes(n),count,missingCount:missing.length,missingSample:missing.slice(0,3),appVersion:window.HAM?.DB?.APP_VERSION??null,cacheNames:names}}''',[legacy,expected])
+   if result!=last:print('ROLLBACK_STATE',json.dumps(result),flush=True);last=result
+   if result['active']=='activated' and result['controller']=='activated' and result['controllerChanged'] and result['controllerIsActive'] and result['installing'] is None and result['waiting'] is None and result['cachePresent'] and result['missingCount']==0:break
+   p.wait_for_timeout(150)
+  else:raise AssertionError(f'rollback activation not confirmed: {last}')
+  with lock:rows=list(hits)
+  evidence['rollback']={'state':result,'http_count':len(rows),'http_images':len(image_hits(rows))};print('ROLLBACK_HTTP',len(rows),'images',len(image_hits(rows)),flush=True)
+  p.close();p=c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.goto(url)
+  try:boot(p,'0.2.80')
+  except Exception:
+   print('ROLLBACK_BOOT_DIAG',p.evaluate('''async()=>{let r=await navigator.serviceWorker.getRegistration();return {version:window.HAM?.DB?.APP_VERSION??null,html:document.querySelector('.sub')?.textContent,booting:document.body.classList.contains('app-booting'),scripts:[...document.scripts].map(s=>s.src),controller:navigator.serviceWorker.controller?.state??null,active:r?.active?.state??null,cacheNames:await caches.keys()}}'''),errors,flush=True);raise
+  assert p.evaluate('navigator.serviceWorker.controller!==null')
+  ck('actual stable rollback reload preserves synthetic IDB',sentinel(p)==data)
   c.set_offline(True);p.reload();boot(p,'0.2.80');ck('actual stable rollback offline boot',sentinel(p)==data);c.close();b.close()
 finally:
  server.shutdown();server.server_close();Path(__file__).with_name('migration_result.json').write_text(json.dumps({'checks':checks,'evidence':evidence},indent=2))
