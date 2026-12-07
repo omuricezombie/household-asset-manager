@@ -1,0 +1,49 @@
+name: PWA candidate generated-site integration
+on:
+  push:
+    branches: [candidate]
+    paths: ['pwa/**', '.github/workflows/pwa-candidate-qa.yml']
+permissions:
+  contents: read
+jobs:
+  generated-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate candidate and prior-compatible snapshots
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-preview/old79" "$RUNNER_TEMP/ham-preview/old80"
+          git archive fb7c423b0e96e3fc98919021ea9b7b836d78d066 | tar -x -C "$RUNNER_TEMP/ham-preview/old79"
+          git archive 12855a3cce59fcdcc275b10d2334fcbbc9c5b61e | tar -x -C "$RUNNER_TEMP/ham-preview/old80"
+          python -m py_compile pwa/*.py
+          node --check pwa/pool.js
+          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.1" --legacy79 "$RUNNER_TEMP/ham-preview/old79"
+          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.1-qa-next" --legacy79 "$RUNNER_TEMP/ham-preview/old79" --release v0.2.81-candidate.1-qa-next --previous "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.1"
+          node --check "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.1/service-worker.js"
+      - name: Audit generated references
+        run: python pwa/audit.py "$RUNNER_TEMP/ham-preview"
+      - name: Install Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Native safety regression
+        run: python pwa/native_qa.py
+      - name: Actual candidate migration and all assets
+        run: python pwa/qa.py "$RUNNER_TEMP/ham-preview"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-candidate-1-results
+          path: pwa/*_result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: household-v0281-candidate1-site
+          path: ${{ runner.temp }}/ham-preview/v0.2.81-candidate.1/
+          include-hidden-files: true

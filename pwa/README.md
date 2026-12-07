@@ -1,0 +1,9 @@
+# v0.2.81-candidate.1 — PWA shared image cache integration
+
+This candidate integrates the r12 verified worker and gate into a reproducible deployment build. **Do not publish the raw repository root.** Root runtime and legacy service-worker.js remain v0.2.80 source inputs and existing regression fixtures. The generated site is the candidate runtime, with candidate APP_VERSION and v=0281 references. No financial logic, DB name, DB_VERSION, schemaVersion, pet logic or source images changed.
+
+Build: `python pwa/build.py . /absolute/new/site --legacy79 /absolute/v0279-source`. Use exact v0.2.79 commit fb7c423b0e96e3fc98919021ea9b7b836d78d066. Immutable mapped core and image bytes are checked. For subsequent releases supply the previously deployed snapshot with --previous and a new --release/version; retain current+immediately prior source files, never replace an existing immutable source with different bytes. Root manifest/icons and gate remain bootstrap endpoints. This first builder targets the v0.2.80 source allowlist and candidate.1; subsequent runtime evolution requires deliberate version/allowlist migration. No automatic rescue namespace.
+
+CI produces a deployable snapshot artifact and runs source regression separately from actual generated-site native migration tests, including old v0.2.79/v0.2.80, invalid response, full asset verification, IDB and rollback. Candidate preview and production Pages source change are not authorized by this commit. Use a separate preview scope/origin; never point production Pages to candidate before Human QA. Production release requires an atomic Pages artifact deployment path and separate authorization/verification, preserving the existing fixed URL. Main unchanged. Candidate artifact is not a release.
+
+Known limits: old v0.2.78 and earlier not validated; Web Locks required for new worker; no destructive cache reset; complete ledger loss recovery is a separate explicit operation, not automatically deployed.
