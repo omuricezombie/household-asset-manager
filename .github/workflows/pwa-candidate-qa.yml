@@ -24,9 +24,9 @@ jobs:
           git archive 12855a3cce59fcdcc275b10d2334fcbbc9c5b61e | tar -x -C "$RUNNER_TEMP/ham-preview/old80"
           python -m py_compile pwa/*.py
           node --check pwa/pool.js
-          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.1" --legacy79 "$RUNNER_TEMP/ham-preview/old79"
-          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.1-qa-next" --legacy79 "$RUNNER_TEMP/ham-preview/old79" --release v0.2.81-candidate.1-qa-next --previous "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.1"
-          node --check "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.1/service-worker.js"
+          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2" --legacy79 "$RUNNER_TEMP/ham-preview/old79"
+          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2-qa-next" --legacy79 "$RUNNER_TEMP/ham-preview/old79" --release v0.2.81-candidate.2-qa-next --previous "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2"
+          node --check "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2/service-worker.js"
       - name: Audit generated references
         run: python pwa/audit.py "$RUNNER_TEMP/ham-preview"
       - name: Install Chromium
@@ -40,10 +40,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pwa-candidate-1-results
+          name: pwa-candidate-2-results
           path: pwa/*_result.json
       - uses: actions/upload-artifact@v4
         with:
-          name: household-v0281-candidate1-site
-          path: ${{ runner.temp }}/ham-preview/v0.2.81-candidate.1/
+          name: household-v0281-candidate2-site
+          path: ${{ runner.temp }}/ham-preview/v0.2.81-candidate.2/
           include-hidden-files: true

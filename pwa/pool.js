@@ -97,6 +97,11 @@ async function activate(){return locked(async()=>finalizeOwn(await readLedger())
 // A browser can mark the worker activated despite a rejected activate event.
 // On navigation, retry only its own ready transaction, never a foreign one.
 async function recoverOwn(){
+ // Normal navigation is read-only: the installing worker can hold the mutation
+ // lock while fetching and hashing assets. Do not queue a healthy active shell
+ // behind that work. Any necessary recovery is re-validated inside the lock.
+ const observed=await readLedger();
+ if(observed.active?.release===RELEASE&&observed.active.identity===await identity()&&(!observed.retired||observed.pending))return true;
  return locked(async()=>{
   let s=await readLedger();
   if(s.active?.release===RELEASE&&s.active.identity===await identity()){if(s.retired)s=await collectRetired(s);return true;}
