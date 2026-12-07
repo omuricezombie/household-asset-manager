@@ -1,0 +1,35 @@
+name: Isolated PWA r10 full app evaluation
+on:
+  push:
+    branches: [pwa-full-lab-r10]
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate isolated real app variants
+        run: |
+          node --check tests/pwa_full_r10/pool.js
+          python -m py_compile tests/pwa_full_r10/*.py
+          python tests/pwa_pool_r5/build_pool.py . "$RUNNER_TEMP/pwa-r10"
+          python tests/pwa_full_r10/prepare.py "$RUNNER_TEMP/pwa-r10"
+      - name: Install Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Full app matched benchmark
+        run: python tests/pwa_full_r10/compare.py "$RUNNER_TEMP/pwa-r10"
+      - name: Full app changed image and rollback regression
+        if: always()
+        run: python tests/pwa_full_r10/pool_qa.py "$RUNNER_TEMP/pwa-r10"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-r10-full-app-result
+          path: |
+            tests/pwa_full_r10/compare_result.json
+            tests/pwa_full_r10/pool_result.json
