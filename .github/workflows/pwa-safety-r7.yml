@@ -1,0 +1,26 @@
+name: Isolated PWA r7 safety fault audit
+on:
+  push:
+    branches: [pwa-safety-audit-r7]
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Native fault observations (not safety pass)
+        run: |
+          python -m py_compile tests/pwa_safety_r7/native_audit.py
+          python tests/pwa_safety_r7/native_audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-r7-native-fault-observations
+          path: tests/pwa_safety_r7/native_result.json
