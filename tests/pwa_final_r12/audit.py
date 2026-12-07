@@ -20,7 +20,7 @@ for a in m['core']+m['assets']:
  if a['url']=='./' and not a.get('source'):p=d/'index.html'
  b=p.read_bytes()
  assert len(b)==a['bytes'] and hashlib.sha256(b).hexdigest()==a['sha256'],p
-check('all immutable source bytes and hashes',len(entries)==303)
+check('all immutable source bytes and hashes',len(entries)==308)
 for a in m['core']:
  u=norm(a['url']);p=d/norm(a.get('source',u)).split('?')[0];s=p.read_text()
  if u=='index.html' or a['url']=='./' or u.endswith('.html'):

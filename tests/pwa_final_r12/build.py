@@ -17,6 +17,17 @@ fallbacks=[exact_legacy(old79,out/'old79','0.2.79'),exact_legacy(root,out/'old80
 # original images, manifest and icons. Current SW supplies logical runtime URLs.
 dest=out/'gate';shutil.copytree(out/'pool-a',dest,dirs_exist_ok=True)
 m=json.loads((dest/'lab-manifest.json').read_text());assert len(m['assets'])==263 and len(m['core'])==40
+# Explicit audited runtime references. Preserve exact existing source bytes.
+extra=('pet-ball.svg','pet-concept-atlas.webp','pet-yokai-concept.webp','pet-growth-atlas.webp','pet-rear-atlas.webp')
+for name in extra:
+ rel='assets/'+name;source=root/rel;data=source.read_bytes();target=dest/rel
+ if target.exists():assert target.read_bytes()==data
+ else:target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
+ m['assets'].append(dict(url='./'+rel+'?v=0281',bytes=len(data),sha256=digest(data)))
+assert len(m['assets'])==268 and len({a['sha256'] for a in m['assets']})==252
+(dest/'lab-manifest.json').write_text(json.dumps(m))
+print('audited URL additions',len(extra),'unique extra bytes',sum((root/'assets'/n).stat().st_size for n in extra if n!='pet-ball.svg'))
+
 for a in m['core']:
  p='index.html' if a['url']=='./' else a['url'].split('?')[0].removeprefix('./')
  if p not in ('index.html','manifest.webmanifest'):

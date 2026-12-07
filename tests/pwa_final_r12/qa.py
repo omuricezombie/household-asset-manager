@@ -38,6 +38,11 @@ def seed(p):
  p.evaluate("""async()=>{await HAM.DB.put('settings',{key:'gateSentinel',value:12345});await HAM.DB.put('accounts',{id:'gate-account',name:'synthetic bank',category:'bank',active:true});await caches.open('unrelated-cache')}""");return data(p)
 def update(p):p.evaluate('async()=>{const r=await navigator.serviceWorker.ready;try{await r.update()}catch(_){}}')
 def wait(p,release):return poll(lambda:snap(p,release),lambda s:s['waiting']=='installed' and s['m'] and s['m']['release']==release,'waiting '+release)
+def verify_assets(p,c):
+ entries=json.loads((root/'gate-a'/'lab-manifest.json').read_text())['assets'];c.set_offline(True)
+ try:
+  return p.evaluate("""async entries=>{const failures=[];let count=0;for(const a of entries){try{const r=await fetch(a.url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const b=await r.arrayBuffer(),h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');if(b.byteLength!==a.bytes||h!==a.sha256)throw Error('hash');const i=new Image();i.src=a.url;await i.decode();if(!i.naturalWidth)throw Error('decode');count++;}catch(e){failures.push([a.url,String(e)]);}}return {count,failures}}""",entries)
+ finally:c.set_offline(False)
 def activation(c,p,release):
  p.close();time.sleep(1);p=control(c,'0.2.81-lab');poll(lambda:snap(p,release),lambda s:s['act'] and s['active']=='activated','activation '+release);return p
 try:
@@ -55,13 +60,14 @@ try:
    # Browser without Web Locks must retain verified legacy app.
    q.add_init_script("Object.defineProperty(navigator,'locks',{value:undefined})");q.reload();boot(q,v);ck(old+' lockless gate retains legacy app',data(q)==d)
    q.close();q=c.new_page();q.goto(url);boot(q,v)
-   state['fail']=False;hits.clear();update(p);s=wait(p,'gate-a');stats=s['m']['stats'];evidence[old]=stats;print('MIGRATION',old,stats,flush=True);ck(old+' verified legacy image reuse',stats['legacyReuse']>0 and stats['assetNetwork']+stats['legacyReuse']==248)
+   state['fail']=False;hits.clear();update(p);s=wait(p,'gate-a');stats=s['m']['stats'];evidence[old]=stats;print('MIGRATION',old,stats,flush=True);ck(old+' verified legacy image reuse',stats['legacyReuse']>=248 and stats['assetNetwork']+stats['legacyReuse']==252)
    q.reload();boot(q,v);ck(old+' waiting keeps legacy app',data(q)==d);q.close();p=activation(c,p,'gate-a');ck(old+' direct activation preserves IDB and old rollback',data(p)==d and oldcache in snap(p)['names'] and 'unrelated-cache' in snap(p)['names'])
    c.set_offline(True);p.reload();boot(p,'0.2.81-lab');ck(old+' new offline boot',data(p)==d);c.set_offline(False)
-   state['ver']='gate-b';update(p);s=wait(p,'gate-b');ck(old+' subsequent warm update zero image download',s['m']['stats']['assetNetwork']==0 and s['m']['stats']['poolReuse']==248);p=activation(c,p,'gate-b');ck(old+' drops only known legacy cache after second activation',oldcache not in snap(p,'gate-b')['names'] and data(p)==d and 'unrelated-cache' in snap(p,'gate-b')['names'])
+   evidence[old+'_offline_assets']=verify_assets(p,c);ck(old+' all 268 exact URLs hash decode offline',evidence[old+'_offline_assets']['count']==268 and not evidence[old+'_offline_assets']['failures'])
+   state['ver']='gate-b';update(p);s=wait(p,'gate-b');ck(old+' subsequent warm update zero image download',s['m']['stats']['assetNetwork']==0 and s['m']['stats']['poolReuse']==252);p=activation(c,p,'gate-b');ck(old+' drops only known legacy cache after second activation',oldcache not in snap(p,'gate-b')['names'] and data(p)==d and 'unrelated-cache' in snap(p,'gate-b')['names'])
    # actual rollback to prior stable, old SW skipWaiting/claim needs restart
    state['ver']=old;update(p);poll(lambda:snap(p),lambda s:s['active']=='activated' and s['waiting'] is None and s['installing'] is None and oldcache in s['names'],'rollback stable active');p.close();p=control(c,v);ck(old+' stable rollback after restart preserves data',data(p)==d);c.set_offline(True);p.reload();boot(p,v);ck(old+' rollback offline',data(p)==d);c.close()
-  state.update(ver='gate-a',fail=False);c=b.new_context();p=c.new_page();p.goto(url);boot(p,'0.2.81-lab');ck('fresh gate automatically enters new version without old app',snap(p)['ctrl']=='activated');c.set_offline(True);p.reload();boot(p,'0.2.81-lab');ck('fresh offline restart',snap(p)['ctrl']=='activated');c.close();b.close()
+  state.update(ver='gate-a',fail=False);c=b.new_context();p=c.new_page();p.goto(url);boot(p,'0.2.81-lab');ck('fresh gate automatically enters new version without old app',snap(p)['ctrl']=='activated');evidence['fresh_offline_assets']=verify_assets(p,c);ck('fresh all 268 exact URLs hash decode offline',evidence['fresh_offline_assets']['count']==268 and not evidence['fresh_offline_assets']['failures']);c.set_offline(True);p.reload();boot(p,'0.2.81-lab');ck('fresh offline restart',snap(p)['ctrl']=='activated');c.close();b.close()
 finally:
  server.shutdown();server.server_close();pathlib.Path(__file__).with_name('migration_result.json').write_text(json.dumps({'checks':checks,'evidence':evidence},indent=2))
-print('R11_MIGRATION_QA',len(checks),flush=True)
+print('R12_MIGRATION_QA',len(checks),flush=True)
