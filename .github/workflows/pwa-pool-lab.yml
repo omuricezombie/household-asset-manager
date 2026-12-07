@@ -1,0 +1,28 @@
+name: Isolated PWA shared image pool QA
+on:
+  push:
+    branches: [pwa-pool-lab-r5]
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate isolated pool variants
+        run: |
+          python tests/pwa_pool_r5/build_pool.py . "$RUNNER_TEMP/pwa-pool"
+          for f in "$RUNNER_TEMP"/pwa-pool/pool-*/service-worker.js; do node --check "$f"; done
+          python -m py_compile tests/pwa_pool_r5/*.py
+      - name: Native Chromium shared pool QA
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/pwa_pool_r5/pool_qa.py "$RUNNER_TEMP/pwa-pool"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-pwa-pool-result
+          path: tests/pwa_pool_r5/pool_result.json
