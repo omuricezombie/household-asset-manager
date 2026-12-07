@@ -18,7 +18,10 @@ def ck(n,v):assert v,n;checks.append(n);print('PASS',n,flush=True)
 def poll(fn,pred,label):
  end=time.monotonic()+90
  while time.monotonic()<end:
-  v=fn()
+  try:v=fn()
+  except Exception as e:
+   if 'Execution context was destroyed' not in str(e) and 'Cannot find context' not in str(e):raise
+   v={'navigation_retry':str(e)};time.sleep(.15);continue
   if pred(v):return v
   time.sleep(.15)
  raise AssertionError(f'{label}: {v}')
