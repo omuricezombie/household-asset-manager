@@ -1,0 +1,40 @@
+name: Isolated PWA r12 final safety audit
+on:
+  push:
+    branches: [pwa-final-audit-r12]
+jobs:
+  final-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate real app variants
+        run: |
+          mkdir -p "$RUNNER_TEMP/stable79"
+          git archive fb7c423b0e96e3fc98919021ea9b7b836d78d066 | tar -x -C "$RUNNER_TEMP/stable79"
+          node --check tests/pwa_final_r12/pool.js
+          python -m py_compile tests/pwa_final_r12/*.py
+          python tests/pwa_final_r12/build.py . "$RUNNER_TEMP/r12" "$RUNNER_TEMP/stable79"
+      - name: Static runtime source audit
+        run: python tests/pwa_final_r12/audit.py "$RUNNER_TEMP/r12"
+      - name: Install Chromium
+        if: always()
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Native small safety regression
+        if: always()
+        run: python tests/pwa_final_r12/native_qa.py
+      - name: Native migration and partial delivery
+        if: always()
+        run: python tests/pwa_final_r12/qa.py "$RUNNER_TEMP/r12"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-r12-final-result
+          path: tests/pwa_final_r12/*_result.json
