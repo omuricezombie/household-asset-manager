@@ -22,7 +22,13 @@ def stats(p,ver):return p.evaluate('''async n=>(await (await (await caches.open(
 def setstate(**kw):
  with lock:state.update(kw)
 def update(p):p.evaluate('async()=>{const r=await navigator.serviceWorker.ready;await r.update()}')
-def waiting(p):p.wait_for_function('navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)',timeout=90000)
+def waiting(p,ver):
+ try:
+  p.wait_for_function("""async n=>{const r=await navigator.serviceWorker.getRegistration();const k=await caches.keys();if(!k.includes(n)||r.waiting?.state!=='installed')return false;return !!await (await caches.open(n)).match(new URL('__pwa_lab_complete__',location.origin+'/').href)}""",arg=prefix+ver,timeout=30000)
+ except Exception:
+  print('WAIT_DIAGNOSTIC',p.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration();let out={active:r.active?.state,waiting:r.waiting?.state,installing:r.installing?.state,keys:{}};for(const n of await caches.keys()){let c=await caches.open(n);out.keys[n]=(await c.keys()).map(x=>x.url)}return out}"""),flush=True)
+  with lock:print('SERVER_HITS',hits[-400:],flush=True)
+  raise
 def open_controlled(c,expected):
  p=c.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.goto(url);boot(p,expected);p.evaluate('navigator.serviceWorker.ready');p.reload();boot(p,expected);p.wait_for_function('!!navigator.serviceWorker.controller',timeout=90000);return p
 try:
@@ -43,8 +49,13 @@ try:
   ck('old tab still runs A after failed update',p.evaluate('PWA_LAB_VERSION')=='a')
   # Retry with an abandoned staging cache again.
   p.evaluate('''async n=>{let c=await caches.open(n);await c.put('app.js?v=0280',new Response('partial'))}''',prefix+'b')
-  setstate(fail=False);update(p);waiting(p);w=stats(p,'b')
+  setstate(fail=False)
+  with lock:hits.clear()
+  update(p);waiting(p,'b');w=stats(p,'b')
   ck('retry verifies core and reuses 263 images',w['coreNetwork']==40 and w['assetNetwork']==0 and w['reused']==263)
+  with lock: retry_hits=list(hits)
+  print('RETRY_HTTP',len(retry_hits),retry_hits,flush=True)
+  ck('retry does not request precached images over HTTP',not any(urllib.parse.urlsplit(path).path.endswith(('.png','.webp','.svg','.jpg','.jpeg','.gif')) for _,path in retry_hits))
   ck('old controller remains while update waits',p.evaluate('PWA_LAB_VERSION')=='a')
   q=c.new_page();q.goto(url+'?v=lab-b');boot(q,'a');ck('old worker pins new navigation to coherent A',q.evaluate('PWA_LAB_VERSION')=='a')
   ck('old worker serves A script during update',q.evaluate("async()=> (await (await fetch('app.js?v=0280')).text()).includes('PWA_LAB_VERSION=\"a\"')"))
@@ -54,7 +65,7 @@ try:
   c.set_offline(True);p.reload();boot(p,'b');ck('new release offline boot',True)
   ck('offline cached image decodes',p.evaluate('''async()=>{let i=new Image();i.src='assets/hq-baby/animal-base.webp?v=0280';await i.decode();return i.naturalWidth>0}'''))
   ck('wrong-version core fails closed',p.evaluate('''async()=>{try{await fetch('app.js?v=wrong');return false}catch(_){return true}}'''))
-  c.set_offline(False);setstate(version='c');update(p);waiting(p);p.close();time.sleep(1);p=open_controlled(c,'a')
+  c.set_offline(False);setstate(version='c');update(p);waiting(p,'c');p.close();time.sleep(1);p=open_controlled(c,'a')
   ck('rollback content activates as new generation',p.evaluate('PWA_LAB_VERSION')=='a')
   ck('rollback retains only current and prior activated lab caches',p.evaluate('async prefix=>{let k=await caches.keys();return k.includes(prefix+"c")&&k.includes(prefix+"b")&&!k.includes(prefix+"a")&&k.includes("unrelated-cache")}',prefix))
   ck('no app page errors',not errors);b.close()
