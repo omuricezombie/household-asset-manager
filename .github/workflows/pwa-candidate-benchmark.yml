@@ -1,0 +1,39 @@
+name: Candidate.1 matched PWA benchmark
+on:
+  push:
+    branches: [pwa-candidate-benchmark]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build matched snapshots from candidate
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench/legacy" "$RUNNER_TEMP/bench/old79"
+          git archive 12855a3cce59fcdcc275b10d2334fcbbc9c5b61e | tar -x -C "$RUNNER_TEMP/bench/legacy"
+          git archive fb7c423b0e96e3fc98919021ea9b7b836d78d066 | tar -x -C "$RUNNER_TEMP/bench/old79"
+          python -m py_compile pwa/benchmark/compare.py
+          node --check pwa/benchmark/separate.js
+          python pwa/build.py . "$RUNNER_TEMP/bench/shared-a" --legacy79 "$RUNNER_TEMP/bench/old79" --release shared-a
+          python pwa/build.py . "$RUNNER_TEMP/bench/shared-b" --legacy79 "$RUNNER_TEMP/bench/old79" --release shared-b --previous "$RUNNER_TEMP/bench/shared-a"
+          python pwa/build.py . "$RUNNER_TEMP/bench/shared-c" --legacy79 "$RUNNER_TEMP/bench/old79" --release shared-c --previous "$RUNNER_TEMP/bench/shared-b"
+      - name: Install Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Matched native benchmark
+        run: python pwa/benchmark/compare.py "$RUNNER_TEMP/bench"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate1-benchmark
+          path: pwa/benchmark/compare_result.json
