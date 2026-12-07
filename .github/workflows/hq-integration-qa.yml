@@ -367,7 +367,7 @@ jobs:
       - run: python tests/build_teen_standalone.py
       - run: python tests/teen_live_browser_qa.py
       - run: python tests/build_adult_standalone.py
-      - run: python tests/adult_live_browser_qa.py artifacts/household_v0280c1_adult_qa.html
+      - run: python tests/adult_live_browser_qa.py artifacts/household_v0280_adult_qa.html
       - run: python tests/adult_furniture_browser_qa.py
       - run: python tests/adult_four_connect_browser_qa.py
       - run: node tests/qa_books_average.cjs
@@ -383,7 +383,7 @@ jobs:
       - run: python tests/qa_rename_r1.py
       - run: node tests/qa_rename_db_mock.cjs
       - run: python tests/qa_rename_idb.py
-      - run: python tests/build_advance_r1.py artifacts/household_advance_0280c1.html
+      - run: python tests/build_advance_r1.py artifacts/household_advance_0280.html
       - run: python tests/qa_advance_r1.py
       - name: Advance purpose r3 standalone regression
         run: |
@@ -396,7 +396,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adult-v0280c1-qa
+          name: adult-v0280-qa
           path: |
             AI_QA_0253*.json
             AI_QA_0254*.json
@@ -437,7 +437,7 @@ jobs:
             AI_QA_0278*.json
             AI_QA_0279c2*.json
             AI_QA_0279*.json
-            AI_QA_0280c1*.json
+            AI_QA_0280*.json
             artifacts/maintenance_real_idb_result.json
             artifacts/home_yari_320.json
             artifacts/home_yari_390.json
