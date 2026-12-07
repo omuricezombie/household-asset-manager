@@ -18,13 +18,13 @@ def ck(name,ok):
  assert ok,name; checks.append(name);print('PASS',name,flush=True)
 def boot(p,expected):
  p.wait_for_function('window.PWA_LAB_VERSION === '+json.dumps(expected)+' && window.HAM?.DB&&!document.body.classList.contains("app-booting")',timeout=90000)
-def stats(p,ver):return p.evaluate('''async n=>(await (await (await caches.open(n)).match('__pwa_lab_complete__')).json()).stats''',prefix+ver)
+def stats(p,ver):return p.evaluate('''async n=>(await (await (await caches.open(n)).match(new URL('__pwa_lab_complete__',location.origin+'/').href)).json()).stats''',prefix+ver)
 def setstate(**kw):
  with lock:state.update(kw)
 def update(p):p.evaluate('async()=>{const r=await navigator.serviceWorker.ready;await r.update()}')
 def waiting(p,ver):
  try:
-  p.wait_for_function("""async n=>{const r=await navigator.serviceWorker.getRegistration();const k=await caches.keys();if(!k.includes(n)||r.waiting?.state!=='installed')return false;return !!await (await caches.open(n)).match(new URL('__pwa_lab_complete__',location.origin+'/').href)}""",arg=prefix+ver,timeout=30000)
+  return p.wait_for_function("""async n=>{const r=await navigator.serviceWorker.getRegistration();const k=await caches.keys();if(!k.includes(n)||r.waiting?.state!=='installed')return false;const marker=await (await caches.open(n)).match(new URL('__pwa_lab_complete__',location.origin+'/').href);return marker?await marker.json():false}""",arg=prefix+ver,timeout=30000).json_value()['stats']
  except Exception:
   print('WAIT_DIAGNOSTIC',p.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration();let out={active:r.active?.state,waiting:r.waiting?.state,installing:r.installing?.state,keys:{}};for(const n of await caches.keys()){let c=await caches.open(n);out.keys[n]=(await c.keys()).map(x=>x.url)}return out}"""),flush=True)
   with lock:print('SERVER_HITS',hits[-400:],flush=True)
@@ -51,7 +51,7 @@ try:
   p.evaluate('''async n=>{let c=await caches.open(n);await c.put('app.js?v=0280',new Response('partial'))}''',prefix+'b')
   setstate(fail=False)
   with lock:hits.clear()
-  update(p);waiting(p,'b');w=stats(p,'b')
+  update(p);w=waiting(p,'b')
   ck('retry verifies core and reuses 263 images',w['coreNetwork']==40 and w['assetNetwork']==0 and w['reused']==263)
   with lock: retry_hits=list(hits)
   print('RETRY_HTTP',len(retry_hits),retry_hits,flush=True)
