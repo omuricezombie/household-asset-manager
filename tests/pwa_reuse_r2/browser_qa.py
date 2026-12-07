@@ -22,13 +22,18 @@ def stats(p,ver):return p.evaluate('''async n=>(await (await (await caches.open(
 def setstate(**kw):
  with lock:state.update(kw)
 def update(p):p.evaluate('async()=>{const r=await navigator.serviceWorker.ready;await r.update()}')
-def waiting(p,ver):
- try:
-  return p.wait_for_function("""async n=>{const r=await navigator.serviceWorker.getRegistration();const k=await caches.keys();if(!k.includes(n)||r.waiting?.state!=='installed')return false;const marker=await (await caches.open(n)).match(new URL('__pwa_lab_complete__',location.origin+'/').href);return marker?await marker.json():false}""",arg=prefix+ver,timeout=30000).json_value()['stats']
- except Exception:
-  print('WAIT_DIAGNOSTIC',p.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration();let out={active:r.active?.state,waiting:r.waiting?.state,installing:r.installing?.state,keys:{}};for(const n of await caches.keys()){let c=await caches.open(n);out.keys[n]=(await c.keys()).map(x=>x.url)}return out}"""),flush=True)
-  with lock:print('SERVER_HITS',hits[-400:],flush=True)
-  raise
+def poll(p,ver,phase,timeout=90):
+ deadline=time.monotonic()+timeout
+ name=prefix+ver
+ while time.monotonic()<deadline:
+  result=p.evaluate("""async n=>{const r=await navigator.serviceWorker.getRegistration();const k=await caches.keys();let marker=null;if(k.includes(n)){const response=await (await caches.open(n)).match(new URL('__pwa_lab_complete__',location.origin+'/').href);if(response)marker=await response.json()}return {active:r?.active?.state??null,waiting:r?.waiting?.state??null,installing:r?.installing?.state??null,exists:k.includes(n),marker}}""",name)
+  if phase=='waiting' and result['waiting']=='installed' and result['installing'] is None and isinstance(result['marker'],dict) and result['marker'].get('release')==ver:
+   print('WAIT_READY',ver,result['marker']['stats'],flush=True);return result['marker']['stats']
+  if phase=='failed' and result['installing'] is None and result['waiting'] is None and not result['exists']:
+   return result
+  p.wait_for_timeout(100)
+ raise AssertionError(f'{phase} {ver} timed out: {result}')
+def waiting(p,ver):return poll(p,ver,'waiting')
 def open_controlled(c,expected):
  p=c.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.goto(url);boot(p,expected);p.evaluate('navigator.serviceWorker.ready');p.reload();boot(p,expected);p.wait_for_function('!!navigator.serviceWorker.controller',timeout=90000);return p
 try:
@@ -42,9 +47,9 @@ try:
   # Simulate an interrupted, uncommitted installation left in CacheStorage.
   p.evaluate('''async n=>{let c=await caches.open(n);await c.put('app.js?v=0280',new Response('partial'))}''',prefix+'b')
   setstate(version='b',fail=True)
-  # Wait for redundant or failed update, not merely update() resolution.
-  p.evaluate('''async()=>{const r=await navigator.serviceWorker.ready;try{await r.update()}catch(_){};let w=r.installing;if(w)await new Promise(resolve=>{if(w.state==='redundant')return resolve();w.addEventListener('statechange',()=>{if(w.state==='redundant')resolve()})})}''')
-  p.wait_for_function('async n=>!(await caches.keys()).includes(n)',arg=prefix+'b',timeout=90000)
+  # update() resolution is not the installation completion boundary.
+  p.evaluate('async()=>{const r=await navigator.serviceWorker.ready;try{await r.update()}catch(_){}}')
+  poll(p,'b','failed')
   ck('failed core removes incomplete staging only',p.evaluate('async n=>(await caches.keys()).includes(n)',prefix+'a'))
   ck('old tab still runs A after failed update',p.evaluate('PWA_LAB_VERSION')=='a')
   # Retry with an abandoned staging cache again.
