@@ -1,0 +1,27 @@
+name: Isolated PWA r8 safety repair
+on:
+  push:
+    branches: [pwa-safety-lab-r8]
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Native safety assertions
+        run: |
+          node --check tests/pwa_safety_r8/pool.js
+          python -m py_compile tests/pwa_safety_r8/native_qa.py
+          python tests/pwa_safety_r8/native_qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-r8-native-safety-result
+          path: tests/pwa_safety_r8/native_result.json
