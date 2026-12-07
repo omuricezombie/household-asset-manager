@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.79';
+  const APP_VERSION='0.2.80';
   const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
   const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
@@ -61,7 +61,7 @@
   function getAll(name){return reqP(store(name).getAll());}
   function put(name,value,options){
     if(options?.preservePetNames===true&&name==='settings'&&value?.key==='petGameStateV1')return putPetSnapshot(value);
-    return reqP(store(name,'readwrite').put(value));
+    return writeStore(name,s=>s.put(value));
   }
   // Only ordinary pet snapshots use this guard. Restore, reset and explicit naming keep their original paths.
   // A queued or other-tab snapshot can update affection etc., but cannot rename an existing individual.
@@ -80,12 +80,20 @@
     }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
     await done;return row.key;
   }
-  function del(name,key){return reqP(store(name,'readwrite').delete(key));}
-  function clear(name){return reqP(store(name,'readwrite').clear());}
+  // Report success only after commit. Abort queued writes on synchronous IDB exceptions.
+  async function writeTransaction(names,apply){
+    const tx=ensure().transaction(names,'readwrite'),done=txP(tx);done.catch(()=>{});
+    let result;
+    try{result=apply(tx);}catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
+    await done;return result;
+  }
+  async function writeStore(name,apply){const request=await writeTransaction(name,tx=>apply(tx.objectStore(name)));return request.result;}
+  function del(name,key){return writeStore(name,s=>s.delete(key));}
+  function clear(name){return writeStore(name,s=>s.clear());}
   function getAllByIndex(name,indexName,key){return reqP(store(name).index(indexName).getAll(key));}
   function getByIndex(name,indexName,key){return reqP(store(name).index(indexName).get(key));}
 
-  async function bulkPut(name,values){if(!values.length)return;const tx=ensure().transaction(name,'readwrite');const s=tx.objectStore(name);values.forEach(v=>s.put(v));await txP(tx);}
+  async function bulkPut(name,values){if(!values.length)return;await writeTransaction(name,tx=>{const s=tx.objectStore(name);values.forEach(v=>s.put(v));});}
   async function atomicChanges(puts,deletes={},advanceGuard=null,expectedStores=null){
     const names=[...new Set([...Object.keys(puts),...Object.keys(deletes),...Object.keys(expectedStores||{})])];
     if(!names.length)return;
@@ -171,7 +179,7 @@
     }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
     await done;
   }
-  async function bulkDelete(name,keys){if(!keys.length)return;const tx=ensure().transaction(name,'readwrite');const s=tx.objectStore(name);keys.forEach(k=>s.delete(k));await txP(tx);}
+  async function bulkDelete(name,keys){if(!keys.length)return;await writeTransaction(name,tx=>{const s=tx.objectStore(name);keys.forEach(k=>s.delete(k));});}
 
   const ADVANCE_METHODS=['cash','bank_transfer','dbarai','id','dcard','other'];
   const advanceCardMethod=method=>['dbarai','id','dcard'].includes(method);
@@ -265,7 +273,11 @@
 
   async function touchMeta(){const m=await get('meta','app')||{key:'app',createdAt:now()};m.schemaVersion=SCHEMA_VERSION;m.appVersion=APP_VERSION;m.updatedAt=now();await put('meta',m);}
 
-  async function readAllStores(){const out={};for(const s of STORES)out[s]=await getAll(s);return out;}
+  async function readAllStores(){
+    const tx=ensure().transaction(STORES,'readonly'),done=txP(tx);done.catch(()=>{});
+    const rows=await Promise.all(STORES.map(name=>reqP(tx.objectStore(name).getAll())));await done;
+    return Object.fromEntries(STORES.map((name,i)=>[name,rows[i]]));
+  }
   // Separate reference-only setting. Serialize read/modify/write in one IDB transaction.
   async function updateYarikuri(mutator){
     const tx=ensure().transaction('settings','readwrite'),done=txP(tx),s=tx.objectStore('settings');done.catch(()=>{});
@@ -325,6 +337,20 @@
     for(const s of STORES) if(Number(p.counts?.[s])!==p.stores[s].length) throw new Error(`${s} の件数が一致しません。`);
     const hash=await sha256Text(stableStringify(p.stores));
     if(hash!==p.integrity?.dataHash) throw new Error('バックアップの整合性確認に失敗しました。');
+    // All keys emitted by supported app versions are nonempty strings (or pairs of them).
+    // A duplicate primary key would otherwise silently overwrite a row during restore.
+    const paths={meta:['key'],settings:['key'],accounts:['id'],assetSnapshots:['month','accountId'],transactions:['id'],cardImports:['id'],paymentPlans:['id'],pointAccounts:['id'],pointSnapshots:['month','pointAccountId'],categoryRules:['id'],monthStatus:['month']};
+    for(const name of STORES){
+      const seen=new Set();
+      for(const row of p.stores[name]){
+        if(!row||typeof row!=='object'||Array.isArray(row))throw new Error(`${name} のレコード形式が不正です。`);
+        const parts=paths[name].map(k=>Object.hasOwn(row,k)?row[k]:undefined);
+        if(parts.some(k=>typeof k!=='string'||!k.length))throw new Error(`${name} の主キーが不正です。`);
+        const key=JSON.stringify(parts);
+        if(seen.has(key))throw new Error(`${name} の主キーが重複しています。`);
+        seen.add(key);
+      }
+    }
     const externalRows=p.stores.settings.filter(row=>row?.key===EXTERNAL_REFERENCE_KEY);
     if(externalRows.length>1)throw new Error('参考資料設定が重複しています。');
     if(externalRows.length)validateExternalReference(externalRows[0].value);
@@ -345,9 +371,9 @@
     return true;
   }
   async function replaceAllStores(storesData){
-    const tx=ensure().transaction(STORES,'readwrite');
-    for(const name of STORES){const s=tx.objectStore(name);s.clear();for(const row of storesData[name])s.put(row);}
-    await txP(tx);
+    await writeTransaction(STORES,tx=>{
+      for(const name of STORES){const s=tx.objectStore(name);s.clear();for(const row of storesData[name])s.put(row);}
+    });
   }
   async function restoreBackup(payload){
     await validateBackup(payload);
