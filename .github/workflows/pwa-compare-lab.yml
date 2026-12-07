@@ -1,0 +1,27 @@
+name: Isolated PWA matched cache comparison
+on:
+  push:
+    branches: [pwa-compare-lab-r6]
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate isolated variants
+        run: |
+          python tests/pwa_pool_r5/build_pool.py . "$RUNNER_TEMP/pwa-compare"
+          python -m py_compile tests/pwa_compare_r6/*.py
+      - name: Native matched comparison
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/pwa_compare_r6/compare.py "$RUNNER_TEMP/pwa-compare"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-compare-result
+          path: tests/pwa_compare_r6/compare_result.json
