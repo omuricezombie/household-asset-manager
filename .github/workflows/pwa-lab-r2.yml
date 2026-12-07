@@ -1,0 +1,33 @@
+name: Isolated PWA reuse r2 native QA
+on:
+  push:
+    branches: ['pwa-reuse-lab-r2']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate and verify release manifest
+        run: |
+          python tests/pwa_reuse_r2/build_manifest.py .
+          echo '9aac948d46569d076b432c9ac6795ff0e0161cb2300d3a3e2e2f210f11d60482  tests/pwa_reuse_r2/manifest.json' | sha256sum -c -
+          python tests/pwa_reuse_r2/build_lab.py . "$RUNNER_TEMP/pwa-lab"
+          node tests/pwa_reuse_r2/lifecycle_qa.cjs
+      - name: Native Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/pwa_reuse_r2/browser_qa.py "$RUNNER_TEMP/pwa-lab"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-pwa-r2-result
+          path: tests/pwa_reuse_r2/browser_result.json
