@@ -1,0 +1,31 @@
+name: Isolated PWA direct skip migration QA
+on:
+  push:
+    branches: ['pwa-skip-lab-r4']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate isolated skip variants
+        run: |
+          python tests/pwa_skip_r4/build_skip.py . "$RUNNER_TEMP/pwa-skip"
+          node --check "$RUNNER_TEMP/pwa-skip/skip/service-worker.js"
+      - name: Native Chromium direct migration QA
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/pwa_skip_r4/skip_qa.py "$RUNNER_TEMP/pwa-skip"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-pwa-skip-result
+          path: tests/pwa_skip_r4/skip_result.json
