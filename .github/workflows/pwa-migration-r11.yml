@@ -1,0 +1,32 @@
+name: Isolated PWA r11 migration gate
+on:
+  push:
+    branches: [pwa-migration-gate-r11]
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate direct migration variants
+        run: |
+          git archive fb7c423b0e96e3fc98919021ea9b7b836d78d066 | tar -x -C "$(mkdir -p "$RUNNER_TEMP/stable79"; echo "$RUNNER_TEMP/stable79")"
+          node --check tests/pwa_migration_r11/pool.js
+          python -m py_compile tests/pwa_migration_r11/*.py
+          python tests/pwa_migration_r11/build.py . "$RUNNER_TEMP/r11" "$RUNNER_TEMP/stable79"
+      - name: Install Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Native migration and rollback
+        run: python tests/pwa_migration_r11/qa.py "$RUNNER_TEMP/r11"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-r11-migration-result
+          path: tests/pwa_migration_r11/migration_result.json
