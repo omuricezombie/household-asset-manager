@@ -1,7 +1,7 @@
 """Static exact URL audit of generated runtime. Deliberately separates literal and expanded dynamic references."""
 import pathlib,sys,json,re,hashlib
 from urllib.parse import urlsplit
-root=pathlib.Path(sys.argv[1]);d=root/'v0.2.81-candidate.2';m=json.loads((d/'pwa-release-manifest.json').read_text())['manifest']
+root=pathlib.Path(sys.argv[1]);d=root/'v0.2.81-candidate.3';m=json.loads((d/'pwa-release-manifest.json').read_text())['manifest']
 norm=lambda u:u.removeprefix('./')
 entries={norm(x['url']):x for x in m['core']+m['assets']};paths={u.split('?')[0] for u in entries}
 checks=[];missing=[];unresolved=[];literal=set();dynamic=set()

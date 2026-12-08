@@ -2,7 +2,7 @@
 import hashlib,json,pathlib,threading,http.server,time,os
 from playwright.sync_api import sync_playwright
 src=(pathlib.Path(__file__).resolve().parent/'pool.js').read_text()
-assert hashlib.sha1(b'blob '+str(len(src.encode())).encode()+b'\0'+src.encode()).hexdigest()=='f1191e651b2d9947b584aaf7d47c52ea20fea955'
+assert hashlib.sha1(b'blob '+str(len(src.encode())).encode()+b'\0'+src.encode()).hexdigest()=='dfbcd28c188e992cbef0cc2bf9fb7a83ee7e1f88'
 shell=b'<!doctype html><title>synthetic lab</title><p>shell</p>'
 state={'release':'a','body':'A','fault':False,'nonce':0}
 def entry(url,b):return {'url':url,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest()}

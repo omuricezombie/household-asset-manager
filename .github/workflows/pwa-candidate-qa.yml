@@ -24,9 +24,14 @@ jobs:
           git archive 12855a3cce59fcdcc275b10d2334fcbbc9c5b61e | tar -x -C "$RUNNER_TEMP/ham-preview/old80"
           python -m py_compile pwa/*.py
           node --check pwa/pool.js
-          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2" --legacy79 "$RUNNER_TEMP/ham-preview/old79"
-          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2-qa-next" --legacy79 "$RUNNER_TEMP/ham-preview/old79" --release v0.2.81-candidate.2-qa-next --previous "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2"
-          node --check "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2/service-worker.js"
+          mkdir -p "$RUNNER_TEMP/ham-preview/source-c2"
+          git archive d89803cb8c29de48a4970af1404baccf4ef5497a | tar -x -C "$RUNNER_TEMP/ham-preview/source-c2"
+          python "$RUNNER_TEMP/ham-preview/source-c2/pwa/build.py" "$RUNNER_TEMP/ham-preview/source-c2" "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2" --legacy79 "$RUNNER_TEMP/ham-preview/old79"
+          echo "f4ee76c72001872e64210b7a44e6a0608bf294df7caa246821e7626ffac46023  $RUNNER_TEMP/ham-preview/v0.2.81-candidate.2/pwa-release-manifest.json" | sha256sum -c -
+          echo "b2911139ee175b4139fe3622d526c5d35faf667a885d0bad163e76edf8e94574  $RUNNER_TEMP/ham-preview/v0.2.81-candidate.2/service-worker.js" | sha256sum -c -
+          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.3" --legacy79 "$RUNNER_TEMP/ham-preview/old79" --previous "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.2"
+          python pwa/build.py . "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.3-qa-next" --legacy79 "$RUNNER_TEMP/ham-preview/old79" --release v0.2.81-candidate.3-qa-next --previous "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.3"
+          node --check "$RUNNER_TEMP/ham-preview/v0.2.81-candidate.3/service-worker.js"
       - name: Audit generated references
         run: python pwa/audit.py "$RUNNER_TEMP/ham-preview"
       - name: Install Chromium
@@ -35,15 +40,17 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Native safety regression
         run: python pwa/native_qa.py
+      - name: Same-generation native rollback reentry
+        run: python pwa/reentry_qa.py
       - name: Actual candidate migration and all assets
         run: python pwa/qa.py "$RUNNER_TEMP/ham-preview"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pwa-candidate-2-results
+          name: pwa-candidate-3-results
           path: pwa/*_result.json
       - uses: actions/upload-artifact@v4
         with:
-          name: household-v0281-candidate2-site
-          path: ${{ runner.temp }}/ham-preview/v0.2.81-candidate.2/
+          name: household-v0281-candidate3-site
+          path: ${{ runner.temp }}/ham-preview/v0.2.81-candidate.3/
           include-hidden-files: true

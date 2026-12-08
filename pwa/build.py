@@ -5,7 +5,7 @@ import argparse,base64,hashlib,json,pathlib,re,shutil
 p=argparse.ArgumentParser()
 p.add_argument('root',type=pathlib.Path);p.add_argument('out',type=pathlib.Path)
 p.add_argument('--legacy79',type=pathlib.Path,required=True)
-p.add_argument('--version',default='0.2.81-candidate.2');p.add_argument('--release',default='v0.2.81-candidate.2')
+p.add_argument('--version',default='0.2.81-candidate.3');p.add_argument('--release',default='v0.2.81-candidate.3')
 p.add_argument('--url-version',default='0281');p.add_argument('--previous',type=pathlib.Path)
 a=p.parse_args();root=a.root.resolve();out=a.out.resolve();here=pathlib.Path(__file__).resolve().parent
 assert re.fullmatch(r'[A-Za-z0-9._-]{1,80}',a.release) and re.fullmatch(r'\d+',a.url_version)
@@ -67,7 +67,7 @@ manifest=next(x for x in m['core'] if rel(x['url'])=='manifest.webmanifest')
 write('manifest.webmanifest',(out/safe(manifest['source'])).read_bytes())
 write('index.html',(here/'gate.html').read_text().replace('/*__LEGACY__*/',json.dumps(fallbacks,separators=(',',':'))).encode())
 worker=(here/'pool.js').read_bytes()
-assert hashlib.sha1(b'blob '+str(len(worker)).encode()+b'\0'+worker).hexdigest()=='f1191e651b2d9947b584aaf7d47c52ea20fea955'
+assert hashlib.sha1(b'blob '+str(len(worker)).encode()+b'\0'+worker).hexdigest()=='dfbcd28c188e992cbef0cc2bf9fb7a83ee7e1f88'
 write('service-worker.js',('const LEGACY_CACHES='+json.dumps([f['cache'] for f in reversed(fallbacks)])+';\nconst RELEASE='+json.dumps(a.release)+';\nconst MANIFEST='+json.dumps(m,separators=(',',':'))+';\n').encode()+worker)
 write('pwa-release-manifest.json',json.dumps({'release':a.release,'appVersion':a.version,'urlVersion':a.url_version,'manifest':m},indent=2).encode())
 write('.nojekyll',b'')

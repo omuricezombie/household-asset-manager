@@ -74,8 +74,25 @@ async function recoverStale(s){
  if(self.registration.waiting||self.registration.active!==originalActive||originalActive&&originalActive.state!=='activated')throw Error('registration changed during recovery');
  return abortPending(s);
 }
+// A legacy rollback can leave the last pool generation in the ledger while
+// the actual active worker is legacy. Exact active-generation re-entry is
+// non-destructive: never rotate, retire, prune, or abort a reserved generation.
+async function reuseActive(s){
+ if(s.pending||s.active?.release!==RELEASE||s.active.identity!==await identity()||JSON.stringify(s.active.objects)!==JSON.stringify(ownObjects))throw Error('immutable generation already reserved');
+ const c=await caches.open(target),p=await caches.open(poolName);
+ const stats=await fill(c,p,null,true);
+ for(const [u,a] of core)if(await checked(await c.match(u),a)===null)throw Error('reentry core verification '+u);
+ for(const a of new Map([...assets.values()].map(a=>[key(a),a])).values())if(await checked(await p.match(key(a)),a)===null)throw Error('reentry object verification '+a.url);
+ if(!await markerValid(c))await c.put(complete,new Response(markerBody(stats)));
+ if(!await markerValid(c))throw Error('reentry marker verification');
+ return c;
+}
 async function install(){return locked(async()=>{
  let s=await readLedger(true);
+ if(s.active?.release===RELEASE){
+  if(self.registration.waiting)throw Error('waiting generation protected');
+  await reuseActive(s);return;
+ }
  if(s.pending)s=await recoverStale(s);
  if(records(s).some(r=>r.release===RELEASE))throw Error('immutable generation already reserved');
  s=await collectRetired(s);
@@ -84,6 +101,11 @@ async function install(){return locked(async()=>{
  catch(e){try{await abortPending(s);}catch(cleanup){console.warn('pool cleanup deferred',String(cleanup));}throw e;}
  });}
 async function finalizeOwn(s){
+ if(s.active?.release===RELEASE){
+  const c=await reuseActive(s);
+  await c.put(activated,new Response(String(Date.now())));
+  return; // ledger already committed; leave legacy and prior caches untouched
+ }
  if(s.pending?.release!==RELEASE||s.pending.phase!=='ready'||s.pending.identity!==await identity())throw Error('unverified pending generation');
  const c=await caches.open(target),p=await caches.open(poolName);const stats=await fill(c,p,null,true);
  if(!await markerValid(c))await c.put(complete,new Response(markerBody(stats)));
