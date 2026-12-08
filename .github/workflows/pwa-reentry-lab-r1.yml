@@ -1,0 +1,30 @@
+name: PWA independent re-entry r1
+on:
+  push:
+    branches: [pwa-reentry-lab-r1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Verify and test exact worker
+        run: |
+          node --check pwa/reentry_lab/pool-reentry-r1.js
+          python -m py_compile pwa/reentry_lab/native_reentry.py
+          python pwa/reentry_lab/native_reentry.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-reentry-native-r1
+          path: pwa/reentry_lab/reentry_native_result.json
