@@ -6,7 +6,7 @@ def ck(n,v):
  assert v,n
  checks.append(n)
 # These exact build/QA inputs are independently checked by pwa-candidate-qa.yml; they are never served as source runtime.
-PWA_BUILD_INPUTS={'pwa/README.md','pwa/audit.py','pwa/build.py','pwa/gate.html','pwa/native_qa.py','pwa/pool.js','pwa/qa.py'}
+PWA_BUILD_INPUTS={'pwa/README.md','pwa/audit.py','pwa/build.py','pwa/gate.html','pwa/native_qa.py','pwa/pool.js','pwa/qa.py','pwa/reentry_qa.py'}
 def runtime(n):return n not in PWA_BUILD_INPUTS and not n.startswith(('tests/','.github/','artifacts/','AI_QA_','.git/')) and n not in ('.gitignore','hq-integration-qa.html','qa_analysis.json','qa_db_mock.json') and not n.startswith(('README','RELEASE_'))
 def sha(b):return hashlib.sha256(b).hexdigest()
 if local:
