@@ -19,6 +19,6 @@ def inline(m):
  if n=='db.js':
   # Standalone fixture deliberately replaces real IndexedDB I/O; use only the in-memory stores.
   a=s.index('  async function readAllStores(){');b=s.index('  // Separate reference-only setting.',a);s=s[:a]+"  async function readAllStores(){return clone(mem); }\n"+s[b:]
-  a=s.index('  async function replaceAllStores(storesData){');b=s.index('  async function restoreBackup(',a);s=s[:a]+"  async function replaceAllStores(storesData){const next=clone(storesData);for(const name of STORES)mem[name]=next[name];}\n"+s[b:]
+  a=s.index('  async function replaceAllStores(');b=s.index('  async function restoreBackup(',a);s=s[:a]+"  async function replaceAllStores(storesData){const next=clone(storesData);for(const name of STORES)mem[name]=next[name];}\n"+s[b:]
  return '<script>'+s.replace('</script','<\\/script')+'</script>'
 html=re.sub(r'<script src="([^\"]+)"\s*></script>',inline,html);out.write_text(html);print(out,out.stat().st_size)

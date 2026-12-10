@@ -1,7 +1,7 @@
 name: Teen integration and existing baby / HQ regression QA
 on:
   push:
-    branches: ['candidate', 'main']
+    branches: ['candidate', 'main', 'candidate-r5-integration']
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Fetch pinned QA commits when absent
+        run: |
+          for commit in 8727b3444d364315f909294c3d16e5f72bea29a7 cd772b2d4c5f377256e1034bf3dcabd3904c5d9e; do
+            git cat-file -e "$commit^{commit}" 2>/dev/null || git fetch --no-tags origin "$commit"
+          done
       - name: Historical stable provenance (unchanged assertions)
         run: |
           git worktree add --detach "$RUNNER_TEMP/ham-stable" e0907a4502d78375610df88d8c66626a772876f8
@@ -284,7 +289,15 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0279-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0278-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0279_room_static.json "$GITHUB_WORKSPACE/"
-      - run: python tests/pet_room_static_qa.py
+      - name: Historical v0.2.80 stable provenance (unchanged assertions)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ham-v0280-stable"
+          git archive 12855a3cce59fcdcc275b10d2334fcbbc9c5b61e | tar -x -C "$RUNNER_TEMP/ham-v0280-stable"
+          cd "$RUNNER_TEMP/ham-v0280-stable"
+          QA_STABLE_DIR="$RUNNER_TEMP/ham-v0279-stable" python tests/pet_room_static_qa.py
+          cp AI_QA_0280_room_static.json "$GITHUB_WORKSPACE/"
+      - run: python tests/r5_integration_provenance.py
+      - run: node tests/r5_integration_cache_qa.cjs .
       - run: node tests/maintenance_db_mock.cjs
       - run: node tests/maintenance_merchant_qa.cjs
       - run: node tests/dcard_pending_parser_qa.cjs
