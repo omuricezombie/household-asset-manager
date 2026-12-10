@@ -32,12 +32,19 @@
   <main id="appMain">
     <section class="screen active" data-screen="home">
       <div id="homeAlerts"></div>
+      <div class="card">
+        <div class="section-title-row"><h2>今月</h2><button class="text-btn" data-go="history">詳細</button></div>
+        <div id="homeMonthlySummary" class="metric-grid"></div>
+        <p id="homeBalanceNote" class="finance-note"></p><p id="pendingHomeNote" class="muted hidden"></p><div id="pendingMonthlyHome" aria-live="polite"></div><div id="homeGoalCompare" class="hidden" aria-live="polite"></div>
+      </div>
+
 <div class="card hidden" id="yariCard" aria-label="仮やりくり速報">
  <div class="section-title-row"><h2>やりくり速報</h2><span class="badge" id="yariSource">カード仮＋現金</span></div>
  <p class="muted yari-intro">dカードの仮記録と登録済みの現金の自分負担支出（臨時支出を除く）を集計します。仮記録の分類確認・修正は不要です。</p>
  <div class="metric-grid yari-metrics" id="yariMetrics"></div>
  <div id="yariFocus" class="yari-focus"><strong id="yariFocusTitle">今月の注目費目</strong><div id="yariBreakdown"></div><p class="muted yari-focus-note">日々の買い物で意識しやすい費目だけ表示。未分類などは上の合計に含みます。</p></div>
  <p id="yariCoverage" class="muted"></p>
+ <details id="yariEntryDetails" class="home-entry-details"><summary>仮入力・途中CSVの取込</summary>
  <div class="button-grid two" id="yariActions"><button type="button" id="yariPendingOpen" aria-controls="pendingCsvBox" aria-expanded="false">途中CSVを取込</button><button type="button" id="yariManual">金額だけ入力</button></div>
         <section id="pendingCsvBox" class="yari-panel hidden" aria-label="途中CSV取込">
           <div class="section-title-row"><strong>途中CSV（請求未確定）</strong><button type="button" id="pendingClose" class="text-btn">閉じる</button></div>
@@ -49,16 +56,12 @@
           <div id="pendingStored"></div>
         </section>
  <form id="yariManualPanel" class="yari-panel hidden"><div class="section-title-row"><strong>dカード利用額だけ入力</strong><button type="button" id="yariManualClose" class="text-btn">閉じる</button></div><label>金額（円）<input id="yariAmount" type="number" inputmode="numeric" min="1" max="99999999" step="1" placeholder="例：500" required></label><label>仮分類（任意）<select id="yariCategory"></select></label><button type="submit" class="primary sticky-action">仮保存</button></form>
+ </details>
  <div class="yari-status" role="status" id="yariStatus"></div><button type="button" id="yariUndo" class="text-btn hidden">直前の仮記録を取り消す</button>
  <details id="yariDetails" class="hidden"><summary>仮記録・取り消し</summary><div id="yariRecent"></div></details>
  <p class="muted yari-foot">途中CSVには未反映・未調整の利用額が含まれる場合があります。仮記録は正式な収支・資産・月末確認・育成に反映しません。現金の自分負担支出は正式入力から自動反映するため再入力不要です。</p>
 </div>
 
-      <div class="card">
-        <div class="section-title-row"><h2>今月</h2><button class="text-btn" data-go="history">詳細</button></div>
-        <div id="homeMonthlySummary" class="metric-grid"></div>
-        <p id="homeBalanceNote" class="finance-note"></p><p id="pendingHomeNote" class="muted hidden"></p><div id="pendingMonthlyHome" aria-live="polite"></div><div id="homeGoalCompare" class="hidden" aria-live="polite"></div>
-      </div>
       <div class="card" id="homeBankDeltaCard"><h2>銀行預金の前月比</h2><div id="homeBankDelta"></div><p class="muted">銀行残高の増減には資金移動も含まれます。実質貯蓄額そのものではありません。DC・株式・財布現金は対象外です。</p></div>
       <div class="card">
         <h2>支出内訳</h2>
@@ -93,12 +96,12 @@
         <h2>次の支払</h2>
         <div id="homePayments"></div>
       </div>
-      <div class="quick-actions">
+      <div class="card home-quick-card"><h2>よく使う操作</h2><div class="quick-actions">
         <button class="primary" data-quick="cash">＋ 現金支出</button>
         <button data-quick="income">＋ 収入</button>
         <button data-go="input" data-subview="csv">確定CSV</button>
         <button data-go="monthend">月末更新</button>
-      </div>
+      </div></div>
     </section>
 
     <section class="screen" data-screen="input">
@@ -181,7 +184,7 @@
 
       <div id="input-csv" class="card input-panel">
         <div class="section-title-row"><h2>dカードCSV</h2></div>
-        <p class="muted">請求確定後のCSV専用です。途中CSVはホームのやりくり速報から取り込んでください。CSVは端末内で解析し、外部へ送信しません。</p>
+        <p class="muted">請求確定後のCSV専用です。途中CSVはホームのやりくり速報「仮入力・途中CSVの取込」から取り込んでください。CSVは端末内で解析し、外部へ送信しません。</p>
         <h3>確定CSV（正式登録）</h3>
         <input id="dcardFile" type="file" accept=".csv,text/csv" aria-label="確定CSV">
         <div id="csvDraftNotice" class="csv-draft-notice hidden" role="status" aria-live="polite"></div>

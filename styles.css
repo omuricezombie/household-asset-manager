@@ -409,3 +409,5 @@ html.analysis-swipe-restoring{overflow-anchor:none}
 #spendingReference .purpose-group .yoy-delta{font-size:12px}
 #spendingReference .purpose-group .yoy-values strong{font-size:15px}
 #spendingReference #extOutput .ext-meta{font-size:12px}
+
+.home-entry-details{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.home-entry-details:has(#yariActions.hidden){display:none}.home-entry-details summary{cursor:pointer;min-height:44px;display:list-item;align-content:center;font-weight:600}.home-quick-card .quick-actions{margin:8px 0 0}
