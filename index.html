@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111827">
   <title>家計・資産管理</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0280">
+  <link rel="stylesheet" href="styles.css?v=0282c1">
   <link rel="stylesheet" href="pet-game.css?v=0280">
   <link rel="stylesheet" href="pet-hq.css?v=0280">
   <link rel="stylesheet" href="pet-brush.css?v=0280">
@@ -16,12 +16,13 @@
   <link rel="stylesheet" href="pet-adult-animal.css?v=0280">
   <link rel="stylesheet" href="pet-adult-four.css?v=0280">
   <link rel="stylesheet" href="pet-room.css?v=0280">
+<link rel="stylesheet" href="transfer.css?v=0282c1">
 </head>
 <body class="app-booting">
   <header class="app-header">
     <div>
       <h1>家計・資産管理</h1>
-      <p class="sub">v0.2.80</p>
+      <p class="sub">v0.2.82-candidate.1</p>
     </div>
     <label class="month-picker">対象月
       <input id="globalMonth" type="month">
@@ -73,7 +74,7 @@
           <button type="button" data-breakdown-mode="compact" class="active" aria-pressed="true">コンパクト</button>
           <button type="button" data-breakdown-mode="dialog" aria-pressed="false">ポップアップ</button>
         </div>
-        <div id="homeAssetSummary" class="metric-grid"></div>
+        <div id="homeAssetSummary" class="metric-grid"></div><button type="button" class="transfer-entry" data-go="transfer"><strong>お金の移動</strong><small>口座・財布間の振替予定・履歴</small></button>
         <section id="assetBreakdownInline" class="asset-breakdown-inline hidden" aria-live="polite">
           <div class="section-title-row">
             <div><strong id="assetBreakdownInlineTitle"></strong> <span id="assetBreakdownInlineMonth" class="muted"></span></div>
@@ -104,7 +105,19 @@
       </div></div>
     </section>
 
-    <section class="screen" data-screen="input">
+    <section class="screen transfer-screen" data-screen="transfer" id="transferScreen">
+  <div class="card"><div class="section-title-row"><h2 id="trHeading">お金の移動</h2><button type="button" id="trBack">戻る</button></div><p>自分の銀行・財布などの間のお金の移動を登録します。予定日に自動で完了扱いになります。<strong>収入や支出にはなりません。</strong></p><p class="muted">確認操作は不要です。実際に銀行へ送金する機能ではありません。月末更新は今までどおり実残高を入力します。</p><details><summary>どんなお金を記録する？</summary><p><strong>記録すると便利：</strong>自分の銀行間の送金・定額自動入金、証券口座から銀行への出金など、出金から着金まで時間がかかるお金。特に月末をまたぐ場合に役立ちます。</p><p><strong>記録は任意：</strong>すぐに完了した銀行間振替・ATMでの現金引き出し。月末に実残高を確認できれば省略できます。</p><p><strong>ここでは記録しない：</strong>給与・配当・買い物・家賃・カード代金の引落し。通常の収支・支払管理で扱います。</p></details></div>
+  <div class="card"><h2 id="trListHeading">移動予定</h2><p id="trOverview" class="muted" aria-live="polite"></p><div id="trPending"></div><p id="trNotice" role="status"></p><p id="trError" role="alert"></p><button id="trReload" type="button" hidden>履歴を開き直す</button></div>
+  <button type="button" id="trNew" class="primary" disabled>＋ 移動予定を登録</button>
+  <div class="card" id="trFormPanel" hidden><h2 id="trFormTitle">移動を記録</h2><p class="muted">予定日になると自動で移動完了扱いになります。遅延や返戻があった場合だけ修正してください。</p><button type="button" id="trReuse">前回と同じ移動を入力</button><form id="trForm"><label>どこから<select id="trFrom" required></select></label><label>どこへ<select id="trTo" required></select></label><label id="trCashConfirmWrap" hidden><input type="checkbox" id="trCashConfirm">証券・その他口座は、評価額や他口座との重複を含まない独立した現金残高です</label><label>移動金額（円）<input type="number" min="1" step="1" required inputmode="numeric" id="trAmount"></label><label><span id="trDateLabel">移動予定日</span><input type="date" required id="trSent"></label><details id="trMemoDetails"><summary>メモ（任意）</summary><input id="trMemo" maxlength="80" aria-label="メモ"></details><p class="muted">手数料は支出として別に記録します。口座残高は自動変更しません。</p><p id="trFormError" role="alert"></p><div class="button-grid two"><button type="submit" class="primary" id="trSubmit">記録する</button><button type="button" id="trFormCancel">閉じる</button></div></form></div>
+  <div class="card" id="trEventPanel" hidden><h2 id="trEventTitle">着金・返戻を記録</h2><p id="trEventRoute"></p><form id="trEventForm"><label>種類<select id="trEventType"><option value="receipt">着金</option><option value="return">返戻（移動元へ戻った）</option></select></label><label>実績日<input type="date" required id="trEventDate"></label><label>金額（円）<input type="number" inputmode="numeric" min="1" step="1" required id="trEventAmount"></label><p id="trEventError" role="alert"></p><div class="button-grid two"><button type="submit" class="primary" id="trEventSubmit">記録する</button><button type="button" id="trEventCancel">閉じる</button></div></form></div>
+  <div class="card" id="trExceptionPanel" hidden><h2>実績を修正</h2><p id="trExceptionRoute"></p><form id="trExceptionForm"><label>実際の着金額（円）<input id="trActualReceived" type="number" min="0" step="1" required inputmode="numeric"></label><label>返戻額（円）<input id="trActualReturned" type="number" min="0" step="1" required inputmode="numeric"></label><label>実績日<input id="trActualDate" type="date" required></label><p class="muted">残りは未処理として修正画面に残ります。遅延で全額未着金なら予定日を変更するだけでも構いません。</p><p id="trExceptionError" role="alert"></p><div class="button-grid two"><button type="submit" id="trExceptionSubmit" class="primary">修正を保存</button><button type="button" id="trExceptionCancel">閉じる</button></div></form></div>
+  <div class="card"><details id="trHistoryPanel"><summary>最近の移動 <span id="trCount"></span></summary><div id="trHistory"></div></details></div>
+  <button type="button" id="trRepairLink" data-go="transfer" data-transfer-mode="repair">移動予定・履歴の修正</button>
+  <div class="card"><details id="trMonthPanel"><summary>月末の確認</summary><p>普段の月末更新で入力した残高を利用します。この画面で再入力する必要はありません。</p><label>確認する月<input type="month" id="trMonth"></label><p id="trMonthPending"></p><div id="trMonthRows"></div><div id="trAssets"></div><p id="trWalletReview"></p><p class="muted">移動の記録は総資産に加えません。実残高は月末更新で入力します。</p><p>収入・支出への影響：0円</p></details></div>
+</section>
+
+<section class="screen" data-screen="input">
       <div class="card" id="inputMenuV1">
         <h2>家計入力</h2>
         <div class="input-group"><h3>日々の支出</h3>
@@ -296,6 +309,7 @@
     </section>
 
     <section class="screen" data-screen="correction">
+      <div class="card"><button type="button" class="transfer-entry" data-go="transfer" data-transfer-mode="repair"><strong>お金の移動の修正</strong><small>予定日・金額・取消・返戻など</small></button></div>
       <div class="card" id="repairTop"><h2>取引修正</h2><p class="muted">上の対象月を選択してください。取引を探すか、直したい内容から選べます。</p><h3 id="repairTitle">修正したい内容を選ぶ</h3><button type="button" id="repairBack" hidden>‹ 一覧へ戻る</button><div id="repairMenu" class="repair-menu"><button type="button" data-repair-mode="search"><strong>取引を探して修正 ›</strong><small>店名・日付・金額から探す</small></button><button type="button" data-repair-mode="category"><strong>カテゴリ・食事区分 ›</strong><small>未分類、食費、朝・昼・夜、店名など</small></button><button type="button" data-repair-mode="advance"><strong>立替・他人負担 ›</strong><small>立替への変更・解除、自分の負担額</small></button><button type="button" data-repair-mode="manual"><strong>金額・日付・支払方法 ›</strong><small>手入力した支出の修正・削除</small></button><button type="button" data-repair-mode="legacy">従来の個別修正メニュー ›</button></div><div id="repairSearch" hidden><label>検索<input id="repairQuery" type="search" placeholder="店名・金額・日付・費目"></label><label>絞り込み<select id="repairFilter"><option value="all">すべて</option><option value="unclassified">未分類</option><option value="advance">立替</option><option value="cash">現金</option><option value="card">取込カード</option><option value="manual">手入力</option></select></label><p id="repairCount" class="muted"></p><div id="repairResults"></div></div><p id="repairNotice" class="muted" role="status"></p></div>
       <div class="card"><details id="mealCorrectionDetails"><summary>食費の食事区分を修正</summary><p class="muted" id="mealCorrectionCount"></p><p class="muted">手入力・取込済みCSVの自己負担分を表示します。金額と費目は変更しません。月末確認済みの場合は再確認が必要になることがあります。</p><label class="checkbox-row"><input type="checkbox" id="mealCorrectionAll"> 分類済みの食費も表示</label><div id="mealCorrectionRows"></div></details></div>
       <div class="card"><details id="advanceHistoryDetails"><summary>全額立替の目的・メモを修正</summary><p class="muted">返金済み・CSV照合済みも変更できます。立替の目的・店名・メモは履歴用です。自己負担の費目・金額・返金履歴・月末確認・報酬には影響しません。</p><div id="advanceHistoryRows"></div></details></div>
@@ -421,7 +435,7 @@
         <h2>バックアップ</h2>
         <button id="backupExport" class="primary">JSONバックアップを保存</button>
         <label class="file-label">JSONバックアップを復元<input id="backupImport" type="file" accept="application/json,.json"></label>
-        <div id="storageInfo" class="muted"></div>
+        <section id="transferRestorePanel" hidden aria-label="復元内容の確認"><p id="transferRestoreWarning" role="alert"></p><p>現在のデータをバックアップの内容で置き換えます。</p><button id="transferRestoreBackup" type="button">現在のJSONバックアップを保存</button><label class="checkbox-row"><input type="checkbox" id="transferRestoreConsent">置き換え・履歴消失の可能性を確認しました</label><button id="transferRestoreCommit" type="button" class="primary" disabled>復元する</button><button id="transferRestoreCancel" type="button">取消</button><p id="transferRestoreStatus" role="status"></p></section><div id="storageInfo" class="muted"></div>
       </div>
       <div class="card">
         <h2>dカードCSV取込履歴</h2>
@@ -608,7 +622,7 @@
   <div id="toast" role="status" aria-live="polite"></div>
 
     <script src="external-reference-model.js?v=0280"></script>
-  <script src="db.js?v=0280"></script>
+  <script src="db.js?v=0282c1"></script>
   <script src="dcard-import.js?v=0280"></script>
   <script src="dcard-pending-model.js?v=0280"></script>
   <script src="dcard-pending-store.js?v=0280"></script>
@@ -632,7 +646,7 @@
   <script src="pet-room.js?v=0280"></script>
   <script src="yari-model.js?v=0280"></script>
   <script src="yari-store.js?v=0280"></script>
-  <script src="yari-card.js?v=0280"></script>
-  <script src="app.js?v=0280"></script>
+  <script src="yari-card.js?v=0282c1"></script>
+  <script src="transfer-model.js?v=0282c1"></script><script src="transfer-store-r2.js?v=0282c1"></script><script src="transfer-ui.js?v=0282c1"></script><script src="app.js?v=0282c1"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.80';
+  const APP_VERSION='0.2.82-candidate.1';
   const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
   const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
@@ -370,16 +370,40 @@
     if(pendingRows.length)global.DCardPendingStore.validate(pendingRows[0].value);
     return true;
   }
-  async function replaceAllStores(storesData){
-    await writeTransaction(STORES,tx=>{
-      for(const name of STORES){const s=tx.objectStore(name);s.clear();for(const row of storesData[name])s.put(row);}
-    });
+  async function replaceAllStores(storesData,expectedSetting=null){
+    let guardError;
+    try{
+      await writeTransaction(STORES,tx=>{
+        function replace(){
+          for(const name of STORES){
+            const store=tx.objectStore(name);
+            store.clear();
+            for(const row of storesData[name])store.put(row);
+          }
+        }
+        if(!expectedSetting){replace();return;}
+        const request=tx.objectStore('settings').get(expectedSetting.key);
+        request.onsuccess=()=>{
+          try{
+            if(stableStringify(request.result??null)!==stableStringify(expectedSetting.row)){
+              const error=new Error('お金の移動の履歴が変更されました。復元内容を確認し直してください。');
+              error.code='STALE_RESTORE';
+              throw error;
+            }
+            replace();
+          }catch(error){
+            guardError=error;
+            tx.abort();
+          }
+        };
+      });
+    }catch(error){throw guardError??error;}
   }
-  async function restoreBackup(payload){
+  async function restoreBackup(payload,{expectedSetting=null}={}){
     await validateBackup(payload);
     const previous=payload.stores.meta.find(row=>row?.key==='app');
     const meta={...(previous||{key:'app',createdAt:now()}),schemaVersion:SCHEMA_VERSION,appVersion:APP_VERSION,updatedAt:now()};
-    await replaceAllStores({...payload.stores,meta:[...payload.stores.meta.filter(row=>row?.key!=='app'),meta]});
+    await replaceAllStores({...payload.stores,meta:[...payload.stores.meta.filter(row=>row?.key!=='app'),meta]},expectedSetting);
   }
 
   async function latestSnapshot(accountId,upToMonth){const all=await getAllByIndex('assetSnapshots','accountId',accountId);return all.filter(x=>!upToMonth||x.month<=upToMonth).sort((a,b)=>b.month.localeCompare(a.month))[0]||null;}

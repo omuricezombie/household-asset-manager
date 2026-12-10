@@ -63,7 +63,7 @@ let currentScreen='home';
 let currentPanel=null;
 let historyReady=false;
 const ACTIVE_TAB_SESSION_KEY='ham-active-tab-v1';
-const MAIN_TABS=new Set(['home','input','monthend','history','correction','data','pet','profile']);
+const MAIN_TABS=new Set(['home','input','monthend','history','correction','data','pet','profile','transfer']);
 let monthEndWriteQueue=Promise.resolve();
 let assetBreakdownMode='compact';
 let assetBreakdownRequestId=0;
@@ -120,6 +120,8 @@ async function showScreen(name,{push=true,panel=null,replace=false,correctionRet
   if(name==='input'&&currentScreen!=='input'&&push)resetInputToCurrentMonth();
   const replacingYari=push&&history.state?.yariPanel===true;
   if(name!=='home'||replacingYari){HAM.Yarikuri.close();assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
+  if(currentScreen==='transfer'&&(name!=='transfer'||(panel||null)!==currentPanel)){if(HAM.TransferUI.isBusy()){if(!push&&historyReady)history.pushState({hamNav:'screen',screen:'transfer',panel:currentPanel},'',location.href);return false;}HAM.TransferUI.close();}
+  if(currentScreen==='data'&&name!=='data'){if(transferRestoreBusy){if(!push&&historyReady)history.pushState({hamNav:'screen',screen:'data',panel:null},'',location.href);return false;}clearTransferRestore();}
   const correctionTransition=currentScreen!==name&&(currentScreen==='correction'||name==='correction');
   const enteringCorrection=correctionTransition&&name==='correction';
   if(enteringCorrection){
@@ -130,9 +132,11 @@ async function showScreen(name,{push=true,panel=null,replace=false,correctionRet
   }
   if(currentScreen!==name)cancelSwipeAnchor();
   if(currentScreen==='history'&&name!=='history'&&pendingAnalysisMonth)$('globalMonth').value=selectedMonth;
+  // Transfer mode switches start at the heading before asynchronous reads or layout changes.
+  if(name==='transfer'&&(currentScreen!==name||(panel||null)!==currentPanel))window.scrollTo({top:0,behavior:'instant'});
   currentScreen=name;
   rememberActiveTab(name);
-  currentPanel=name==='input'?panel:null;
+  currentPanel=name==='input'?panel:name==='transfer'&&panel==='transfer-repair'?panel:null;
   $$('.screen').forEach(x=>x.classList.toggle('active',x.dataset.screen===name));
   updateNavSelection(name);
   $$('.input-panel').forEach(x=>x.classList.add('hidden'));
@@ -141,10 +145,10 @@ async function showScreen(name,{push=true,panel=null,replace=false,correctionRet
     if(p)p.classList.remove('hidden');
   }
   if(name!=='data'&&$('lockRecoveryNotice')&&!$('lockRecoveryNotice').classList.contains('hidden'))clearVisibleRecovery();
-  if(correctionTransition&&(push||enteringCorrection)){
+  if(correctionTransition&&name!=='transfer'&&(push||enteringCorrection)){
     window.scrollTo({top:0,behavior:'instant'});
   }
-  const returningToOrigin=correctionTransition&&correctionReturn?.month===selectedMonth;
+  const returningToOrigin=correctionTransition&&name!=='transfer'&&correctionReturn?.month===selectedMonth;
   if(returningToOrigin)window.scrollTo({top:correctionReturn.y,behavior:'instant'});
   if(currentPanel==='cash'){$('manualExpenseError').textContent='';await applyManualPaymentDefault();$('cashAmount').focus();}
   if(currentPanel==='cash-presets')await openCashPresetEditor();
@@ -156,6 +160,7 @@ async function showScreen(name,{push=true,panel=null,replace=false,correctionRet
   if(name==='correction')await renderCorrections();
   if(name==='data')screenRender=renderData();
   if(name==='profile'){ $('profileSaved').textContent='';await openHouseholdProfile();window.scrollTo(0,0);}
+  if(name==='transfer'){await HAM.TransferUI.open(currentPanel==='transfer-repair');}
   if(returningToOrigin){
     await screenRender;
     // Reapply after the browser's history restoration if render changed the scrollable height.
@@ -219,6 +224,7 @@ function setupNavigationHistory(initialScreen='home'){
   historyReady=true;
   window.addEventListener('popstate',async e=>{
     const st=e.state;
+    if(currentScreen==='transfer'&&st?.hamNav==='screen'&&(st.screen!=='transfer'||(st.panel||null)!==currentPanel)&&HAM.TransferUI.isEditing()&&!HAM.TransferUI.isBusy()){HAM.TransferUI.dismissDraft();history.pushState({hamNav:'screen',screen:'transfer',panel:currentPanel},'',location.href);return;}
     if(st?.hamNav==='screen'){
       if(st.screen==='home'&&currentScreen==='home'&&!st.manageMenu&&!$('manageMenu').open){
         if(st.yariPanel){HAM.Yarikuri.restorePanel(st.yariMonth===selectedMonth,st.yariPanelKind);return;}
@@ -1879,12 +1885,16 @@ async function saveHistoricalBank(){
 }
 async function renderData(){await renderHistoricalBankAccounts();await renderHistoricalRentAccounts();const im=(await DB.getAll('cardImports')).sort((a,b)=>(b.importedAt||'').localeCompare(a.importedAt||''));$('importHistory').innerHTML=im.length?im.slice(0,10).map(x=>`<div class="status-row"><div><strong>${esc(x.fileName)}</strong><div class="status-meta">${new Date(x.importedAt).toLocaleString('ja-JP')} / ${esc(x.targetRange||'')}</div></div><div>${esc(x.importedCount)}件</div></div>`).join(''):'<p class="muted">取込履歴はありません。</p>';$('appInfo').innerHTML=`<p>App ${DB.APP_VERSION}<br>schemaVersion ${DB.SCHEMA_VERSION}<br>DB ${DB.DB_NAME}</p>`;let info='';try{if(navigator.storage?.estimate){const e=await navigator.storage.estimate();info=`使用量 約${Math.round((e.usage||0)/1024)} KB / 利用可能枠 約${Math.round((e.quota||0)/1024/1024)} MB`;}}catch{}$('storageInfo').textContent=info;}
 async function exportBackup(){try{await HAM.PetGame.flushPendingSave();const p=await DB.buildBackup();const blob=new Blob([JSON.stringify(p,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`household_asset_backup_v2_${DB.ymd()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('バックアップを作成しました。');}catch(e){toast('バックアップ失敗: '+e.message);}}
-async function importBackup(file){try{const p=JSON.parse(await file.text());await DB.validateBackup(p);if(!confirm('v0.2の現在データをバックアップ内容で置き換えます。よろしいですか？'))return;await HAM.PetGame.replaceStoredData(()=>DB.restoreBackup(p));newStartMonth=(await DB.get('settings',NEW_START_KEY))?.value?.month||null;toast('復元しました。');await renderCashPresets();await renderAll();}catch(e){toast('復元できません: '+e.message);}finally{$('backupImport').value='';}}
+let transferRestorePreview=null,transferRestoreBusy=false,transferRestoreEpoch=0;
+function clearTransferRestore(){transferRestoreEpoch++;transferRestorePreview=null;$('transferRestorePanel').hidden=true;$('transferRestoreConsent').checked=false;$('transferRestoreCommit').disabled=true;$('transferRestoreStatus').textContent='';$('backupImport').value='';}
+async function importBackup(file){if(transferRestoreBusy)return;clearTransferRestore();const epoch=transferRestoreEpoch;try{const p=JSON.parse(await file.text());const preview=await HAM.TransferUI.store.previewRestore(p);if(epoch!==transferRestoreEpoch||currentScreen!=='data')return;transferRestorePreview=preview;$('transferRestoreWarning').textContent=preview.warning||`お金の移動：復元後 ${preview.incomingCount}件。${preview.oldFormat?'移動履歴がない旧形式です。':''}`;$('transferRestorePanel').hidden=false;$('transferRestoreConsent').checked=false;$('transferRestoreCommit').disabled=true;}catch(e){if(epoch===transferRestoreEpoch)toast('復元できません: '+e.message);}finally{$('backupImport').value='';}}
+async function commitTransferRestore(){if(transferRestoreBusy||!transferRestorePreview||!$('transferRestoreConsent').checked)return;const preview=transferRestorePreview;transferRestoreBusy=true;for(const id of ['transferRestoreCommit','transferRestoreCancel','transferRestoreBackup','transferRestoreConsent','backupImport','backupExport'])$(id).disabled=true;try{await HAM.PetGame.replaceStoredData(()=>preview.commit({confirmLoss:true}));clearTransferRestore();newStartMonth=(await DB.get('settings',NEW_START_KEY))?.value?.month||null;toast('復元しました。');await renderCashPresets();await renderAll();}catch(e){clearTransferRestore();toast('復元できません: '+e.message);}finally{transferRestoreBusy=false;for(const id of ['transferRestoreCancel','transferRestoreBackup','transferRestoreConsent','backupImport','backupExport'])$(id).disabled=false;}}
+
 
 function openAccountDialog(category='bank'){$('accountCategory').value=category;$('accountDialog').showModal();}
 async function addAccountFromDialog(e){e.preventDefault();if(!(await flushMonthEndEdits()))return;const name=$('accountName').value.trim();if(!name)return;const cat=$('accountCategory').value;const all=await DB.getAll('accounts');await DB.put('accounts',{id:DB.uid('acct'),name,category:cat,active:true,sortOrder:Math.max(0,...all.map(x=>n(x.sortOrder)))+10,createdAt:DB.now()});$('accountDialog').close();$('accountName').value='';await renderMonthEnd();await renderHome();}
 async function addPointFromDialog(e){e.preventDefault();if(!(await flushMonthEndEdits()))return;const name=$('pointName').value.trim();if(!name)return toast('ポイント名を入力してください。');const all=await DB.getAll('pointAccounts');if(all.some(x=>x.active!==false&&x.name===name))return toast('同じ名前のポイント項目があります。');await DB.put('pointAccounts',{id:DB.uid('point'),name,active:true,sortOrder:Math.max(0,...all.map(x=>n(x.sortOrder)))+10,createdAt:DB.now()});$('pointDialog').close();$('pointName').value='';toast('ポイント項目を追加しました。');await renderMonthEnd();}
-async function clearAll(){if(!confirm('v0.2の家計・資産データを全削除します。v0.1旧DBは削除しません。実行しますか？'))return;if(!confirm('元に戻せません。JSONバックアップは保存しましたか？'))return;await HAM.PetGame.replaceStoredData(async()=>{for(const s of DB.STORES)await DB.clear(s);await DB.seed();});newStartMonth=(await DB.get('settings',NEW_START_KEY))?.value?.month||null;toast('v0.2データを削除しました。');await renderCashPresets();await renderAll();}
+async function clearAll(){if(transferRestoreBusy)return;clearTransferRestore();if(!confirm('v0.2の家計・資産データを全削除します。v0.1旧DBは削除しません。実行しますか？'))return;if(!confirm('元に戻せません。JSONバックアップは保存しましたか？'))return;await HAM.PetGame.replaceStoredData(async()=>{for(const s of DB.STORES)await DB.clear(s);await DB.seed();});newStartMonth=(await DB.get('settings',NEW_START_KEY))?.value?.month||null;toast('v0.2データを削除しました。');await renderCashPresets();await renderAll();}
 
 function updateBreakdownMonthButtons(){
   const prev=monthShift(selectedMonth,-1),next=monthShift(selectedMonth,1);
@@ -2510,7 +2520,7 @@ function bind(){
   $('manageMenuClose').onclick=dismissManageMenu;
   $('manageMenu').addEventListener('cancel',e=>{e.preventDefault();dismissManageMenu();});
   $('manageMenu').onclick=e=>{if(e.target===$('manageMenu'))dismissManageMenu();};
-  RepairUI.bind();for(const id of ['historyCategories','historyMerchants'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-repair-analysis]');if(b)void RepairUI.analysisLink(b.dataset.repairAnalysis,b.dataset.repairAnalysis==='未分類'&&id==='historyCategories'?'unclassified':'all',id==='historyCategories'?'category':'merchant');});$$('[data-nav]').forEach(b=>b.onclick=()=>b.closest('#manageMenu')?navigateManageMenu(b.dataset.nav):showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){RepairUI.legacyOpen(b.dataset.correctionOpen);}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
+  RepairUI.bind();for(const id of ['historyCategories','historyMerchants'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-repair-analysis]');if(b)void RepairUI.analysisLink(b.dataset.repairAnalysis,b.dataset.repairAnalysis==='未分類'&&id==='historyCategories'?'unclassified':'all',id==='historyCategories'?'category':'merchant');});$$('[data-nav]').forEach(b=>b.onclick=()=>b.closest('#manageMenu')?navigateManageMenu(b.dataset.nav):showScreen(b.dataset.nav));$$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.transferMode==='repair')showScreen('transfer',{panel:'transfer-repair'});else if(b.dataset.subview)openInputPanel(b.dataset.subview);else if(b.dataset.correctionOpen){void showScreen('correction').then(ok=>{if(ok){const d=$(b.dataset.correctionOpen);if(d){RepairUI.legacyOpen(b.dataset.correctionOpen);}}});}else showScreen(b.dataset.go);});$$('[data-quick]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.quick));$$('[data-input-panel]').forEach(b=>b.onclick=()=>openInputPanel(b.dataset.inputPanel));$$('[data-close-panel]').forEach(b=>b.onclick=()=>{if(currentScreen==='input'&&currentPanel)history.back();else b.closest('.input-panel')?.classList.add('hidden');});
   $('globalMonth').onchange=async()=>{if(homeSwipeAnchor)homeSwipeAnchor.cancelled=true;if(currentScreen==='correction'&&!confirmDiscardCorrection()){$('globalMonth').value=selectedMonth;return;}if(currentScreen!=='home'){assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}if(currentScreen==='monthend'&&!(await flushMonthEndEdits())){$('globalMonth').value=selectedMonth;return;}if(pendingAnalysisMonth){pendingAnalysisMonth=null;analysisRenderRequest++;cancelSwipeAnchor();}if(history.state?.yariPanel){HAM.Yarikuri.close();history.replaceState({hamNav:'screen',screen:'home',panel:null},'',location.href);}selectedMonth=$('globalMonth').value||DB.currentMonth();$('cashDate').value=dateForSelected();$('incomeDate').value=dateForSelected();$('rentDate').value=dateForSelected();$('advanceDate').value=dateForSelected();await renderAll();refreshVisibleBreakdown();};
   for(const id of ['cashAmount','incomeAmount','rentAmount'])setupAmountInput($(id));
   setupAmountInput($('advanceTotal'),updateAdvanceCalc);
@@ -2526,7 +2536,7 @@ function bind(){
   $('addAccountButton').onclick=()=>openAccountDialog('bank');$('addBankButton').onclick=()=>openAccountDialog('bank');$('accountDialog').addEventListener('close',()=>{});$('accountCreate').onclick=addAccountFromDialog;
   $('addPointButton').onclick=()=>$('pointDialog').showModal();$('pointDialog').addEventListener('close',()=>{});$('pointCreate').onclick=addPointFromDialog;
   window.addEventListener('beforeunload',e=>{if((currentScreen==='correction'&&correctionDirty())||currentScreen==='monthend'&&monthEndInputs().some(x=>x.dataset.dirty==='true'||x._monthEndSave)){e.preventDefault();e.returnValue='';}});
-  $('completeMonthButton').onclick=completeMonth;$('backupExport').onclick=exportBackup;$('backupImport').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0]);};$('clearAll').onclick=clearAll;
+  $('completeMonthButton').onclick=completeMonth;$('backupExport').onclick=exportBackup;HAM.TransferUI.bind(()=>history.back());$('transferRestoreBackup').onclick=exportBackup;$('transferRestoreCancel').onclick=clearTransferRestore;$('transferRestoreConsent').onchange=()=>{$('transferRestoreCommit').disabled=transferRestoreBusy||!$('transferRestoreConsent').checked;};$('transferRestoreCommit').onclick=commitTransferRestore;$('backupImport').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0]);};$('clearAll').onclick=clearAll;
 }
 
 
