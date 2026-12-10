@@ -1,0 +1,20 @@
+{
+  "base_commit": "12855a3cce59fcdcc275b10d2334fcbbc9c5b61e",
+  "runtime_sha256": {
+    "app.js": "455b9b3ff6439a482d6884d064bec387af58e3b13fae660c55ebb07b1ff83096",
+    "db.js": "5294a67cf6aefd5b6b0a3e1afd1a4f2e83ee8a68d3177ee846a66d39b1ad71df",
+    "index.html": "229d50e15bd2c6e5601beba7847a152d69dfe0cbd141bce23320b283b5e96b25",
+    "service-worker.js": "ef193be6775bd3b79f67b1512d5a2224eac2f98b8684af87cd3f6549c98b8c05",
+    "styles.css": "96fc7b5845b4ab125b8c8676349741b453201e34abeb485d14683f74f26952a6",
+    "transfer-model.js": "9966f02838cd26ec75e79a01f082c426bceca8070b77fe8397cdbc7bbfd0e916",
+    "transfer-store-r2.js": "84a391a222e6bed752c6f7c19968ee7647852854f3c3c0ad1c7546050883ea47",
+    "transfer-ui.js": "dac800488ddacad947579cb03db9d4e72032c2a7d644a3487b7fb2c3b0e75e2d",
+    "transfer.css": "ef7cd11148746e3a51e55a9501c3744ae7f97c42efa3a0b32b5f06babe9488d8",
+    "yari-card.js": "96d8547c49dd3e77ddea2574bca303d34a73fc51edc9e6263b8b3247ba549ec2"
+  },
+  "release_sha256": {
+    "db.js": "ebd0b614ae939584a32757e5f99bf145c1fc899c49c204b734a329777d9efc5b",
+    "index.html": "39821a7f73579c7b6c62e2e58d3f668ffb748ed727df9fd57b78ccc9545c852e",
+    "service-worker.js": "7d4c3ee660f220c7a0e54a5d669df60b1193d25383332670db922f7d0fe397c6"
+  }
+}

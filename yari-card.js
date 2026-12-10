@@ -6,7 +6,7 @@
  const manualOpen=()=>!$('yariManualPanel').classList.contains('hidden');
  const panelOpen=()=>manualOpen()||HAM.PendingCSV.isOpen();
  const close=()=>{renderNo++;$('yariManualPanel')?.classList.add('hidden');HAM.PendingCSV.close();};
- const restorePanel=(allowed,kind='manual')=>{if(!allowed||busy||!opt?.active()||$('yariCard').classList.contains('hidden')||$('yariActions').classList.contains('hidden')){close();return;}if(kind==='pending'){$('yariManualPanel').classList.add('hidden');HAM.PendingCSV.open();}else if(!$('yariManual').classList.contains('hidden')){HAM.PendingCSV.close();$('yariManualPanel').classList.remove('hidden');}else close();};
+ const restorePanel=(allowed,kind='manual')=>{if(!allowed||busy||!opt?.active()||$('yariCard').classList.contains('hidden')||$('yariActions').classList.contains('hidden')){close();return;}$('yariEntryDetails').open=true;if(kind==='pending'){$('yariManualPanel').classList.add('hidden');HAM.PendingCSV.open();}else if(!$('yariManual').classList.contains('hidden')){HAM.PendingCSV.close();$('yariManualPanel').classList.remove('hidden');}else close();};
  const dismissPanel=()=>{if(!manualOpen())return;opt?.panelClosed?.();$('yariManualPanel').classList.add('hidden');};
  const dismissPending=()=>{if(!HAM.PendingCSV.isOpen())return;HAM.PendingCSV.close();opt?.panelClosed?.();};
  const metric=(label,value,n,approx=true)=>`<div class="metric"><div class="label">${esc(label)}</div><div class="value">${value==null?'記録なし':(approx?'約':'')+esc(yen(value))}</div><div class="delta muted">${n}件</div></div>`;
