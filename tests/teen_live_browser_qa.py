@@ -1,4 +1,4 @@
-"""Chromium real candidate DOM/rendering + transient QA DB. URL navigation restricted environments can use set_content."""
+"""Chromium candidate DOM and rendering with a transient QA database."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import json,sys,os,time
@@ -6,10 +6,10 @@ checks=[];errors=[];warnings=[]
 def ck(n,v):
  if not v:raise AssertionError(n)
  checks.append(n); print('PASS',n,flush=True)
-html=Path(sys.argv[1] if len(sys.argv)>1 else 'artifacts/household_v0280_teen_human_qa.html').read_text()
+html=Path(sys.argv[1] if len(sys.argv)>1 else 'artifacts/household_v0280_teen_human_qa.html').resolve()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox']);p=b.new_page(viewport={'width':390,'height':844});p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:warnings.append(m.text) if m.type in ['error','warning'] else None)
- p.clock.install();p.set_content(html,wait_until='domcontentloaded',timeout=30000);p.wait_for_function('window.__qaReady===true');
+ p.clock.install();p.goto(html.as_uri(),wait_until='domcontentloaded',timeout=30000);p.wait_for_function('window.__qaReady===true');
  def snap():return p.evaluate('HAM.PetGame._test.sleepSnapshot()')
  def save():return p.evaluate('__qa.save()')
  def seed(k,pts=250):
