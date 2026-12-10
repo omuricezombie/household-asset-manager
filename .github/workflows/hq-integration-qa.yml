@@ -1,7 +1,7 @@
 name: Teen integration and existing baby / HQ regression QA
 on:
   push:
-    branches: ['candidate', 'main', 'candidate-r5-integration']
+    branches: ['candidate', 'main', 'candidate-r5-integration', 'candidate-pwa-rebase']
 permissions:
   contents: read
 jobs:

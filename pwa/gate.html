@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>家計・資産管理ツール</title>
+<style>body{font:16px system-ui,sans-serif;max-width:35rem;margin:12vh auto;padding:1.25rem;background:#f6f7fa;color:#17212c}button{font:inherit;padding:.65rem 1rem}p{line-height:1.6}</style>
+<h1>家計・資産管理ツール</h1><p id="status" role="status">更新の準備を確認しています。家計データは変更しません。</p><button id="retry" hidden>再確認</button>
+<script>
+'use strict';
+const legacy=/*__LEGACY__*/;
+const statusEl=document.getElementById('status'),retry=document.getElementById('retry');
+retry.onclick=()=>location.reload();
+const fail=m=>{statusEl.textContent=m;retry.hidden=false;};
+const hex=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+async function restoreOld(){
+ if(!navigator.serviceWorker.controller)return false;
+ const names=await caches.keys(),matches=legacy.filter(v=>names.includes(v.cache));
+ if(matches.length!==1)return false;
+ const v=matches[0],c=await caches.open(v.cache);
+ // Restore only the exact embedded legacy shell and only if all cached JS/CSS
+ // are the expected immutable bytes. No cache deletion and no DB access.
+ for(const a of v.core){const r=await c.match(new URL(a.url,location.href).href);if(!r||!r.ok)return false;const b=await r.arrayBuffer();if(b.byteLength!==a.bytes||await hex(b)!==a.sha256)return false;}
+ const bytes=Uint8Array.from(atob(v.html),x=>x.charCodeAt(0));
+ const html=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+ document.open();document.write(html);document.close();return true;
+}
+(async()=>{
+ if(!('serviceWorker' in navigator)){fail('このブラウザでは更新を完了できません。対応ブラウザで再確認してください。');return;}
+ if(!navigator.locks?.request){if(await restoreOld())return;fail('このブラウザでは更新を完了できません。対応ブラウザで再確認してください。');return;}
+ // The legacy controller can serve this gate while a new worker is installing.
+ // Do not force skipWaiting, claim, or clear site data.
+ const regPromise=navigator.serviceWorker.register('./service-worker.js',{scope:'./',updateViaCache:'none'});
+ regPromise.catch(()=>{});
+ if(navigator.serviceWorker.controller){
+  if(await restoreOld())return;
+  fail('更新を準備中です。他の家計簿画面を閉じて、オンラインで再確認してください。');return;
+ }
+ await regPromise;
+ const active=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('install timeout')),60000))]);
+ if(!active.active)throw Error('no active worker');
+ const key='ham-migration-gate-reloaded';
+ if(sessionStorage.getItem(key)==='1'){fail('更新後の画面を開けませんでした。再確認してください。');retry.onclick=()=>{sessionStorage.removeItem(key);location.reload();};return;}
+ sessionStorage.setItem(key,'1');location.reload();
+})().catch(()=>fail('通信または保存容量を確認し、オンラインで再確認してください。家計データは削除しないでください。'));
+</script></html>

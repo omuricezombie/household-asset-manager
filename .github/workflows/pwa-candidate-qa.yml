@@ -1,0 +1,51 @@
+name: PWA rebase generated-site QA
+on:
+  push:
+    branches: [candidate-pwa-rebase]
+    paths: ['pwa/**', '.github/workflows/pwa-candidate-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  generated-site:
+    if: github.ref == 'refs/heads/candidate-pwa-rebase'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PREVIEW: ${{ runner.temp }}/ham-preview
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate and verify the release and rollback snapshots
+        run: bash pwa/prepare_qa.sh "$PREVIEW"
+      - name: Audit generated references and syntax
+        run: |
+          python -m py_compile pwa/*.py
+          python pwa/audit.py "$PREVIEW/v0.2.83-candidate.1"
+          node --check "$PREVIEW/v0.2.83-candidate.1/service-worker.js"
+      - name: Install Chromium
+        run: |
+          pip install playwright==1.62.0
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Native Cache Storage safety and rollback reentry
+        run: |
+          python pwa/native_qa.py
+          python pwa/reentry_qa.py
+      - name: Verify browser migration, rollback, offline and actual IndexedDB
+        run: python pwa/qa.py "$PREVIEW"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-v0283c1-results
+          path: pwa/*_result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: household-v0283-candidate1-site
+          path: ${{ runner.temp }}/ham-preview/v0.2.83-candidate.1/
+          include-hidden-files: true
