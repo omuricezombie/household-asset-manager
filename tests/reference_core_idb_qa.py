@@ -28,7 +28,7 @@ try:
   def pack(id='synthetic-a',value=1200):return {'format':'household-reference-v1','datasets':[{'id':id,'title':'架空資料','source':'架空テスト','definition':'架空購入額','note':'実データなし','through':'2026-01','monthly':[{'month':'2026-01','scope':'same','value':value,'note':''}],'annual':[]}]}
   ck('old DB opens',openp('core_old.html')=='0.2.78')
   ev('async()=>{await HAM.DB.put("transactions",{id:"synthetic",month:"2026-01",date:"2026-01-01",kind:"expense",amount:500,category:"食費",paymentMethod:"cash"});await HAM.DB.put("settings",{key:"synthetic-other",value:{keep:true}})}')
-  old=ev('HAM.DB.buildBackup()');original=finance();ck('new same-origin opens',openp('core_new.html')=='0.2.82-candidate.1');ck('empty reference',read()==[]);ck('finance preserved on open',finance()==original)
+  old=ev('HAM.DB.buildBackup()');original=finance();ck('new same-origin opens',openp('core_new.html')=='0.2.82');ck('empty reference',read()==[]);ck('finance preserved on open',finance()==original)
   ev('p=>HAM.DB.mergeExternalReference(p)',pack());ck('register',read()[0]['monthly'][0]['value']==1200);ck('finance nonaddition',finance()==original)
   ev('p=>HAM.DB.mergeExternalReference(p)',pack(value=900));ck('same id replace',len(read())==1 and read()[0]['monthly'][0]['value']==900)
   ev('ps=>Promise.all(ps.map(p=>HAM.DB.mergeExternalReference(p)))',[pack('synthetic-b'),pack('synthetic-c')]);ck('concurrent adds preserve all',len(read())==3)

@@ -11,5 +11,10 @@
     "transfer-ui.js": "dac800488ddacad947579cb03db9d4e72032c2a7d644a3487b7fb2c3b0e75e2d",
     "transfer.css": "ef7cd11148746e3a51e55a9501c3744ae7f97c42efa3a0b32b5f06babe9488d8",
     "yari-card.js": "96d8547c49dd3e77ddea2574bca303d34a73fc51edc9e6263b8b3247ba549ec2"
+  },
+  "release_sha256": {
+    "db.js": "ebd0b614ae939584a32757e5f99bf145c1fc899c49c204b734a329777d9efc5b",
+    "index.html": "39821a7f73579c7b6c62e2e58d3f668ffb748ed727df9fd57b78ccc9545c852e",
+    "service-worker.js": "7d4c3ee660f220c7a0e54a5d669df60b1193d25383332670db922f7d0fe397c6"
   }
 }

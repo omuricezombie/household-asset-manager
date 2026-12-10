@@ -3,7 +3,7 @@ const scope='https://qa.invalid/household/',handlers={},current=new Map(),old=ne
 const key=r=>new URL(typeof r==='string'?r:r.url,scope).href;
 const response=label=>({label,ok:true,clone(){return response(label)}});
 const cache={async match(r){return current.get(key(r))},async put(r,v){if(quota)throw Error('quota');current.set(key(r),v)}};
-const sandbox={URL,self:{registration:{scope},location:{origin:'https://qa.invalid'},addEventListener(n,f){handlers[n]=f}},caches:{async open(n){assert.equal(n,'household-asset-manager-v0.2.82-candidate.1');return cache}},fetch:async()=>{network++;if(pending)return new Promise(()=>{});if(fail)throw Error('offline');return response('network')}};
+const sandbox={URL,self:{registration:{scope},location:{origin:'https://qa.invalid'},addEventListener(n,f){handlers[n]=f}},caches:{async open(n){assert.equal(n,'household-asset-manager-v0.2.82');return cache}},fetch:async()=>{network++;if(pending)return new Promise(()=>{});if(fail)throw Error('offline');return response('network')}};
 vm.runInNewContext(fs.readFileSync('service-worker.js','utf8'),sandbox);const req=(url,mode='cors',method='GET')=>({url:key(url),mode,method});
 const run=(r)=>{let result;handlers.fetch({request:r,respondWith(p){result=p}});return result};let count=0;const ck=(n,v)=>{assert.ok(v,n);count++;console.log('PASS',n)};
 (async()=>{const art='./assets/hq-baby/animal-base.webp?v=0280',js='./db.js?v=0280',html='./index.html';current.set(key(art),response('cached image'));current.set(key(js),response('cached js'));current.set(key(html),response('cached page'));

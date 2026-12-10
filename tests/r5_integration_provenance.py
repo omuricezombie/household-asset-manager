@@ -16,5 +16,9 @@ runtime_paths = {
 }
 assert runtime_paths == runtime_sha256.keys(), sorted(runtime_paths ^ runtime_sha256.keys())
 for path, digest in runtime_sha256.items():
-    assert hashlib.sha256((root / path).read_bytes()).hexdigest() == digest, path
+    raw = (root / path).read_bytes()
+    if path in manifest['release_sha256']:
+        assert hashlib.sha256(raw).hexdigest() == manifest['release_sha256'][path], path
+        raw = raw.replace(b'0.2.82', b'0.2.82-candidate.1').replace(b'0282', b'0282c1')
+    assert hashlib.sha256(raw).hexdigest() == digest, path
 print(f'R5 integration runtime files verified: {len(runtime_paths)}')
