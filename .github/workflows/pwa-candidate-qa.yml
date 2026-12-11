@@ -12,8 +12,6 @@ jobs:
     if: github.ref == 'refs/heads/candidate-pwa-rebase'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      PREVIEW: ${{ runner.temp }}/ham-preview
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,12 +21,12 @@ jobs:
         with:
           python-version: '3.11'
       - name: Generate and verify the release and rollback snapshots
-        run: bash pwa/prepare_qa.sh "$PREVIEW"
+        run: bash pwa/prepare_qa.sh "$RUNNER_TEMP/ham-preview"
       - name: Audit generated references and syntax
         run: |
           python -m py_compile pwa/*.py
-          python pwa/audit.py "$PREVIEW/v0.2.83-candidate.1"
-          node --check "$PREVIEW/v0.2.83-candidate.1/service-worker.js"
+          python pwa/audit.py "$RUNNER_TEMP/ham-preview/v0.2.83-candidate.1"
+          node --check "$RUNNER_TEMP/ham-preview/v0.2.83-candidate.1/service-worker.js"
       - name: Install Chromium
         run: |
           pip install playwright==1.62.0
@@ -38,7 +36,7 @@ jobs:
           python pwa/native_qa.py
           python pwa/reentry_qa.py
       - name: Verify browser migration, rollback, offline and actual IndexedDB
-        run: python pwa/qa.py "$PREVIEW"
+        run: python pwa/qa.py "$RUNNER_TEMP/ham-preview"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

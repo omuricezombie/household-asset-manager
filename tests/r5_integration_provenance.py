@@ -11,8 +11,9 @@ changed = subprocess.check_output(
     ['git', 'diff', '--name-only', '-z', manifest['base_commit'], 'HEAD'],
     cwd=root,
 ).decode().split('\0')
+# The separately verified PWA generator lives outside the stable runtime.
 runtime_paths = {
-    path for path in changed if path and not path.startswith(('tests/', '.github/'))
+    path for path in changed if path and not path.startswith(('tests/', '.github/', 'pwa/'))
 }
 assert runtime_paths == runtime_sha256.keys(), sorted(runtime_paths ^ runtime_sha256.keys())
 for path, digest in runtime_sha256.items():

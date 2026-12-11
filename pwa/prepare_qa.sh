@@ -31,5 +31,9 @@ b2911139ee175b4139fe3622d526c5d35faf667a885d0bad163e76edf8e94574  $c2/service-wo
 EOF
 legacy=(--legacy79 "$preview/old79" --legacy80 "$preview/old80")
 python pwa/build.py . "$candidate" "${legacy[@]}" --previous "$c3"
+sha256sum --check <<EOF
+d07dabd04e02357002be519e5e5950f429b7b6d2bfdb6f1c7aa2636adeae5e0e  $candidate/pwa-release-manifest.json
+9277afcc14aedb421c52b3bc42a52649cc5b89d12872e0ba4877cee8c071a3aa  $candidate/service-worker.js
+EOF
 python pwa/build.py . "$candidate-qa-next" "${legacy[@]}" --previous "$candidate" \
     --release v0.2.83-candidate.1-qa-next --version 0.2.83-candidate.1-qa-next --url-version 0284
