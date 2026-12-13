@@ -410,3 +410,15 @@ html.analysis-swipe-restoring{overflow-anchor:none}
 #spendingReference .purpose-group .yoy-delta{font-size:12px}
 #spendingReference .purpose-group .yoy-values strong{font-size:15px}
 #spendingReference #extOutput .ext-meta{font-size:12px}
+
+#openReceiptOCR{width:100%;margin-bottom:12px}
+#receiptOCRDialog{width:min(96vw,560px)}
+#receiptOCRDialog .dialog-card{padding:12px}
+#receiptOCRDialog h2{margin:0}
+.receipt-picker-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.receipt-picker-actions label{position:relative;display:grid;place-items:center;flex:1 1 auto;min-height:46px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:.875rem;color:var(--text);cursor:pointer}
+.receipt-picker-actions label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.receipt-picker-actions input[type="file"]{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.receipt-picker-actions input::file-selector-button{width:100%;height:100%;cursor:pointer}
+#receiptOCRView iframe{display:block;width:100%;height:min(72dvh,680px);border:0;margin-top:8px;border-radius:10px}
+#receiptOCRView iframe[hidden]{display:none}
