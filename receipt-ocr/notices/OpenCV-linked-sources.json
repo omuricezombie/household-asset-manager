@@ -1,0 +1,482 @@
+[
+  {
+    "path": "modules/core/src/algorithm.cpp",
+    "archiveMember": "algorithm.cpp.o",
+    "sha256": "ad3ae48f7d4b6dd61b0bcbd230f0f8bbf92eb4d240bde2a543fd687c827ac4cd"
+  },
+  {
+    "path": "modules/core/src/alloc.cpp",
+    "archiveMember": "alloc.cpp.o",
+    "sha256": "9f812a69b38c886aea8583a8d67332749aa8af8c2b157fb54ffe306936e01a66"
+  },
+  {
+    "path": "modules/core/src/arithm.cpp",
+    "archiveMember": "arithm.cpp.o",
+    "sha256": "6383dd9ba688c08135d874aff0c86fb8d0343905bfa7156d636859f9b40a1353"
+  },
+  {
+    "path": "modules/core/src/arithm.dispatch.cpp",
+    "archiveMember": "arithm.dispatch.cpp.o",
+    "sha256": "166c7ba5d214189c3b4cdb4778b4a06f9dbf1bdbf788e69b639f467c9e39b66f"
+  },
+  {
+    "path": "modules/core/src/buffer_area.cpp",
+    "archiveMember": "buffer_area.cpp.o",
+    "sha256": "741f021ba72a976e366c08ec6afd65399108ff11b774cafd21f3f5608f6b7d5e"
+  },
+  {
+    "path": "modules/core/src/channels.cpp",
+    "archiveMember": "channels.cpp.o",
+    "sha256": "590bd92866b64c18466ce1339499c35005a50c60b55123896671c2011be4ab96"
+  },
+  {
+    "path": "modules/core/src/check.cpp",
+    "archiveMember": "check.cpp.o",
+    "sha256": "7f43b802a24ecc6c318a5169ad7ea66dbcd4d598dc47d972269a154064e9a5c8"
+  },
+  {
+    "path": "modules/core/src/convert.dispatch.cpp",
+    "archiveMember": "convert.dispatch.cpp.o",
+    "sha256": "15b99e44804b91fb1850f3ed7cca67994224add1b9671b3d47a09d465da84e85"
+  },
+  {
+    "path": "modules/core/src/convert_scale.dispatch.cpp",
+    "archiveMember": "convert_scale.dispatch.cpp.o",
+    "sha256": "3c227ff423fc7c96c7e69c8aef86fed47f5c66d1abd3c915abcda727484c66c6"
+  },
+  {
+    "path": "modules/core/src/copy.cpp",
+    "archiveMember": "copy.cpp.o",
+    "sha256": "649227551ca086712b32da2bdc678b13014721db0e692f9539b5e6f2b735c77d"
+  },
+  {
+    "path": "modules/core/src/count_non_zero.dispatch.cpp",
+    "archiveMember": "count_non_zero.dispatch.cpp.o",
+    "sha256": "f62f75b9ab4a01a67f2147e68a3dfc451a1590f89d966085ea067fecf67235a3"
+  },
+  {
+    "path": "modules/core/src/dxt.cpp",
+    "archiveMember": "dxt.cpp.o",
+    "sha256": "e8c3c7de98327fed2d693dae3d485158c82474ed3d4964dc372d02a5d98f8a8b"
+  },
+  {
+    "path": "modules/core/src/kmeans.cpp",
+    "archiveMember": "kmeans.cpp.o",
+    "sha256": "8f8ee34d448ea7fef9df8612c7aa680630528e641c015a0039ddedb7bc97f1e8"
+  },
+  {
+    "path": "modules/core/src/lapack.cpp",
+    "archiveMember": "lapack.cpp.o",
+    "sha256": "8cb4d60622f91793482a4c6384db0514f12574c6582629c8457062fd343e18ac"
+  },
+  {
+    "path": "modules/core/src/lda.cpp",
+    "archiveMember": "lda.cpp.o",
+    "sha256": "cfe646d9f8d6ad6104da18243873ad7335e47c7c63e490539e40b3374b6be355"
+  },
+  {
+    "path": "modules/core/src/logger.cpp",
+    "archiveMember": "logger.cpp.o",
+    "sha256": "74b3131a54b30e7ce09d6a455df13aadaaf27eac010f9c61fc3bdce37fa80fc0"
+  },
+  {
+    "path": "modules/core/src/utils/logtagconfigparser.cpp",
+    "archiveMember": "logtagconfigparser.cpp.o",
+    "sha256": "0690d42023ceba55e1703088ac9fdab7c8f09d4ea64242b78fd1fe01e2471a38"
+  },
+  {
+    "path": "modules/core/src/utils/logtagmanager.cpp",
+    "archiveMember": "logtagmanager.cpp.o",
+    "sha256": "65a0b9f1bc58ac063f090ccd32e450b7f1d8c96f9391c82918c09318612b1f56"
+  },
+  {
+    "path": "modules/core/src/lut.cpp",
+    "archiveMember": "lut.cpp.o",
+    "sha256": "2b41deb0c5780c18eebefb8f6cb68060bfbe9fd7da4c68a04e4f196c0b13f2e8"
+  },
+  {
+    "path": "modules/core/src/mathfuncs.cpp",
+    "archiveMember": "mathfuncs.cpp.o",
+    "sha256": "350831beb9a1438fa627b29c027adb25d02b244bc3c8eafcea149a989213898f"
+  },
+  {
+    "path": "modules/core/src/mathfuncs_core.dispatch.cpp",
+    "archiveMember": "mathfuncs_core.dispatch.cpp.o",
+    "sha256": "000ab15e682d62d0644257ec8007c7f39f833acd956951fe971d2f2ddc6793ae"
+  },
+  {
+    "path": "modules/core/src/matmul.dispatch.cpp",
+    "archiveMember": "matmul.dispatch.cpp.o",
+    "sha256": "1966af4946dd42d1dd0f41304cf16708413e05725b947fb80d812722ffe05b01"
+  },
+  {
+    "path": "modules/core/src/matrix.cpp",
+    "archiveMember": "matrix.cpp.o",
+    "sha256": "9cc6b08af49aba9b5eeb443d68f755a60cf674a24afe77711b61ff5e193d9d26"
+  },
+  {
+    "path": "modules/core/src/matrix_decomp.cpp",
+    "archiveMember": "matrix_decomp.cpp.o",
+    "sha256": "887deb3905e1f4fbcab426be4346b4ada863051579f19e3011721704dd2ac596"
+  },
+  {
+    "path": "modules/core/src/matrix_expressions.cpp",
+    "archiveMember": "matrix_expressions.cpp.o",
+    "sha256": "8e3e98cf95c987075224f105d72e7c3d9d51955b4a431417d2e22cbeb2160162"
+  },
+  {
+    "path": "modules/core/src/matrix_iterator.cpp",
+    "archiveMember": "matrix_iterator.cpp.o",
+    "sha256": "6544133080561e965df66a83efcb6196c433896faeadb6e04caeb8c9aa5db619"
+  },
+  {
+    "path": "modules/core/src/matrix_operations.cpp",
+    "archiveMember": "matrix_operations.cpp.o",
+    "sha256": "f939181eb7c3407885069cd9e6e53eaeb7cbc98deba5e281105004ce22a0d18d"
+  },
+  {
+    "path": "modules/core/src/matrix_sparse.cpp",
+    "archiveMember": "matrix_sparse.cpp.o",
+    "sha256": "35e27edd8b4927c1c668378ad56e03aa758c7077c0106e9af827d071c84712f1"
+  },
+  {
+    "path": "modules/core/src/matrix_transform.cpp",
+    "archiveMember": "matrix_transform.cpp.o",
+    "sha256": "e699f0b03391d5ab2e3004d683960dad2b9aaa538a61fe96de5a5708afe6e215"
+  },
+  {
+    "path": "modules/core/src/matrix_wrap.cpp",
+    "archiveMember": "matrix_wrap.cpp.o",
+    "sha256": "0c1e12dcc60709f5093a5d81c1b1578c989150747ba793301c10e4d16cfd4cd8"
+  },
+  {
+    "path": "modules/core/src/mean.dispatch.cpp",
+    "archiveMember": "mean.dispatch.cpp.o",
+    "sha256": "aa1eb706ef0dcde886e6ae7b9de0707dece2586f36b8b6b190a9b290a7c79f56"
+  },
+  {
+    "path": "modules/core/src/merge.dispatch.cpp",
+    "archiveMember": "merge.dispatch.cpp.o",
+    "sha256": "d0a71dd9d7abece162773376e968e13261d8627e5f81dcb64129a77879aaf853"
+  },
+  {
+    "path": "modules/core/src/minmax.cpp",
+    "archiveMember": "minmax.cpp.o",
+    "sha256": "bdca026fd7a6f416c2776b467041fbd7f13cd240ccfd2d5738aaeeebec8d5538"
+  },
+  {
+    "path": "modules/core/src/norm.cpp",
+    "archiveMember": "norm.cpp.o",
+    "sha256": "fb3bc77b3c4c84159402d5ef7423bfbfe2e1140c2bc4099d159d4658ded09acf"
+  },
+  {
+    "path": "modules/core/src/parallel/parallel.cpp",
+    "archiveMember": "parallel.cpp.o",
+    "sha256": "41ee288d3d18ac6533c53a00e20287108161bc55b2f02e4cd508102a6f850c70"
+  },
+  {
+    "path": "modules/core/src/parallel.cpp",
+    "archiveMember": "parallel.cpp.o",
+    "sha256": "37e4329cfbfa5dd86050ce4f5bfd9bb9cd8ad06c8e2bca680ce4ef7d770f2943"
+  },
+  {
+    "path": "modules/core/src/persistence.cpp",
+    "archiveMember": "persistence.cpp.o",
+    "sha256": "57da23a5f993d789c4233043305d59db588ea5a792f7f8aed248935f95df7a29"
+  },
+  {
+    "path": "modules/core/src/persistence_base64_encoding.cpp",
+    "archiveMember": "persistence_base64_encoding.cpp.o",
+    "sha256": "c4eb32d79c94aba6c83e77c6dc55ff4f4b2b270f23a69abbbc698c7c035bb0e3"
+  },
+  {
+    "path": "modules/core/src/persistence_json.cpp",
+    "archiveMember": "persistence_json.cpp.o",
+    "sha256": "06c04cb917ef1030c097a7df7c60cfc56cfc7148bc7981feae2f8e91479ed828"
+  },
+  {
+    "path": "modules/core/src/persistence_xml.cpp",
+    "archiveMember": "persistence_xml.cpp.o",
+    "sha256": "ea166c531f8f2ebdfc553b1f976a60868dffd382c727127a6219ad5050a6952a"
+  },
+  {
+    "path": "modules/core/src/persistence_yml.cpp",
+    "archiveMember": "persistence_yml.cpp.o",
+    "sha256": "98b542ec45cd080d1775124bcba87fd8977708521bd8937a069cfa2430f31795"
+  },
+  {
+    "path": "modules/core/src/rand.cpp",
+    "archiveMember": "rand.cpp.o",
+    "sha256": "19721c33da1af891932eca24b7e7db1b9bc700ddfe5a8e33b110aa80e32e676c"
+  },
+  {
+    "path": "modules/core/src/softfloat.cpp",
+    "archiveMember": "softfloat.cpp.o",
+    "sha256": "439d023e20307bcefad2309e486949ddd605a42acf7e4ba6118858812564c9f8"
+  },
+  {
+    "path": "modules/core/src/split.dispatch.cpp",
+    "archiveMember": "split.dispatch.cpp.o",
+    "sha256": "0ef576d1c439671aeb379b8a6e6187b31725dc18ccb9378158565af630ccf655"
+  },
+  {
+    "path": "modules/core/src/stat.dispatch.cpp",
+    "archiveMember": "stat.dispatch.cpp.o",
+    "sha256": "38983c1e288a3aec6b71f5704e89fdc54c0643caee1c8314d23ad304217feb4b"
+  },
+  {
+    "path": "modules/core/src/sum.dispatch.cpp",
+    "archiveMember": "sum.dispatch.cpp.o",
+    "sha256": "8154c3e2007cb68660c38d1828a4aafc4824c4e0639cd0bb2b8419584c55882a"
+  },
+  {
+    "path": "modules/core/src/system.cpp",
+    "archiveMember": "system.cpp.o",
+    "sha256": "2ece9c70b753b1787ede9c78fe49ca6467ed08ebff169191719a72935ac36cdb"
+  },
+  {
+    "path": "modules/core/src/tables.cpp",
+    "archiveMember": "tables.cpp.o",
+    "sha256": "f7cbc6cc09d973ca70d7eaf38d6369b9f9b364383db7edf1027b559cce3dd4c7"
+  },
+  {
+    "path": "modules/core/src/types.cpp",
+    "archiveMember": "types.cpp.o",
+    "sha256": "9d49b99da4de14e20c53d3dceb730627fceadb6c107bf9428505972d07c21d72"
+  },
+  {
+    "path": "modules/core/src/umatrix.cpp",
+    "archiveMember": "umatrix.cpp.o",
+    "sha256": "6dd8bd6a4311a396a3a260414d91b50b0a92b5a5616eaa25c1917ce82d474468"
+  },
+  {
+    "path": "modules/imgproc/src/approx.cpp",
+    "archiveMember": "approx.cpp.o",
+    "sha256": "9a98e88ea12287a5f6440525b46a9f784082735685579c2498fd5d11be458ed9"
+  },
+  {
+    "path": "modules/imgproc/src/bilateral_filter.dispatch.cpp",
+    "archiveMember": "bilateral_filter.dispatch.cpp.o",
+    "sha256": "aeb74d7012a74af6a0c52dd89afdff86c085d48db9571139f81da12de5a76248"
+  },
+  {
+    "path": "modules/imgproc/src/box_filter.dispatch.cpp",
+    "archiveMember": "box_filter.dispatch.cpp.o",
+    "sha256": "1c8ff078772153130252f03f14c9beb851ccc49b268d9b97e08708c00aaa93b9"
+  },
+  {
+    "path": "modules/imgproc/src/canny.cpp",
+    "archiveMember": "canny.cpp.o",
+    "sha256": "1b18a3ba3a70c1c15e88ab0ed4166643c2c8648a212d93a20b619765bca08e2c"
+  },
+  {
+    "path": "modules/imgproc/src/clahe.cpp",
+    "archiveMember": "clahe.cpp.o",
+    "sha256": "5a17940a5ee36f064c14617d58b61dca2cf078f003504ab8eed526269b3ba345"
+  },
+  {
+    "path": "modules/imgproc/src/color.cpp",
+    "archiveMember": "color.cpp.o",
+    "sha256": "fe54b52ea660dd9cab1a7d6f200ed875a947b8c32482eea36617929c8633b071"
+  },
+  {
+    "path": "modules/imgproc/src/color_hsv.dispatch.cpp",
+    "archiveMember": "color_hsv.dispatch.cpp.o",
+    "sha256": "0d3bf724733598c1d41aed99b9ed2c799e83e11b5f2d3f7c9ae0a4f6fc183acb"
+  },
+  {
+    "path": "modules/imgproc/src/color_lab.cpp",
+    "archiveMember": "color_lab.cpp.o",
+    "sha256": "4173fee89db800c75a5a38f476648911d7d4eb155f2f4df5a67b46300fbae9b2"
+  },
+  {
+    "path": "modules/imgproc/src/color_rgb.dispatch.cpp",
+    "archiveMember": "color_rgb.dispatch.cpp.o",
+    "sha256": "4376188ade20a5dc0dcdd3e061e8a9fa72d8ef122d0fb8b72f9fe9a9d3d1e003"
+  },
+  {
+    "path": "modules/imgproc/src/color_yuv.dispatch.cpp",
+    "archiveMember": "color_yuv.dispatch.cpp.o",
+    "sha256": "10da4798e048bc872309414834b0507b341be1960cba5b6ea9f2be1ce2878c9b"
+  },
+  {
+    "path": "modules/imgproc/src/connectedcomponents.cpp",
+    "archiveMember": "connectedcomponents.cpp.o",
+    "sha256": "e71b02fc77b374816ea9fb5823be49705c100e977e95ad466daf4f0c55a0dadf"
+  },
+  {
+    "path": "modules/imgproc/src/contours_approx.cpp",
+    "archiveMember": "contours_approx.cpp.o",
+    "sha256": "07d4de811458a3c21fa227056346ac94b668da1487fe20eeac3badaf75bdf8ed"
+  },
+  {
+    "path": "modules/imgproc/src/contours_common.cpp",
+    "archiveMember": "contours_common.cpp.o",
+    "sha256": "ef3369a1bedcca61324ed40cbd5a382ac89d908b40f5aa36971e32487a7845db"
+  },
+  {
+    "path": "modules/imgproc/src/contours_link.cpp",
+    "archiveMember": "contours_link.cpp.o",
+    "sha256": "03de4886ae6e0d259ef517bab8148d64d16fe6caf5395b7c11471222d6e07f44"
+  },
+  {
+    "path": "modules/imgproc/src/contours_new.cpp",
+    "archiveMember": "contours_new.cpp.o",
+    "sha256": "68a2061ed3c7be6c99f1d6af5b9ae7ec3a1b88d451c0c711d629d5085fad3389"
+  },
+  {
+    "path": "modules/imgproc/src/convhull.cpp",
+    "archiveMember": "convhull.cpp.o",
+    "sha256": "bb8d42b1c4bb7d02c3cb87fc3601eaa11f4c3524f7c917ef9592b243d8dbfcce"
+  },
+  {
+    "path": "modules/imgproc/src/corner.cpp",
+    "archiveMember": "corner.cpp.o",
+    "sha256": "90d7ff9ae0ba813b6afb807f7498b79e3158996eb64fdce06fc0275902fdf6dd"
+  },
+  {
+    "path": "modules/imgproc/src/demosaicing.cpp",
+    "archiveMember": "demosaicing.cpp.o",
+    "sha256": "a35d8384039f47b531906ca03c577e5fd93b4319a36206f797b9d0284285ea91"
+  },
+  {
+    "path": "modules/imgproc/src/deriv.cpp",
+    "archiveMember": "deriv.cpp.o",
+    "sha256": "3d35cc923d7452fabc897ec1b59b8b7589d204a824b31b68e11653f3f592ca28"
+  },
+  {
+    "path": "modules/imgproc/src/distransform.cpp",
+    "archiveMember": "distransform.cpp.o",
+    "sha256": "0791d3b42a50965e057a49583022688818ac15cc002c34354fd4cd572fe079c6"
+  },
+  {
+    "path": "modules/imgproc/src/drawing.cpp",
+    "archiveMember": "drawing.cpp.o",
+    "sha256": "fdfb8bb141c7138ce0e448f0e034c4f83cded209d7501f737404bbaf3fbbcba4"
+  },
+  {
+    "path": "modules/imgproc/src/featureselect.cpp",
+    "archiveMember": "featureselect.cpp.o",
+    "sha256": "fe8e96feb7c903c2c15ca050e78d0eacf2ac514f77d740e5e121fc3619c369aa"
+  },
+  {
+    "path": "modules/imgproc/src/filter.dispatch.cpp",
+    "archiveMember": "filter.dispatch.cpp.o",
+    "sha256": "d2acaa247bf832c09ee7d73ff33e14455f3cffc0256da796fdfdf7bfc73d24d1"
+  },
+  {
+    "path": "modules/imgproc/src/floodfill.cpp",
+    "archiveMember": "floodfill.cpp.o",
+    "sha256": "4a894ae218222bc824b9a8384521c572e4e6377b0a8c322a6c93e5f45df25213"
+  },
+  {
+    "path": "modules/imgproc/src/geometry.cpp",
+    "archiveMember": "geometry.cpp.o",
+    "sha256": "2ebda012aaed5566ef4dfef1a5e29e879ed6f5f0bf02b9cb43444370b2617038"
+  },
+  {
+    "path": "modules/imgproc/src/grabcut.cpp",
+    "archiveMember": "grabcut.cpp.o",
+    "sha256": "3f0beac701baf341ca48d18c000ee85926f089786254fcd1805572ebeed3b5ff"
+  },
+  {
+    "path": "modules/imgproc/src/hershey_fonts.cpp",
+    "archiveMember": "hershey_fonts.cpp.o",
+    "sha256": "5fa0d65264f72e5b166d07973aabd49f27cc54d0074062a8efc312bf9ab95432"
+  },
+  {
+    "path": "modules/imgproc/src/histogram.cpp",
+    "archiveMember": "histogram.cpp.o",
+    "sha256": "14413c9b105ce8c8bcec9726c4166ebc9311d612b7e0ef029b4723db2195a992"
+  },
+  {
+    "path": "modules/imgproc/src/hough.cpp",
+    "archiveMember": "hough.cpp.o",
+    "sha256": "77d3effe18101aab897af1b3be0a91f20c8c02051f7dd3b19f84efb9ba9411ba"
+  },
+  {
+    "path": "modules/imgproc/src/imgwarp.cpp",
+    "archiveMember": "imgwarp.cpp.o",
+    "sha256": "9e715ae9f84b133782fb6fdb7d088797d02d8151abac4e646c9fe10a7f4b4aab"
+  },
+  {
+    "path": "modules/imgproc/src/intelligent_scissors.cpp",
+    "archiveMember": "intelligent_scissors.cpp.o",
+    "sha256": "0fc17eb68ce3a558c3e062848a2b60b23c389b518607a6d687408709b8128003"
+  },
+  {
+    "path": "modules/imgproc/src/linefit.cpp",
+    "archiveMember": "linefit.cpp.o",
+    "sha256": "e7d88be5052d68a41c4f51f71c07eaef7370ae2d87707133196a1edc9f25f950"
+  },
+  {
+    "path": "modules/imgproc/src/matchcontours.cpp",
+    "archiveMember": "matchcontours.cpp.o",
+    "sha256": "fe809c857828399730d00d2cfdb3ef38b8cc64b7f74b9ffcb9e8470fbcb32cec"
+  },
+  {
+    "path": "modules/imgproc/src/median_blur.dispatch.cpp",
+    "archiveMember": "median_blur.dispatch.cpp.o",
+    "sha256": "3e822a4303211ad134d4305b9ce1c5843911731a82a5c72da181106d2f404996"
+  },
+  {
+    "path": "modules/imgproc/src/moments.cpp",
+    "archiveMember": "moments.cpp.o",
+    "sha256": "f8ce47495eba8684cef9dd8003d33075dddfb53c2f29eea702419c5ee53257d2"
+  },
+  {
+    "path": "modules/imgproc/src/morph.dispatch.cpp",
+    "archiveMember": "morph.dispatch.cpp.o",
+    "sha256": "f22b48a0e0e5bb13a1e10e717f6a9de9ea7e04f6c8e4dd4071e8bbc09610de23"
+  },
+  {
+    "path": "modules/imgproc/src/pyramids.cpp",
+    "archiveMember": "pyramids.cpp.o",
+    "sha256": "984091fadc2dfa98bbabafc5318ea36923a5f547ec8434a1f627e2092b34c307"
+  },
+  {
+    "path": "modules/imgproc/src/resize.cpp",
+    "archiveMember": "resize.cpp.o",
+    "sha256": "60e44ab978fda269c19055659d0f1d7cdd32c1bfce8853ceb8dd6166833ee177"
+  },
+  {
+    "path": "modules/imgproc/src/rotcalipers.cpp",
+    "archiveMember": "rotcalipers.cpp.o",
+    "sha256": "bdc631e069f14836ddd5c811d56b0d7e71e8cb7383b4f272e87576d9ea9f65a0"
+  },
+  {
+    "path": "modules/imgproc/src/segmentation.cpp",
+    "archiveMember": "segmentation.cpp.o",
+    "sha256": "0742ea6ce71b9e94a72aa1ef0989d1b88c58907083bc5b8b85f349e06ed9848b"
+  },
+  {
+    "path": "modules/imgproc/src/shapedescr.cpp",
+    "archiveMember": "shapedescr.cpp.o",
+    "sha256": "ccc4f911404cf72f48a24a31971d0880634e2112565c35fb32ab462c2420fdc6"
+  },
+  {
+    "path": "modules/imgproc/src/smooth.dispatch.cpp",
+    "archiveMember": "smooth.dispatch.cpp.o",
+    "sha256": "734d42f8f339ede165d504cd8a0f3b77ee387a09c5b6cf8b83a26700bfac08ff"
+  },
+  {
+    "path": "modules/imgproc/src/sumpixels.dispatch.cpp",
+    "archiveMember": "sumpixels.dispatch.cpp.o",
+    "sha256": "211c582bef5962a3158640222478a44518c5b94aa59b34db98274c957b0a41b8"
+  },
+  {
+    "path": "modules/imgproc/src/tables.cpp",
+    "archiveMember": "tables.cpp.o",
+    "sha256": "e7a7fdcb753dace41baef4ac31aff9195dbf23b7c4180e8f0f2f6f7a9e89e56a"
+  },
+  {
+    "path": "modules/imgproc/src/templmatch.cpp",
+    "archiveMember": "templmatch.cpp.o",
+    "sha256": "1e0c8fbde4aa87ae95f24721a6dc4746de9249b435c6c792dcc2fec5d418613a"
+  },
+  {
+    "path": "modules/imgproc/src/thresh.cpp",
+    "archiveMember": "thresh.cpp.o",
+    "sha256": "334504baf244c78bf707c2384ffa8406edb65ff321955a08b473bb021b6455c1"
+  }
+]
