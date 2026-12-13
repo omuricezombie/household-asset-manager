@@ -1,7 +1,7 @@
 name: Teen integration and existing baby / HQ regression QA
 on:
   push:
-    branches: ['candidate', 'main', 'candidate-r5-integration']
+    branches: ['candidate', 'main', 'candidate-r5-integration', 'candidate-ocr-r7-release-c8']
 permissions:
   contents: read
 jobs:
@@ -296,8 +296,12 @@ jobs:
           cd "$RUNNER_TEMP/ham-v0280-stable"
           QA_STABLE_DIR="$RUNNER_TEMP/ham-v0279-stable" python tests/pet_room_static_qa.py
           cp AI_QA_0280_room_static.json "$GITHUB_WORKSPACE/"
-      - run: python tests/r5_integration_provenance.py
-      - run: node tests/r5_integration_cache_qa.cjs .
+      - name: Historical v0.2.82 r5 provenance and cache behavior
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ham-v0282-stable" d6e63e82249f4decdc08f48302aeddff7bcb0faa
+          cd "$RUNNER_TEMP/ham-v0282-stable"
+          python tests/r5_integration_provenance.py
+          node tests/r5_integration_cache_qa.cjs .
       - run: node tests/maintenance_db_mock.cjs
       - run: node tests/maintenance_merchant_qa.cjs
       - run: node tests/dcard_pending_parser_qa.cjs
@@ -318,6 +322,11 @@ jobs:
       - run: node tests/sw_cache_priority_qa.cjs
       - run: python tests/build_growth_standalone.py
       - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
+      - name: OCR release upgrade, offline and rollback
+        run: |
+          mkdir -p artifacts
+          python tests/ocr_release_qa.py "$RUNNER_TEMP/ham-v0282-stable" "$GITHUB_WORKSPACE" \
+            --image "$GITHUB_WORKSPACE/tests/fixtures/ocr-300yen.png" --output artifacts/ocr_release_result.json
       - name: Integrated companion Human QA wrapper verification
         run: |
           python tests/build_bond_human_qa.py artifacts/household_bond_human_qa.html
@@ -451,6 +460,7 @@ jobs:
             AI_QA_0279c2*.json
             AI_QA_0279*.json
             AI_QA_0280*.json
+            artifacts/ocr_release_result.json
             artifacts/maintenance_real_idb_result.json
             artifacts/home_yari_320.json
             artifacts/home_yari_390.json
