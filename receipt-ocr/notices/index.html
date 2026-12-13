@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>レシート読み取りの第三者通知</title>
+<style>body{font:16px/1.65 system-ui,sans-serif;max-width:50rem;margin:auto;padding:16px} li{margin:.3em 0} code{overflow-wrap:anywhere}</style></head><body>
+<h1>レシート読み取りの第三者通知</h1>
+<p>PaddleOCR.js 0.4.2、ONNX Runtime Web 1.31.1、PaddlePaddle PP-OCRv6 small 検出・認識モデルを使用します。</p>
+<p>OpenCV 4.10.0 のコミット <code>71d3237a093b60a27601c20e9ee6c3e52154e8b1</code> から、core・imgproc・JavaScriptバインディングを Emscripten 3.1.64 で再ビルドしました。アプリのOCR Workerへ読み込むため、生成されたモジュールのNode互換ラッパーを調整しています。PaddleOCR SDKのWorkerは、同梱するOpenCVの差し替えと、固定ONNX Runtimeを読み込むために変更されています。</p>
+<ul>
+<li><a href="Boost-1.0-LICENSE.txt">Boost-1.0-LICENSE.txt</a></li>
+<li><a href="Emscripten-AUTHORS.txt">Emscripten-AUTHORS.txt</a></li>
+<li><a href="Emscripten-LICENSE.txt">Emscripten-LICENSE.txt</a></li>
+<li><a href="JSBN-LICENSE.txt">JSBN-LICENSE.txt</a></li>
+<li><a href="ORT-1.31.1-LICENSE.txt">ORT-1.31.1-LICENSE.txt</a></li>
+<li><a href="ORT-1.31.1-ThirdPartyNotices.txt">ORT-1.31.1-ThirdPartyNotices.txt</a></li>
+<li><a href="OpenCV-COPYRIGHT.txt">OpenCV-COPYRIGHT.txt</a></li>
+<li><a href="OpenCV-LICENSE.txt">OpenCV-LICENSE.txt</a></li>
+<li><a href="OpenCV-linked-source-notices.txt">OpenCV-linked-source-notices.txt</a></li>
+<li><a href="OpenCV-linked-sources.json">OpenCV-linked-sources.json</a></li>
+<li><a href="PaddleOCR-SDK-LICENSE.txt">PaddleOCR-SDK-LICENSE.txt</a></li>
+<li><a href="UMD-MIT-LICENSE.txt">UMD-MIT-LICENSE.txt</a></li>
+<li><a href="clipper-6.4.2-COPYRIGHT.txt">clipper-6.4.2-COPYRIGHT.txt</a></li>
+<li><a href="compiler-rt-LICENSE.txt">compiler-rt-LICENSE.txt</a></li>
+<li><a href="dlmalloc-NOTICE.txt">dlmalloc-NOTICE.txt</a></li>
+<li><a href="js-yaml-4.1.1-LICENSE.txt">js-yaml-4.1.1-LICENSE.txt</a></li>
+<li><a href="libcxx-LICENSE.txt">libcxx-LICENSE.txt</a></li>
+<li><a href="libcxxabi-LICENSE.txt">libcxxabi-LICENSE.txt</a></li>
+<li><a href="musl-COPYRIGHT.txt">musl-COPYRIGHT.txt</a></li>
+<li><a href="opencv-linked-objects.json">opencv-linked-objects.json</a></li>
+<li><a href="zlib-LICENSE.txt">zlib-LICENSE.txt</a></li>
+</ul>
+<h2>上流のソース</h2><ul>
+<li><a href="https://github.com/opencv/opencv/tree/71d3237a093b60a27601c20e9ee6c3e52154e8b1">OpenCV 4.10.0</a></li>
+<li><a href="https://github.com/emscripten-core/emscripten/tree/a1fe3902bf73a3802eae0357d273d0e37ea79898">Emscripten 3.1.64 と sysroot</a></li>
+<li><a href="https://github.com/microsoft/onnxruntime/tree/v1.31.1">ONNX Runtime 1.31.1</a></li>
+<li><a href="https://github.com/PaddlePaddle/PaddleOCR/tree/e5046169b225bcdfbe25d45b4e809ff0f1a69c2c">PaddleOCR.js 0.4.2</a></li>
+<li><a href="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/tree/28fe5895c24fd108c19eb3e8479f4ab385fbfc62">PP-OCRv6 small 検出モデル（Apache-2.0）</a></li>
+<li><a href="https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/tree/b8f84f0b80c529de40b4fbb3544b84fa7233a513">PP-OCRv6 small 認識モデル（Apache-2.0）</a></li>
+</ul></body></html>
