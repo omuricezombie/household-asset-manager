@@ -117,6 +117,7 @@ async function showScreen(name,{push=true,panel=null,replace=false,correctionRet
     return false;
   }
   if(replace&&(!history.state?.manageMenu||document.body.classList.contains('app-locked')))return false;
+  if($('receiptOCRDialog').open&&(name!=='input'||panel!=='cash'))dismissReceiptOCR();
   if(name==='input'&&currentScreen!=='input'&&push)resetInputToCurrentMonth();
   const replacingYari=push&&history.state?.yariPanel===true;
   if(name!=='home'||replacingYari){HAM.Yarikuri.close();assetBreakdownRequestId++;closeInlineBreakdown();if($('assetBreakdownDialog').open)$('assetBreakdownDialog').close();}
@@ -223,7 +224,12 @@ function setupNavigationHistory(initialScreen='home'){
   }
   historyReady=true;
   window.addEventListener('popstate',async e=>{
+    resetReceiptOCRClose();
     const st=e.state;
+    if(st?.screen==='input'&&st.panel==='cash'&&currentScreen==='input'&&currentPanel==='cash'){
+      if(st.receiptOCR){openReceiptOCR(false);return;}
+      if($('receiptOCRDialog').open){dismissReceiptOCR();return;}
+    }
     if(currentScreen==='transfer'&&st?.hamNav==='screen'&&(st.screen!=='transfer'||(st.panel||null)!==currentPanel)&&HAM.TransferUI.isEditing()&&!HAM.TransferUI.isBusy()){HAM.TransferUI.dismissDraft();history.pushState({hamNav:'screen',screen:'transfer',panel:currentPanel},'',location.href);return;}
     if(st?.hamNav==='screen'){
       if(st.screen==='home'&&currentScreen==='home'&&!st.manageMenu&&!$('manageMenu').open){
@@ -2285,7 +2291,7 @@ const NEW_START_KEY='householdStartV1';
 const MANUAL_PAYMENT=[['cash','現金'],['credit_card','クレジットカード'],['electronic_money','電子マネー（iD等）'],['qr','QRコード決済（d払い等）'],['bank_transfer','銀行振込・引落し'],['other','その他']];
 const MANUAL_FUND=[['','選択してください'],['dcard','dカード'],['other_card','dカード以外のクレジットカード'],['bank','銀行口座'],['stored_balance','チャージ残高'],['other','その他（dカード以外）'],['unknown','不明・確認待ち']];
 const NEW_PRESETS=[{label:'食費',category:'食費'},{label:'日用品',category:'日用品'},{label:'交通費',category:'交通費'},{label:'その他',category:'未分類'}];
-let manualExpenseBusy=false, profileInitialEdit=false, newStartMonth=null;
+let manualExpenseBusy=false, receiptOCRDraft=false, profileInitialEdit=false, newStartMonth=null;
 async function noHouseholdRecords(){
   const data=await Promise.all(['transactions','cardImports','assetSnapshots','pointSnapshots','paymentPlans'].map(k=>DB.getAll(k)));
   return data.every(rows=>!rows.length)&&!(await DB.getAll('monthStatus')).some(r=>r.completedAt);
@@ -2332,21 +2338,203 @@ async function validateManualOrdinary(row,old=null){
   return source;
 }
 function renderManualFunding(methodEl,fundEl,wrap,note){const method=methodEl.value;const selected=fundEl.value;fundEl.innerHTML=selectOptions(manualFundingOptions(method),selected);wrap.classList.toggle('hidden',['cash','bank_transfer'].includes(method));note.textContent=method==='cash'?'財布の現金残高を管理している場合は、現金の増減にも反映します。':method==='bank_transfer'?'銀行口座からの支出として登録します。確認済み残高は変更しません。':'決済方法と支払元は別です。例：d払いでdカードを使った場合は、支払元にdカードを選択します。dカードCSVを使う月は同じ支払を手入力しないでください。';}
-function updateManualPaymentFields(){const m=$('manualPaymentMethod'),f=$('manualFundingSource');renderManualFunding(m,f,$('manualFundingWrap'),$('manualPaymentNote'));const method=MANUAL_PAYMENT.find(x=>x[0]===m.value)?.[1]||'現金';const fund=MANUAL_FUND.find(x=>x[0]===f.value)?.[1];$('manualPaySummary').textContent=method+(!['cash','bank_transfer'].includes(m.value)&&fund&&f.value?' ／ '+fund:'');}
+function updateManualPaymentFields(){const m=$('manualPaymentMethod'),f=$('manualFundingSource');renderManualFunding(m,f,$('manualFundingWrap'),$('manualPaymentNote'));const method=MANUAL_PAYMENT.find(x=>x[0]===m.value)?.[1]||'選択してください';const fund=MANUAL_FUND.find(x=>x[0]===f.value)?.[1];$('manualPaySummary').textContent=method+(!['cash','bank_transfer'].includes(m.value)&&fund&&f.value?' ／ '+fund:'');}
 function bindManualOrdinary(){const m=$('manualPaymentMethod'),f=$('manualFundingSource');m.innerHTML=selectOptions(MANUAL_PAYMENT,'cash');f.innerHTML=selectOptions(MANUAL_FUND,'');m.onchange=()=>{f.value='';updateManualPaymentFields();};f.onchange=updateManualPaymentFields;updateManualPaymentFields();}
-async function applyManualPaymentDefault(){const p=profileNormalize((await DB.get('settings',PROFILE_KEY))?.value);const date=$('cashDate').value||dateForSelected();const policy=profilePolicyAt(p,DB.monthOfDate(date));let d=p.display.paymentDefault||{method:'cash',funding:'wallet_cash'};if(policy.mode==='dcard'&&d.funding==='dcard')d={method:'cash',funding:'wallet_cash'};$('manualPaymentMethod').value=d.method;$('manualFundingSource').innerHTML=selectOptions(manualFundingOptions(d.method),d.funding);updateManualPaymentFields();$('manualPaymentDetails').open=false;$('manualCsvHint').classList.toggle('hidden',policy.mode!=='dcard');}
+async function applyManualPaymentDefault(){const p=profileNormalize((await DB.get('settings',PROFILE_KEY))?.value);const date=$('cashDate').value||dateForSelected();const policy=profilePolicyAt(p,DB.monthOfDate(date));let d=p.display.paymentDefault||{method:'cash',funding:'wallet_cash'};if(policy.mode==='dcard'&&d.funding==='dcard')d={method:'cash',funding:'wallet_cash'};if(receiptOCRDraft){requireReceiptPayment();return;}$('manualPaymentMethod').querySelector('option[value=""]')?.remove();$('manualPaymentMethod').value=d.method;$('manualFundingSource').innerHTML=selectOptions(manualFundingOptions(d.method),d.funding);updateManualPaymentFields();$('manualPaymentDetails').open=false;$('manualCsvHint').classList.toggle('hidden',policy.mode!=='dcard');}
+
+function requireReceiptPayment(){
+  const method=$('manualPaymentMethod');
+  if(!method.querySelector('option[value=""]'))method.prepend(new Option('選択してください',''));
+  method.value='';
+  $('manualFundingSource').value='';
+  updateManualPaymentFields();
+  $('manualPaymentDetails').open=true;
+  $('manualCsvHint').classList.remove('hidden');
+}
+
+let receiptOCRLoadTimer=0, receiptOCRCloseTimer=0, receiptOCRSession=0;
+
+function resetReceiptOCRClose(){
+  clearTimeout(receiptOCRCloseTimer);
+  receiptOCRCloseTimer=0;
+}
+
+function resetReceiptOCRPicker(){
+  const picker=$('receiptOCRParentPicker');
+  picker.classList.add('hidden');
+  picker.replaceChildren();
+}
+
+function readyReceiptOCRDocument(frame){
+  const doc=frame?.contentDocument;
+  return doc?.documentElement?.dataset.receiptOcrReady==='0284' ? doc : null;
+}
+
+function releaseReceiptOCRFrame(frame){
+  frame.hidden=true;
+  const doc=readyReceiptOCRDocument(frame);
+  if(!doc?.documentElement.dataset.receiptOcrSession)return;
+  delete doc.documentElement.dataset.receiptOcrSession;
+  // Release the image, OCR job and results while preserving the loaded document.
+  doc.dispatchEvent(new Event('household-receipt-ocr:dispose'));
+}
+
+function destroyReceiptOCRFrame(){
+  resetReceiptOCRPicker();
+  clearTimeout(receiptOCRLoadTimer);
+  receiptOCRLoadTimer=0;
+  const frame=$('receiptOCRView').firstElementChild;
+  if(!frame)return;
+  frame.onload=null;
+  releaseReceiptOCRFrame(frame);
+  frame.remove();
+}
+
+function revealReceiptOCR(frame){
+  if(!$('receiptOCRDialog').open||$('receiptOCRView').firstElementChild!==frame)return;
+  const doc=readyReceiptOCRDocument(frame);
+  if(!doc)return;
+  clearTimeout(receiptOCRLoadTimer);
+  receiptOCRLoadTimer=0;
+  doc.documentElement.dataset.receiptOcrSession=String(receiptOCRSession);
+  $('receiptOCRLoading').classList.add('hidden');
+  frame.hidden=false;
+  $('receiptOCRParentPicker').classList.remove('hidden');
+}
+
+function showReceiptOCRLoadError(){
+  destroyReceiptOCRFrame();
+  $('receiptOCRLoading').classList.add('hidden');
+  $('receiptOCRLoadError').classList.remove('hidden');
+}
+
+function loadReceiptOCR(){
+  const view=$('receiptOCRView');
+  let frame=view.firstElementChild;
+  const reuse=Boolean(readyReceiptOCRDocument(frame));
+  if(!reuse){
+    destroyReceiptOCRFrame();
+    let readerHTML;
+    try{
+      readerHTML=JSON.parse($('receiptOCRDocument').textContent);
+    }catch(_){
+      showReceiptOCRLoadError();
+      return;
+    }
+    frame=document.createElement('iframe');
+    frame.title='レシートの画像と読み取り結果';
+    frame.srcdoc=readerHTML;
+    frame.hidden=true;
+    frame.onload=()=>revealReceiptOCR(frame);
+  }
+  const session=String(++receiptOCRSession);
+  const picker=$('receiptOCRParentPickerTemplate').content.cloneNode(true);
+  for(const input of picker.querySelectorAll('input[type="file"]')){
+    input.addEventListener('change',()=>{
+      const file=input.files[0];
+      input.value='';
+      if(!file||view.firstElementChild!==frame||frame.hidden||!$('receiptOCRDialog').open||
+         session!==String(receiptOCRSession))return;
+      frame.contentWindow?.postMessage({type:'household-receipt-ocr:select-file',file,session},location.origin);
+    });
+  }
+  $('receiptOCRParentPicker').replaceChildren(picker);
+  $('receiptOCRLoadError').classList.add('hidden');
+  if(reuse){
+    revealReceiptOCR(frame);
+    return;
+  }
+  $('receiptOCRLoading').classList.remove('hidden');
+  view.append(frame);
+  receiptOCRLoadTimer=setTimeout(()=>{
+    if(view.firstElementChild!==frame||!frame.hidden)return;
+    showReceiptOCRLoadError();
+  },8000);
+}
+
+function openReceiptOCR(push=true){
+  const dialog=$('receiptOCRDialog');
+  if(dialog.open||receiptOCRCloseTimer||document.body.classList.contains('app-locked')||currentScreen!=='input'||currentPanel!=='cash')return;
+  dialog.showModal();
+  if(push&&historyReady&&!history.state?.receiptOCR)history.pushState({...history.state,receiptOCR:true},'',location.href);
+  loadReceiptOCR();
+}
+
+function dismissReceiptOCR(){
+  const frame=$('receiptOCRView').firstElementChild;
+  if(readyReceiptOCRDocument(frame)){
+    resetReceiptOCRPicker();
+    releaseReceiptOCRFrame(frame);
+  }else{
+    destroyReceiptOCRFrame();
+  }
+  if($('receiptOCRDialog').open)$('receiptOCRDialog').close();
+}
+
+function closeReceiptOCR(){
+  if(receiptOCRCloseTimer)return;
+  dismissReceiptOCR();
+  if(historyReady&&history.state?.receiptOCR){
+    // Reuse the current overlay entry on reopen if Back produces no popstate.
+    receiptOCRCloseTimer=setTimeout(resetReceiptOCRClose,1000);
+    history.back();
+  }
+}
+
+function bindReceiptOCR(){
+  $('openReceiptOCR').onclick=()=>openReceiptOCR();
+  $('retryReceiptOCR').onclick=()=>{if($('receiptOCRDialog').open&&!receiptOCRCloseTimer)loadReceiptOCR();};
+  $('closeReceiptOCR').onclick=closeReceiptOCR;
+  $('receiptOCRDialog').addEventListener('cancel',e=>{
+    if(e.target!==e.currentTarget)return; // A native file-picker cancellation bubbles to the dialog.
+    e.preventDefault();
+    closeReceiptOCR();
+  });
+  window.addEventListener('pagehide',()=>{
+    resetReceiptOCRClose();
+    dismissReceiptOCR();
+    destroyReceiptOCRFrame();
+  });
+  window.addEventListener('message',e=>{
+    const frame=$('receiptOCRView').firstElementChild;
+    if(!$('receiptOCRDialog').open||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||!e.data)return;
+    if(e.data.type==='household-receipt-ocr:ready'){
+      revealReceiptOCR(frame);
+      return;
+    }
+    const {type,amount,date,merchant,session}=e.data;
+    if(type!=='household-receipt-ocr:transfer'||session!==String(receiptOCRSession)||frame.hidden||receiptOCRCloseTimer||manualExpenseBusy||csvImportInProgress||document.body.classList.contains('app-locked')||
+      !Number.isSafeInteger(amount)||amount<=0||typeof date!=='string'||!isValidCashEditDate(date)||typeof merchant!=='string'||merchant.length>120)return;
+    const amountField=$('cashAmount'),dateField=$('cashDate'),merchantField=$('cashMerchant');
+    const changesAmount=amountField.value&&parseAmount(amountField.value)!==amount;
+    const changesDate=dateField.value&&dateField.value!==date;
+    const changesStore=merchant&&merchantField.value&&merchantField.value!==merchant;
+    if((changesAmount||changesDate||changesStore)&&!confirm('入力済みの項目を読み取り結果で上書きしますか？'))return;
+    amountField.value=String(amount);
+    formatAmountInput(amountField);
+    dateField.value=date;
+    if(merchant)merchantField.value=merchant;
+    dateField.closest('details').open=true;
+    receiptOCRDraft=true;
+    requireReceiptPayment();
+    $('manualExpenseError').textContent='';
+    closeReceiptOCR();
+    toast('支出フォームに転記しました。支払方法を選んでください。');
+  });
+}
 
 async function saveManualOrdinary(){
   if(manualExpenseBusy||csvImportInProgress)return toast('保存・CSV取込処理中です。');
   const amount=parseAmount($('cashAmount').value),category=$('cashCategory').value||'未分類',date=$('cashDate').value||dateForSelected(),method=$('manualPaymentMethod').value;
   if(!Number.isSafeInteger(amount)||amount<=0)return toast('金額を入力してください。');
+  if(receiptOCRDraft&&(!$('cashDate').value||!method))return toast('日付と支払方法を確認してください。');
   if(!confirmNonCurrentEntry(date))return;
   manualExpenseBusy=true;$('cashSave').disabled=true;$('manualExpenseError').textContent='';let saved=false;
   try{
     const at=DB.now(),row={id:DB.uid('tx'),date,month:DB.monthOfDate(date),kind:'expense',amount,paymentMethod:method,merchantRaw:$('cashMerchant').value.trim(),merchantNormalized:$('cashMerchant').value.trim(),category,mealType:category==='食費'?($('cashMealType').value||null):null,isTemporaryExpense:$('cashTemporary').checked,sourceType:'manual',createdAt:at,updatedAt:at,fundingSource:$('manualFundingSource').value};
     const guard=await DB.householdEvidence(),source=await validateManualOrdinary(row);
     if(method==='cash')delete row.fundingSource;else Object.assign(row,{fundingSource:source,manualExpenseV1:true});
-    await persistManualOrdinary(row,guard);saved=true;
+    await persistManualOrdinary(row,guard);saved=true;receiptOCRDraft=false;
     $('cashAmount').value='';$('cashMerchant').value='';$('cashTemporary').checked=false;$$('[data-preset]').forEach(x=>x.classList.remove('active'));await applyManualPaymentDefault();
     toast(method==='cash'?'現金支出を保存しました。':'支出を保存しました。');await renderHome();
   }catch(e){$('manualExpenseError').textContent=(saved?'支出は保存済みです。画面の更新に失敗しました：':'保存できません：')+e.message;toast(saved?'保存済みです。画面を開き直してください。':e.message);}finally{manualExpenseBusy=false;$('cashSave').disabled=false;}
@@ -2527,7 +2715,7 @@ function bind(){
   setupAmountInput($('advanceOwn'),updateAdvanceCalc);
   $('advanceCategory').onchange=updateAdvanceCalc;
   fillCategorySelect($('advanceCategory'));fillMealSelect($('advanceMealType'));updateAdvanceCalc();
-  bindManualOrdinary();$('cashSave').onclick=saveManualOrdinary;$('incomeSave').onclick=saveIncome;$('rentSave').onclick=saveRent;$('advanceSave').onclick=saveAdvance;
+  bindManualOrdinary();bindReceiptOCR();$('cashSave').onclick=saveManualOrdinary;$('incomeSave').onclick=saveIncome;$('rentSave').onclick=saveRent;$('advanceSave').onclick=saveAdvance;
   $$('[data-advance-mode]').forEach(b=>b.onclick=()=>{$$('[data-advance-mode]').forEach(x=>x.classList.toggle('active',x===b));$('advanceNew').classList.toggle('hidden',b.dataset.advanceMode!=='new');$('advanceRepay').classList.toggle('hidden',b.dataset.advanceMode!=='repay');if(b.dataset.advanceMode==='repay')renderOutstanding();});
   $('cashCategory').onchange=()=>{$('cashMealWrap').classList.toggle('hidden',$('cashCategory').value!=='食費');};
   $('dcardFile').onchange=e=>{if(e.target.files[0])void handleCsvFile(e.target.files[0]);};$('csvImportButton').onclick=importPreparedCsv;
@@ -2600,6 +2788,7 @@ function showLock(){
   if(!lockConfig())return;
   clearUnlockSession();
   cancelSwipeAnchor();
+  if($('receiptOCRDialog').open)closeReceiptOCR();
   if($('manageMenu').open){hideManageMenu();if(history.state?.manageMenu){manageMenuDismissed=true;history.back();}}
   document.body.classList.add('app-locked');
   $('lockOverlay').classList.remove('hidden');
