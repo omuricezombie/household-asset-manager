@@ -178,6 +178,27 @@ def run(context, page, server, url, stable, candidate, checks):
     check('re-update and stable JSON round trip preserve balances and keep the app origin',
           summary()['categories'] == {'食費': 4400, '教育費': 5000}
           and urlsplit(page.url).netloc == urlsplit(url).netloc)
+    page.locator('[data-nav=home]').click()
+    page.locator('[data-go=input][data-subview=csv]').click()
+    follow_up_csv = CSV.splitlines()[0] + (
+        '\n2026/10/22,架空松屋追加分,1800,1800,1回,,'
+        '\n2026/11/22,架空ローソン追加分,430,430,1回,,\n'
+    )
+    page.locator('#dcardFile').set_input_files({
+        'name': 'qa_20270110.csv', 'mimeType': 'text/csv', 'buffer': follow_up_csv.encode('utf-8'),
+    })
+    page.locator('#csvImportButton').click()
+    expect(page.locator('#csvPreview')).to_contain_text('2件を登録しました')
+    check('candidate CSV completion offers a shortcut per usage month',
+          page.locator('[data-other-expense-month]').evaluate_all(
+              'nodes => nodes.map(node => node.dataset.otherExpenseMonth)') == ['2026-10', '2026-11'])
+    page.locator('[data-other-expense-month="2026-10"]').click()
+    expect(page.locator('#globalMonth')).to_have_value('2026-10')
+    expect(page.locator('#historyOtherExpenseWrap')).to_have_attribute('open', '')
+    expect(page.locator('#historyOtherExpenseList')).to_contain_text('架空松屋追加分')
+    check('CSV shortcut opens the matching usage month without changing other records',
+          page.locator('#historyOtherExpenseList [data-other-expense-row]').count() == 1
+          and summary()['categories']['食費'] == 4830)
     check('no receipt-engine download on ordinary operation', not any('/receipt-ocr/assets/' in u for u in routes))
     check('no uncaught application errors', not errors)
 
