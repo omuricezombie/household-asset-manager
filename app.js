@@ -281,6 +281,8 @@ function bankReferenceNote(bank){
   const notes=[];
   if(bank.adjustment)notes.push('給与・賞与 '+A.formatSigned(bank.adjustment)+' を参考加算。引き落とし等は月末の実残高確認時に反映します。');
   if(bank.held)notes.push('給与・賞与 '+formatYen(bank.held)+' は入金先・確認時点が特定できないため二重計上防止のため加算保留中です。');
+  if(bank.transferAdjustment)notes.push('確認後のATM出金 '+A.formatSigned(bank.transferAdjustment)+' を銀行の参考残高に反映しています。');
+  if(bank.transferHeld)notes.push('銀行残高との重複を避けるため、ATM出金 '+formatYen(bank.transferHeld)+' を総資産・流動資産の合計から一時的に差し引いています。');
   if(bank.missing)notes.push('未確認の銀行残高があります。');
   return notes.join(' ');
 }
@@ -341,12 +343,22 @@ async function renderHome(){
   const wallet=cur.assets.rows.find(x=>x.account.id==='cash-wallet');
   const walletValue=wallet?.liveCash?.value??(wallet?.snapshot?wallet.value:null);
   const walletText=walletValue==null?'未登録':formatYen(walletValue);
-  const walletDetail=walletValue==null?'月末更新で残高を登録':wallet?.liveCash?.isEstimated?'現金移動を自動反映':'最終確認残高';
+  const walletDetail=walletValue==null?'月末更新で残高を登録':wallet?.liveCash?.transferAdjustment
+    ?'推定残高・ATM出金 '+A.formatSigned(wallet.liveCash.transferAdjustment)
+    :wallet?.liveCash?.isEstimated?'推定残高・現金取引を反映':'最終確認残高';
   const pointText=points.rows.some(x=>x.snapshot)?points.total.toLocaleString('ja-JP')+' pt':'未登録';
   const homeAssets=A.homeAssetSummary(selectedMonth,cur.assets,cur.transactions),bank=homeAssets.bank;
-  const bankNote=bankReferenceNote(bank),estimated=bank.adjustment!==0;
-  const bankLabel=estimated?'銀行預金（参考）':bank.missing?'銀行預金（登録分）':'銀行預金';
-  $('homeAssetSummary').innerHTML=[metric('財布現金',walletText,walletDetail,'','wallet'),metric('ポイント合計',pointText,points.rows.some(x=>!x.snapshot)?'未登録のポイントあり':'','','points'),metric(bankLabel,bank.hasBalance?bank.value:'未登録',estimated?'給与・賞与 '+A.formatSigned(bank.adjustment):bank.held?'自動加算保留':'最終確認残高','','bank'),metric(estimated?'総資産（参考）':'総資産',homeAssets.total,estimated?'給与・賞与を反映':A.formatSigned(cur.assets.total-prev.assets.total),estimated?'':cur.assets.total>=prev.assets.total?'good':'warn','total'),metric(estimated?'流動資産（参考）':'流動資産',homeAssets.liquid,'','','liquid'),metric('支払確保済',reserved,'','','reserved')].join('')+(adv?'<p class="muted">未回収立替 '+formatYen(adv)+'</p>':'')+(bankNote?'<p class="muted" style="grid-column:1/-1">'+esc(bankNote)+'</p>':'');
+  const assetNotes=[bankReferenceNote(bank),wallet?.liveCash?.transfers?.unavailable
+    ?'移動記録を読み込めないため、ATM出金の推定反映を保留しています。':''].filter(Boolean).join(' ');
+  const estimatedBank=!!(bank.adjustment||bank.transferAdjustment);
+  const estimated=!!(estimatedBank||bank.transferHeld||wallet?.liveCash?.transferAdjustment);
+  const bankLabel=estimatedBank?'銀行預金（参考）':bank.missing?'銀行預金（登録分）':'銀行預金';
+  const bankDetail=bank.transferAdjustment?'ATM出金 '+A.formatSigned(bank.transferAdjustment)
+    :bank.adjustment?'給与・賞与 '+A.formatSigned(bank.adjustment):bank.held?'自動加算保留':'最終確認残高';
+  const totalDetail=bank.transferHeld?'ATM出金の重複分を調整'
+    :estimated?(bank.adjustment?'給与・賞与を反映':'ATM出金を反映'):A.formatSigned(cur.assets.total-prev.assets.total);
+  const pendingTransfers=wallet?.liveCash?.transfers?.pending.length||0;
+  $('homeAssetSummary').innerHTML=[metric('財布現金',walletText,walletDetail,'','wallet'),metric('ポイント合計',pointText,points.rows.some(x=>!x.snapshot)?'未登録のポイントあり':'','','points'),metric(bankLabel,bank.hasBalance?bank.value:'未登録',bankDetail,'','bank'),metric(estimated?'総資産（参考）':'総資産',homeAssets.total,totalDetail,estimated?'':cur.assets.total>=prev.assets.total?'good':'warn','total'),metric(estimated?'流動資産（参考）':'流動資産',homeAssets.liquid,'','','liquid'),metric('支払確保済',reserved,'','','reserved')].join('')+(adv?'<p class="muted">未回収立替 '+formatYen(adv)+'</p>':'')+(assetNotes?'<p class="muted" style="grid-column:1/-1">'+esc(assetNotes)+'</p>':'')+(pendingTransfers?'<button type="button" data-wallet-transfer-review style="grid-column:1/-1">財布へのATM出金を確認（'+pendingTransfers+'件）</button>':'');
   if(newStartMonth&&!cur.assets.rows.some(r=>r.snapshot)){for(const id of ['total','liquid']){const node=$('homeAssetSummary').querySelector(`[data-asset-breakdown="${id}"] .value`);if(node){node.textContent='未登録';node.parentElement.querySelector('.delta')?.remove();}}}
   await renderHomeReviewOrInsights();
   const up=plans.slice(0,4);$('homePayments').innerHTML=up.length?up.map(p=>`<div class="status-row"><div><strong>${esc(p.name)}</strong><div class="status-meta">${esc(p.dueDate||'日付未設定')}</div></div><div>${formatYen(p.amount)}</div></div>`).join(''):'<p class="muted">登録済みの支払予定はありません。</p>';
@@ -462,17 +474,21 @@ async function openAssetBreakdown(kind){
         total=wallet?.value||0;
         if(wallet?.snapshot){
           rows=[breakdownRow('最終確認残高',live?.baseValue??wallet.snapshot.value)];
-          if(live?.movement)rows.push(breakdownRow('確認後の現金増減',live.movement,'入力済み現金取引を反映'));
+          if(live?.cashAdjustment)rows.push(breakdownRow('確認後の現金取引',live.cashAdjustment));
+          if(live?.transferAdjustment)rows.push(breakdownRow('確認後のATM出金',live.transferAdjustment));
         }else rows=[`<p class="muted">財布現金の残高は未登録です。</p>`];
-        foot='現在の表示残高は登録された残高と現金取引から計算しています。';
+        foot='最終確認残高を基準に、確認後の現金取引とATM出金を反映します。';
       }else{
         const source=kind==='bank'?data.rows.filter(r=>r.account.category==='bank'):kind==='liquid'?data.rows.filter(r=>['bank','cash'].includes(r.account.category)):data.rows;
         total=kind==='bank'?data.bank.value:kind==='liquid'?data.liquid:data.total;
-        rows=source.map(r=>breakdownRow(r.account.name,r.value,r.snapshot?'':'残高未登録'));
+        rows=source.map(r=>breakdownRow(r.account.name,r.value,
+          r.bankTransferAdjustment?'確認時 '+formatYen(r.snapshot.value)+' / ATM出金 '+A.formatSigned(r.bankTransferAdjustment)
+            :r.snapshot?'':'残高未登録'));
         if(data.bank.adjustment)rows.push(breakdownRow('給与・賞与の参考加算',data.bank.adjustment,'入金先未指定・銀行合計にのみ反映'));
+        if(kind!=='bank'&&data.bank.transferHeld)rows.push(breakdownRow('ATM出金の重複防止調整',-data.bank.transferHeld,'銀行残高との前後関係が不明'));
         const note=bankReferenceNote(data.bank);
         showFoot=!!note||kind==='bank';
-        foot=(kind==='bank'?'個別銀行は最終確認残高です。':kind==='liquid'?'銀行・現金の残高合計です。株式・DC・ポイントは含みません。':'登録された資産残高の合計です。ポイントは含みません。')+(note?' '+note:'');
+        foot=(kind==='bank'?'銀行残高は最終確認額を基準に表示します。':kind==='liquid'?'銀行・現金の残高合計です。株式・DC・ポイントは含みません。':'登録された資産残高の合計です。ポイントは含みません。')+(note?' '+note:'');
       }
     }
     if(requestId!==assetBreakdownRequestId||selectedMonth!==month)return;
@@ -1395,25 +1411,32 @@ async function importPreparedCsv(){
   }catch(e){console.error(e);if(e.message?.includes('CSV照合候補を再確認'))void renderCsvAdvanceMatches();toast('取込に失敗しました: '+e.message);}
   finally{csvImportInProgress=false;$('csvImportButton').disabled=false;}
 }
+function renderWalletMovementNotice(walletLive){
+  const walletDirty=!!walletLive.isEstimated;
+  $('walletMovementNotice').classList.toggle('hidden',!walletDirty);
+  if(walletDirty)$('walletMovementNotice').innerHTML=`<div class="alert warn"><strong>財布の推定残高 ${formatYen(walletLive.value)}</strong><div class="muted">最終確認 ${formatYen(walletLive.baseValue)} / 確認後の増減 ${A.formatSigned(walletLive.movement)}。実残高を確認して月末残高を更新できます。</div></div>`;
+}
 async function renderMonthEnd(){
   const walletLive=await A.liveCashBalance(selectedMonth);
-  const walletDirty=!!(walletLive&&walletLive.value!=null&&walletLive.movement!==0&&selectedMonth===DB.currentMonth());
-  $('walletMovementNotice').classList.toggle('hidden',!walletDirty);
-  if(walletDirty)$('walletMovementNotice').innerHTML=`<div class="alert warn"><strong>財布に現金移動があります</strong><div class="muted">現在残高 ${formatYen(walletLive.value)}（確認時 ${formatYen(walletLive.baseValue)} / 自動反映 ${A.formatSigned(walletLive.movement)}）。実際の財布残高を確認してください。</div></div>`;
+  renderWalletMovementNotice(walletLive);
   const accounts=(await DB.getAll('accounts')).filter(x=>x.active!==false).sort((a,b)=>n(a.sortOrder)-n(b.sortOrder));const rows=[];
   $('monthEndBankPrompt').classList.toggle('hidden',accounts.some(x=>x.category==='bank'));
   for(const a of accounts){
     const cur=await DB.get('assetSnapshots',[selectedMonth,a.id]),prev=await DB.latestSnapshot(a.id,DB.prevMonth(selectedMonth));
     const live=a.id==='cash-wallet'?walletLive:null;
-    const liveDirty=!!(live&&live.value!=null&&live.movement!==0&&selectedMonth===DB.currentMonth());
+    const liveDirty=!!live?.isEstimated;
     const val=live&&live.value!=null?live.value:(cur?cur.value:(prev?prev.value:''));
     const diff=prev&&val!==''?n(val)-n(prev.value):'';
     const meta=liveDirty?`確認時 ${formatYen(live.baseValue)} / 自動反映 ${A.formatSigned(live.movement)}`:`前回 ${prev?formatYen(prev.value):'—'}`;
-    const badge=liveDirty?'要確認（現金移動あり）':(cur?.confirmed?'確認済':'未確認');
+    const badge=liveDirty?'推定残高':(cur?.confirmed?'確認済':'未確認');
     const sameDisabled=!prev||liveDirty?'disabled':'';
-    rows.push(`<div class="asset-row" data-asset="${a.id}"><div class="asset-head"><div><strong>${esc(a.name)}</strong><div class="status-meta">${meta}</div></div><span class="badge">${badge}</span></div><div class="asset-values"><label>今月値<input data-asset-value="${a.id}" type="text" inputmode="numeric" autocomplete="off" value="${formatAmount(val)}"></label><label>差額<input type="text" value="${diff===''?'':formatSignedAmount(diff)}" readonly></label></div><div class="inline-actions"><button data-asset-same="${a.id}" ${sameDisabled}>変更なし</button></div></div>`);
+    const confirmWallet=a.id==='cash-wallet'&&selectedMonth===DB.currentMonth()&&(liveDirty||live?.transfers?.pending.length)
+      ?'<button type="button" id="confirmWalletActual">この金額で実残高を確認</button>':'';
+    rows.push(`<div class="asset-row" data-asset="${a.id}"><div class="asset-head"><div><strong>${esc(a.name)}</strong><div class="status-meta">${meta}</div></div><span class="badge">${badge}</span></div><div class="asset-values"><label>今月値<input data-asset-value="${a.id}" type="text" inputmode="numeric" autocomplete="off" value="${formatAmount(val)}"></label><label>差額<input type="text" value="${diff===''?'':formatSignedAmount(diff)}" readonly></label></div><div class="inline-actions"><button data-asset-same="${a.id}" ${sameDisabled}>変更なし</button>${confirmWallet}</div></div>`);
   }
   $('monthEndAccounts').innerHTML=rows.join('');bindMonthEndAutoSave('asset');$$('[data-asset-same]').forEach(b=>b.onclick=()=>saveAsset(b.dataset.assetSame,true));
+  const confirmWallet=$('confirmWalletActual');
+  if(confirmWallet)confirmWallet.onclick=()=>saveAsset('cash-wallet',false);
   const points=(await DB.getAll('pointAccounts')).filter(x=>x.active!==false).sort((a,b)=>n(a.sortOrder)-n(b.sortOrder));const prows=[];for(const p of points){const cur=await DB.get('pointSnapshots',[selectedMonth,p.id]),prev=await DB.latestPointSnapshot(p.id,DB.prevMonth(selectedMonth));const val=cur?cur.value:(prev?prev.value:'');const diff=prev&&val!==''?n(val)-n(prev.value):'';prows.push(`<div class="asset-row"><div class="asset-head"><div><strong>${esc(p.name)}</strong><div class="status-meta">前回 ${prev?n(prev.value).toLocaleString('ja-JP')+' pt':'—'}</div></div><span class="badge">${cur?.confirmed?'確認済':'未確認'}</span></div><div class="asset-values"><label>今月<input data-point-value="${p.id}" type="text" inputmode="numeric" autocomplete="off" value="${formatAmount(val)}"></label><label>差額<input type="text" value="${diff===''?'':formatSignedAmount(diff)}" readonly></label></div><div class="inline-actions"><button data-point-same="${p.id}" ${prev?'':'disabled'}>変更なし</button></div></div>`);}
   $('monthEndPoints').innerHTML=prows.join('');bindMonthEndAutoSave('point');$$('[data-point-same]').forEach(b=>b.onclick=()=>savePoint(b.dataset.pointSame,true));await renderChecklist();
 }
@@ -1457,14 +1480,14 @@ function persistMonthEndInput(input,same=false){
       if(same&&!previous)throw new Error('前月値がありません。');
       if(isAsset&&same&&id==='cash-wallet'&&month===DB.currentMonth()){
         const live=await A.liveCashBalance(month,id);
-        if(live.movement!==0)throw new Error('現金移動が反映されています。現在残高を確認してください。');
+        if(live.isEstimated)throw new Error('現金移動が反映されています。現在残高を確認してください。');
       }
       if(!same&&raw==='')throw new Error('残高を入力してください。');
       const value=same?Number(previous.value):parseAmount(raw);
       if(!Number.isSafeInteger(value)||value<0)throw new Error('0以上の整数で入力してください。');
       const at=DB.now();
       if(isAsset){
-        await DB.put('assetSnapshots',{month,accountId:id,value,confirmed:true,confirmedAt:at,updatedAt:at});
+        await HAM.TransferUI.store.saveBalanceSnapshot({month,accountId:id,value,confirmed:true,confirmedAt:at,updatedAt:at});
       }else{
         await DB.put('pointSnapshots',{month,pointAccountId:id,value,confirmed:true,updatedAt:at});
       }
@@ -1478,6 +1501,11 @@ function persistMonthEndInput(input,same=false){
       }
       const delta=input.closest('.asset-row')?.querySelector('input[readonly]');
       if(delta)delta.value=previous?formatSignedAmount(value-Number(previous.value)):'';
+      if(isAsset&&id==='cash-wallet'&&month===selectedMonth&&input.isConnected){
+        const live=await A.liveCashBalance(month,id);
+        renderWalletMovementNotice(live);
+        if(!live.isEstimated&&!live.transfers?.pending.length)$('confirmWalletActual')?.remove();
+      }
       await renderChecklist();
       return true;
     }catch(err){
@@ -1517,7 +1545,7 @@ async function savePoint(id,same){
   if(ok)toast('ポイント残高を保存しました。');
 }
 function itemLabel(k){return ({dcard:'dカードCSV',bank:'銀行',cash:'現金',stock:'株式',dc:'DC',points:'ポイント',rent:'家賃',income:'主要収入'})[k]||k;}
-async function recomputeMonthStatus(month,save=true){const st=await DB.getMonthStatus(month);const builtins=new Set(['cash-wallet','stock-total','dc-total','dpoint']);const allAccounts=(await DB.getAll('accounts')).filter(x=>x.active!==false);const ac=[];for(const x of allAccounts){if(builtins.has(x.id)||!x.createdAt||String(x.createdAt).slice(0,7)<=month||await DB.get('assetSnapshots',[month,x.id]))ac.push(x);}for(const cat of ['bank','cash','stock','dc']){const list=ac.filter(x=>x.category===cat);if(!list.length){st.completionItems[cat]=true;continue;}const checks=[];for(const x of list){const snap=await DB.get('assetSnapshots',[month,x.id]);let ok=!!snap?.confirmed;if(ok&&x.id==='cash-wallet'&&month===DB.currentMonth()){const live=await A.liveCashBalance(month,x.id);if(live.movement!==0)ok=false;}checks.push(ok);}st.completionItems[cat]=checks.every(Boolean);}const pts=(await DB.getAll('pointAccounts')).filter(x=>x.active!==false&&(x.id==='dpoint'||!x.createdAt||String(x.createdAt).slice(0,7)<=month));st.completionItems.points=pts.length?(await Promise.all(pts.map(x=>DB.get('pointSnapshots',[month,x.id])))).every(x=>x?.confirmed):true;const tx=await A.monthTransactions(month);if(tx.some(x=>x.kind==='income'))st.completionItems.income=true;if(tx.some(x=>x.kind==='expense'&&x.category==='家賃'))st.completionItems.rent=true;return save?await DB.saveMonthStatus(st):({...st,completionRate:Math.round(Object.values(st.completionItems).filter(Boolean).length/Object.values(st.completionItems).length*100)});}
+async function recomputeMonthStatus(month,save=true){const st=await DB.getMonthStatus(month);const builtins=new Set(['cash-wallet','stock-total','dc-total','dpoint']);const allAccounts=(await DB.getAll('accounts')).filter(x=>x.active!==false);const ac=[];for(const x of allAccounts){if(builtins.has(x.id)||!x.createdAt||String(x.createdAt).slice(0,7)<=month||await DB.get('assetSnapshots',[month,x.id]))ac.push(x);}for(const cat of ['bank','cash','stock','dc']){const list=ac.filter(x=>x.category===cat);if(!list.length){st.completionItems[cat]=true;continue;}const checks=[];for(const x of list){const snap=await DB.get('assetSnapshots',[month,x.id]);let ok=!!snap?.confirmed;if(ok&&x.id==='cash-wallet'&&month===DB.currentMonth()){const live=await A.liveCashBalance(month,x.id);if(live.isEstimated)ok=false;}checks.push(ok);}st.completionItems[cat]=checks.every(Boolean);}const pts=(await DB.getAll('pointAccounts')).filter(x=>x.active!==false&&(x.id==='dpoint'||!x.createdAt||String(x.createdAt).slice(0,7)<=month));st.completionItems.points=pts.length?(await Promise.all(pts.map(x=>DB.get('pointSnapshots',[month,x.id])))).every(x=>x?.confirmed):true;const tx=await A.monthTransactions(month);if(tx.some(x=>x.kind==='income'))st.completionItems.income=true;if(tx.some(x=>x.kind==='expense'&&x.category==='家賃'))st.completionItems.rent=true;return save?await DB.saveMonthStatus(st):({...st,completionRate:Math.round(Object.values(st.completionItems).filter(Boolean).length/Object.values(st.completionItems).length*100)});}
 async function renderChecklist(){const st=await recomputeMonthStatus(selectedMonth);const bankAccounts=[];for(const x of (await DB.getAll('accounts')).filter(x=>x.active!==false&&x.category==='bank')){if(!x.createdAt||String(x.createdAt).slice(0,7)<=selectedMonth||await DB.get('assetSnapshots',[selectedMonth,x.id]))bankAccounts.push(x);}$('monthEndProgress').textContent=`${st.completionRate}%`;const keys=['dcard','bank','cash','stock','dc','points','rent','income'];$('monthEndChecklist').innerHTML=keys.map(k=>`<div class="status-row"><div><strong>${itemLabel(k)}</strong>${k==='dcard'&&st.cardCsvUpdatedAt?`<div class="status-meta">最終取込 ${new Date(st.cardCsvUpdatedAt).toLocaleString('ja-JP')}</div>`:''}</div><div>${k==='bank'&&!bankAccounts.length?'<span class="badge">対象なし</span>':st.completionItems[k]?'<span class="badge">確認済</span>':(['dcard','rent','income'].includes(k)?`<button data-check-item="${k}">確認済みにする</button>`:'<span class="badge">未確認</span>')}</div></div>`).join('');$$('[data-check-item]').forEach(b=>b.onclick=async()=>{const s=await DB.getMonthStatus(selectedMonth);s.completionItems[b.dataset.checkItem]=true;await DB.saveMonthStatus(s);await renderChecklist();});$('completeMonthButton').disabled=st.completionRate<100;$('completeMonthButton').title=st.completionRate<100?'未確認項目があります':'';}
 async function completeMonth(){if(!(await flushMonthEndEdits()))return;const st=await recomputeMonthStatus(selectedMonth);if(st.completionRate<100)return toast('未確認項目があります。');st.completedAt=DB.now();await DB.saveMonthStatus(st);toast(`${monthLabel(selectedMonth)}の更新を完了しました。`);await renderHome();}
 
@@ -2902,7 +2930,14 @@ function bind(){
     const button=e.target.closest('[data-cash-edit-save]');
     if(button)void saveManualCashDateEdit(button);
   };
-  $('homeAssetSummary').onclick=e=>{const target=e.target.closest('[data-asset-breakdown]');if(target)void openAssetBreakdown(target.dataset.assetBreakdown);};
+  $('homeAssetSummary').onclick=e=>{
+    if(e.target.closest('[data-wallet-transfer-review]')){
+      void showScreen('transfer');
+      return;
+    }
+    const target=e.target.closest('[data-asset-breakdown]');
+    if(target)void openAssetBreakdown(target.dataset.assetBreakdown);
+  };
   $$('[data-breakdown-mode]').forEach(button=>button.onclick=()=>selectBreakdownMode(button.dataset.breakdownMode,{remember:true}));
   $('assetBreakdownInlineClose').onclick=()=>{assetBreakdownRequestId++;closeInlineBreakdown();};
   $$('[data-breakdown-month]').forEach(button=>button.onclick=()=>void changeSelectedMonth(monthShift(selectedMonth,button.dataset.breakdownMonth==='prev'?-1:1)));

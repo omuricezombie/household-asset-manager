@@ -17,6 +17,32 @@ function monthView(rows,month,today){assert(/^\d{4}-(0[1-9]|1[0-2])$/.test(month
 function reference(rows,scope,balances,date,proof=null){assert(day(date)&&Array.isArray(scope)&&scope.length&&scope.every(text)&&new Set(scope).size===scope.length,'invalid scope');assert(new Set(rows.map(r=>r.id)).size===rows.length,'duplicate transfer');const pending=rows.map(r=>({row:r,state:stateAt(r,date)})).filter(x=>x.state.pending>0);const complete=scope.every(id=>{const b=balances[id];return b&&b.date===date&&b.kind==='actual'&&nonnegative(b.value)&&text(b.snapshotId)});const base=complete?sum(scope.map(id=>balances[id].value)):null;const fingerprint=JSON.stringify([date,[...scope].sort().map(id=>[id,balances[id]?.value,balances[id]?.date,balances[id]?.kind,balances[id]?.snapshotId]),pending.map(({row,state})=>[row.id,row.from,row.to,row.amount,row.sent,row.events,state.pending]).sort((a,b)=>a[0].localeCompare(b[0]))]);const proved=pending.filter(({row,state})=>base!==null&&scope.includes(row.from)&&scope.includes(row.to)&&proof?.fingerprint===fingerprint&&Array.isArray(proof.items)&&proof.items.filter(x=>x.id===row.id).length===1&&proof.items.some(x=>x.id===row.id&&x.amount===state.pending&&x.excludedFromBoth===true));const pendingTotal=sum(pending.map(x=>x.state.pending)),verified=sum(proved.map(x=>x.state.pending));return {base,pendingTotal,verified,unverified:pendingTotal-verified,reference:base!==null&&verified===pendingTotal?sum([base,verified]):null,fingerprint};}
 // Never alter existing wallet estimate. A relevant movement on/after last actual date needs review.
 function walletReview(rows,snapshot,asOf,wallet='cash-wallet'){assert(day(asOf),'invalid as-of');const events=[];for(const r of rows){validate(r);if(r.sent>asOf)continue;if(r.from===wallet)events.push({id:r.id,type:'sent',date:r.sent,amount:-r.amount});for(const e of r.events){if(e.date>asOf)continue;if((e.type==='receipt'&&r.to===wallet)||(e.type==='return'&&r.from===wallet))events.push({id:r.id,type:e.type,date:e.date,amount:e.amount})}}const date=snapshot?.date;const actual=day(date)&&date<=asOf&&snapshot.kind==='actual'&&nonnegative(snapshot.value);const review=events.filter(e=>!actual||e.date>=date);return {needsReview:review.length>0,events:review,automaticAdjustment:0};}
-module.exports={fromR1,validate,stateAt,addEvent,monthView,reference,walletReview};
+function walletReceipts(rows,accounts,asOf,wallet='cash-wallet'){
+  const banks=new Set(accounts.filter(a=>a.category==='bank').map(a=>a.id));
+  return rows.filter(r=>r.to===wallet&&banks.has(r.from)).flatMap(r=>r.events
+    .filter(e=>e.type==='receipt'&&e.date<=asOf)
+    .map(e=>({
+      key:JSON.stringify([r.id,r.from,r.to,r.sent,e.id,e.date,e.amount]),
+      from:r.from, label:r.fromLabel, to:r.to, sent:r.sent, date:e.date, amount:e.amount
+    })));
+}
+
+// Same-day timestamps of data entry alone cannot prove when the cash moved.
+function balanceRelation(snapshot,receipt,date,localDay,monthEnd){
+  if(!snapshot?.confirmed||!nonnegative(snapshot.value))return 'unknown';
+  const check=snapshot.transferBalanceCheckV1;
+  const savedAt=snapshot.confirmedAt||snapshot.updatedAt;
+  const savedDay=savedAt&&Number.isFinite(Date.parse(savedAt))?localDay(new Date(savedAt)):null;
+  const exact=check?.date===savedDay&&day(savedDay)&&savedDay.startsWith(snapshot.month+'-');
+  const legacyDay=savedDay?.startsWith(snapshot.month+'-')?savedDay:null;
+  const start=(exact?savedDay:legacyDay)||snapshot.month+'-01';
+  const end=(exact?savedDay:legacyDay)||monthEnd(snapshot.month);
+  if(date<start)return 'included';
+  if(date>end)return 'after';
+  if(exact&&date===savedDay&&Array.isArray(check.receipts)&&check.receipts.includes(receipt.key))return 'included';
+  return 'unknown';
+}
+
+module.exports={fromR1,validate,stateAt,addEvent,monthView,reference,walletReview,walletReceipts,balanceRelation};
 
 globalThis.TransferReconcile=module.exports;})();
