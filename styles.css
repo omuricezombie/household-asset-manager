@@ -422,3 +422,16 @@ html.analysis-swipe-restoring{overflow-anchor:none}
 .receipt-picker-actions input::file-selector-button{width:100%;height:100%;cursor:pointer}
 #receiptOCRView iframe{display:block;width:100%;height:min(72dvh,680px);border:0;margin-top:8px;border-radius:10px}
 #receiptOCRView iframe[hidden]{display:none}
+
+.other-expense-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; }
+.other-expense-filters input,.other-expense-filters select { min-width:0; }
+.other-expense-actions { border-block:1px solid var(--line); padding:6px 0; margin:8px 0; }
+.other-expense-actions ul { margin:4px 0 8px; padding-inline-start:1.4em; }
+.other-expense-actions button { margin:4px 6px 4px 0; min-height:44px; }
+.other-expense-actions p:empty { display:none; }
+.other-expense-filters[hidden],.other-expense-row[hidden] { display:none; }
+.other-expense-row .review-main { align-items:flex-start; }
+.other-expense-row .review-main > div { min-width:0; overflow-wrap:anywhere; }
+.other-expense-row .review-main > strong { white-space:nowrap; }
+.other-expense-options { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; justify-content:space-between; }
+.other-expense-options label,.other-expense-options button { min-height:44px; margin:0; }

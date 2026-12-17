@@ -13,7 +13,8 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 OLD = '0.2.82'
-NEW = '0.2.84'
+NEW = '0.2.85'
+VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', NEW: '0285'}
 SCOPE = '/household-asset-manager/'
 CASH = '[data-input-panel="cash"]'
 FRAME = '#receiptOCRView iframe'
@@ -86,7 +87,7 @@ def boot(page, version):
     page.wait_for_function("""v => window.HAM?.DB?.APP_VERSION === v
       && !document.body.classList.contains('app-booting')""", arg=version, timeout=30000)
     expect(page.locator('.app-header .sub').first).to_have_text('v' + version)
-    version_key = '0284' if version == NEW else '0282'
+    version_key = VERSION_KEYS[version]
     wait_for_async_condition(page, """async ({version, versionKey, scope}) => {
       if (navigator.serviceWorker.controller?.state !== 'activated') return false;
       if ((await navigator.serviceWorker.getRegistration())?.scope !== new URL(scope, location.origin).href)
@@ -269,6 +270,8 @@ def run(page, server, base_url, args, results):
       (await HAM.DB.getAll('transactions')).filter(t => t.amount===300 && t.paymentMethod==='cash'
        && t.sourceType==='manual' && !Object.keys(t).some(k => /ocr|image/i.test(k))).length === 1"""))
 
+    # The committed cash row can be visible before its save handler finishes refreshing.
+    expect(page.locator('#cashSave')).to_be_enabled()
     page.locator('[data-nav=home]').click()
     page.locator('[data-go=input][data-subview=csv]').click()
     csv_file = {'name': 'qa_20270110.csv', 'mimeType': 'text/csv', 'buffer': CSV.encode()}
@@ -320,7 +323,7 @@ def run(page, server, base_url, args, results):
     page.evaluate("() => HAM.DB.del('transactions','qa-expense')")
     check('isolated mutation before restoration', count(page) == 3)
     page.evaluate('(p) => HAM.DB.restoreBackup(p)', candidate)
-    check('actual v0.2.82 restore of v0.2.84 JSON restores all four synthetic transactions', count(page) == 4)
+    check('actual v0.2.82 restore of v0.2.85 JSON restores all four synthetic transactions', count(page) == 4)
     rollback = page.evaluate('() => HAM.DB.buildBackup()')
     open_cash(page)
     expect(page.locator('#openReceiptOCR')).to_have_count(0)
@@ -329,7 +332,7 @@ def run(page, server, base_url, args, results):
     check('re-upgrade accepts the rolled back JSON and preserves all rows', count(page) == 4
           and page.evaluate('(p) => HAM.DB.validateBackup(p)', rollback))
     page.evaluate('(p) => HAM.DB.restoreBackup(p)', rollback)
-    check('actual v0.2.84 restore of v0.2.82 JSON keeps all four transactions and the transfer', count(page) == 4
+    check('actual v0.2.85 restore of v0.2.82 JSON keeps all four transactions and the transfer', count(page) == 4
           and page.evaluate("async () => (await TransferStorageR2.create(HAM.DB).read()).rows.length === 1"))
 
 
@@ -370,6 +373,7 @@ if __name__ == '__main__':
               caches:await caches.keys(),
               controller:navigator.serviceWorker.controller?.state,
               workerChanged:window.qaReplacementReady,
+              toast:document.querySelector('#toast')?.textContent,
             })""")
             print('QA state:', details, flush=True)
             print('QA network:', json.dumps(network[-90:],ensure_ascii=False),flush=True)

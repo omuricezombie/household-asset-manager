@@ -1,7 +1,7 @@
 name: Teen integration and existing baby / HQ regression QA
 on:
   push:
-    branches: ['candidate', 'main', 'candidate-r5-integration', 'candidate-ocr-r7-release-c8']
+    branches: ['candidate', 'main', 'candidate-r5-integration', 'candidate-ocr-r7-release-c8', 'candidate-card-other-expense-r1']
 permissions:
   contents: read
 jobs:
@@ -327,6 +327,11 @@ jobs:
           mkdir -p artifacts
           python tests/ocr_release_qa.py "$RUNNER_TEMP/ham-v0282-stable" "$GITHUB_WORKSPACE" \
             --image "$GITHUB_WORKSPACE/tests/fixtures/ocr-300yen.png" --output artifacts/ocr_release_result.json
+      - name: Card other-expense batch save and stable PWA replacement
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ham-v0284-stable" 8f80fbc7a02596d4b37c51b39b53007a68be11fd
+          python tests/card_other_expense_release_qa.py "$RUNNER_TEMP/ham-v0284-stable" "$GITHUB_WORKSPACE" \
+            --output artifacts/card_other_expense_release_result.json
       - name: Integrated companion Human QA wrapper verification
         run: |
           python tests/build_bond_human_qa.py artifacts/household_bond_human_qa.html
@@ -461,6 +466,7 @@ jobs:
             AI_QA_0279*.json
             AI_QA_0280*.json
             artifacts/ocr_release_result.json
+            artifacts/card_other_expense_release_result.json
             artifacts/maintenance_real_idb_result.json
             artifacts/home_yari_320.json
             artifacts/home_yari_390.json
