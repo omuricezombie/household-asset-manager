@@ -120,7 +120,7 @@ def run(context, page, server, url, stable, candidate, checks):
         .map(node => new URL(node.src || node.href));
       for (const name of ['app.js','db.js','styles.css']) {
         const relevant = refs.filter(url => url.pathname.endsWith('/'+name));
-        if (relevant.length !== 1 || relevant[0].search !== '?v=0285c1' ||
+        if (relevant.length !== 1 || relevant[0].search !== '?v=0285' ||
             !(await cache.match(relevant[0].href))?.ok) return false;
       }
       return true;
