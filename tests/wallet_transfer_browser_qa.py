@@ -8,9 +8,9 @@ from playwright.sync_api import expect, sync_playwright
 
 from ocr_release_qa import VERSION_KEYS, boot, serve, switch
 
-CANDIDATE = '0.2.86'
+CANDIDATE = '0.2.87-candidate.1'
 STABLE = '0.2.85'
-VERSION_KEYS[CANDIDATE] = '0286'
+VERSION_KEYS[CANDIDATE] = '0287c1'
 MONTH = '2026-12'
 CLOCK = '2026-12-17T04:00:00Z'
 
@@ -94,6 +94,25 @@ def run(page, server, url, args, checks):
     move('future', '2026-12-20', 850, plan=True)
     move('outgoing', '2026-12-16', 400, source='cash-wallet', target='bank-a')
     check('scheduled, future and wallet-to-bank ledger rows do not add cash', state()['wallet'] == 2900)
+    move('history-shortcut', '2026-12-12', 250, plan=True)
+    open_transfer()
+    page.locator('#trHistoryPanel > summary').click()
+    history = page.locator('#trHistory [data-transfer-id="history-shortcut"]')
+    history.get_by_role('button',name='ATM出金済みを記録').click()
+    editor = history.locator('#trExceptionPanel')
+    expect(editor).to_be_visible()
+    expect(editor.get_by_role('heading',name='実績を修正')).to_be_in_viewport()
+    expect(editor.locator('#trActualReceived')).to_have_value('250')
+    expect(editor.locator('#trActualDate')).to_have_value('2026-12-12')
+    editor.get_by_role('button',name='修正を保存').click()
+    expect(history.get_by_role('button',name='ATM出金済みを記録')).to_have_count(0)
+    check('recent transfer shortcut opens the editor in its own row and saves the existing record',
+          state()['wallet'] == 2900 and page.evaluate("""async () => {
+            const row=(await HAM.TransferUI.store.read()).rows.find(r=>r.id==='history-shortcut');
+            return row.events.length===1 && row.events[0].id==='corrected-receipt';
+          }"""))
+    go_home_from_transfer()
+
     page.evaluate("""async () => {
       const db=HAM.DB;await db.put('transactions',{id:'old-mirror',kind:'transfer',paymentMethod:'cash',
         fromAccountId:'bank-a',toAccountId:'cash-wallet',date:'2026-12-14',month:'2026-12',
