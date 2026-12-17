@@ -2,7 +2,7 @@ name: Wallet transfer PWA QA
 
 on:
   push:
-    branches: [candidate-wallet-transfer-r1]
+    branches: [candidate-wallet-transfer-r1, release-wallet-v0286, main]
     paths:
       - '**.html'
       - '**.js'
