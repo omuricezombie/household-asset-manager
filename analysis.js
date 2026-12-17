@@ -18,27 +18,50 @@
     return 0;
   }
   async function liveCashBalance(month=DB().currentMonth(),accountId='cash-wallet'){
+    if(accountId==='cash-wallet'&&month===DB().currentMonth()&&DB().transferBalanceEvidence&&global.TransferStorageR2){
+      const evidence=await DB().transferBalanceEvidence();
+      const snapshot=global.TransferStorageR2.latestBalance(evidence.assetSnapshots,accountId,month);
+      return calculateCashBalance(month,snapshot,evidence.transactions,walletTransfers(evidence,month,snapshot));
+    }
     const snapshot=await DB().latestSnapshot(accountId,month);
-    if(!snapshot)return {value:null,baseValue:null,movement:0,snapshot:null,movements:[],isEstimated:false};
+    const all=snapshot&&month===DB().currentMonth()?await DB().getAll('transactions'):[];
+    return calculateCashBalance(month,snapshot,all);
+  }
+  function walletTransfers(evidence,month,snapshot){
+    return global.TransferStorageR2.create(DB()).walletProjection(evidence,month,snapshot);
+  }
+  function calculateCashBalance(month,snapshot,all,transfers=null){
+    if(!snapshot)return {value:null,baseValue:null,movement:0,snapshot:null,movements:[],isEstimated:false,transfers};
     const baseValue=num(snapshot.value);
-    if(month!==DB().currentMonth())return {value:baseValue,baseValue,movement:0,snapshot,movements:[],isEstimated:false};
-    const cutoff=snapshot.updatedAt||snapshot.confirmedAt||'';
-    if(!cutoff)return {value:baseValue,baseValue,movement:0,snapshot,movements:[],isEstimated:false};
+    const cutoff=month===DB().currentMonth()?(snapshot.updatedAt||snapshot.confirmedAt||''):'';
     // Past-month entries added today must not be deducted from the current wallet.
     // A snapshot for the current month represents cash actually confirmed on its
     // recorded day; earlier dated entries are already included in that balance.
     // For a prior-month snapshot the next month's cash activity starts afresh.
-    const confirmedDate=snapshot.month===month?DB().ymd(new Date(cutoff)):null;
-    const all=await DB().getAll('transactions');
-    const movements=all.filter(t=>{
+    const confirmedDate=cutoff&&snapshot.month===month?DB().ymd(new Date(cutoff)):null;
+    const signature=(from,to,date,amount)=>JSON.stringify([from,to,date,amount]);
+    const mirrored=new Map();
+    for(const receipt of transfers?.receipts||[]){
+      const key=signature(receipt.from,receipt.to,receipt.date,receipt.amount);
+      mirrored.set(key,(mirrored.get(key)||0)+1);
+    }
+    const movements=(cutoff?all:[]).filter(t=>{
       const amount=cashMovementAmount(t);
       if(!amount||t.month!==month||!t.date)return false;
       if(!t.createdAt||t.createdAt<=cutoff)return false;
       if(confirmedDate&&t.date<confirmedDate)return false;
+      if(t.kind==='transfer'&&t.toAccountId==='cash-wallet'){
+        const key=signature(t.fromAccountId,t.toAccountId,t.date,amount);
+        const count=mirrored.get(key)||0;
+        if(count){mirrored.set(key,count-1);return false;}
+      }
       return true;
     }).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
-    const movement=movements.reduce((s,t)=>s+cashMovementAmount(t),0);
-    return {value:baseValue+movement,baseValue,movement,snapshot,movements,isEstimated:movement!==0};
+    const cashAdjustment=movements.reduce((s,t)=>s+cashMovementAmount(t),0);
+    const transferAdjustment=(transfers?.applied||[]).reduce((sum,receipt)=>sum+receipt.amount,0);
+    const movement=cashAdjustment+transferAdjustment;
+    return {value:baseValue+movement,baseValue,movement,snapshot,movements,cashAdjustment,transferAdjustment,
+      transfers,isEstimated:cashAdjustment!==0||transferAdjustment!==0};
   }
 
   async function monthTransactions(month){return (await DB().getAllByIndex('transactions','month',month)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));}
@@ -63,15 +86,39 @@
     return {...s,assets:await assetSummary(month),transactions};
   }
   async function assetSummary(month){
-    const accounts=(await DB().getAll('accounts')).filter(x=>x.active!==false);let total=0,liquid=0;const rows=[];
+    const store=global.TransferStorageR2;
+    const evidence=month===DB().currentMonth()&&DB().transferBalanceEvidence&&store
+      ?await DB().transferBalanceEvidence():null;
+    const accounts=(evidence?.accounts||await DB().getAll('accounts')).filter(x=>x.active!==false);
+    const walletSnapshot=evidence?store.latestBalance(evidence.assetSnapshots,'cash-wallet',month):null;
+    const transfers=evidence&&accounts.some(a=>a.id==='cash-wallet')?walletTransfers(evidence,month,walletSnapshot):null;
+    const represented=[...(transfers?.applied||[]),...(transfers?.included||[])];
+    let total=0,liquid=0,transferHeld=0,bankTransferAdjustment=0;
+    const rows=[];
     for(const a of accounts){
-      const s=await DB().latestSnapshot(a.id,month);
-      const live=a.id==='cash-wallet'?await liveCashBalance(month,a.id):null;
-      const value=live&&live.value!=null?num(live.value):(s?num(s.value):0);
-      rows.push({account:a,snapshot:s,value,liveCash:live});
+      const s=evidence?store.latestBalance(evidence.assetSnapshots,a.id,month):await DB().latestSnapshot(a.id,month);
+      const live=a.id!=='cash-wallet'?null:evidence
+        ?calculateCashBalance(month,s,evidence.transactions,transfers):await liveCashBalance(month,a.id);
+      const base=live?.value??(s?num(s.value):0);
+      let debit=0,hold=0;
+      if(a.category==='bank'&&s){
+        for(const receipt of represented){
+          if(receipt.from!==a.id)continue;
+          const relation=global.TransferReconcile.balanceRelation(s,receipt,receipt.sent,DB().ymd,DB().monthEndDate);
+          if(relation==='after')debit+=receipt.amount;
+          if(relation==='unknown')hold+=receipt.amount;
+        }
+      }
+      // Keep the confirmed bank figure if known withdrawals exceed its recorded balance.
+      // At most the bank amount still in the aggregate can duplicate the cash.
+      if(debit>base&&debit>0){hold+=debit;debit=0;}
+      const value=base-debit;
+      transferHeld+=Math.min(hold,Math.max(0,value));
+      bankTransferAdjustment-=debit;
+      rows.push({account:a,snapshot:s,value,liveCash:live,bankTransferAdjustment:-debit});
       total+=value;if(['bank','cash'].includes(a.category))liquid+=value;
     }
-    return {total,liquid,rows};
+    return {total:total-transferHeld,liquid:liquid-transferHeld,rows,transferHeld,bankTransferAdjustment};
   }
 
 
@@ -148,7 +195,8 @@
       }
     }
     return {...assets,total:assets.total+adjustment,liquid:assets.liquid+adjustment,
-      bank:{base,value:base+adjustment,adjustment,held,hasBalance,missing}};
+      bank:{base,value:base+adjustment,adjustment,held,hasBalance,missing,
+        transferAdjustment:assets.bankTransferAdjustment||0,transferHeld:assets.transferHeld||0}};
   }
 
   async function annualCumulative(month){

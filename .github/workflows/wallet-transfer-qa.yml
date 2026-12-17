@@ -1,0 +1,36 @@
+name: Wallet transfer PWA QA
+
+on:
+  push:
+    branches: [candidate-wallet-transfer-r1, release-wallet-v0286, main]
+    paths:
+      - '**.html'
+      - '**.js'
+      - 'tests/wallet_transfer_browser_qa.py'
+      - 'tests/ocr_release_qa.py'
+      - '.github/workflows/wallet-transfer-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  wallet-transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Verify stable update, wallet calculation, backup and rollback
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ham-v0285-stable" f7b4c17b025b436c5b5ced307beb869a1608093e
+          python tests/wallet_transfer_browser_qa.py "$RUNNER_TEMP/ham-v0285-stable" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wallet-transfer-browser-qa
+          path: artifacts/wallet_transfer_browser_result.json

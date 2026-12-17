@@ -3,6 +3,7 @@
 
   const Model = typeof module === 'object' ? require('./model.cjs') : global.TransferReconcile;
   const KEY = 'internalTransferV1';
+  const WALLET_ANSWERS = 'walletTransferAnswersV1';
   const WALLET = 'cash-wallet';
   const PLAN = 'scheduled-receipt-v1';
   const isPlan = r => r.events.some(e => e.id === PLAN);
@@ -94,6 +95,82 @@
 
     async function read() {
       return readSetting(await db.get('settings', KEY));
+    }
+
+    function walletReceipts(evidence, date) {
+      const ledger = readSetting(setting(evidence.settings));
+      return Model.walletReceipts(ledger.rows.filter(row => !isPlan(row)), evidence.accounts, date, WALLET);
+    }
+
+    function walletProjection(evidence, month, snapshot) {
+      const emptyProjection = {applied: [], included: [], pending: [], receipts: []};
+      if (month !== db.currentMonth() || snapshot?.confirmed !== true ||
+          !Number.isSafeInteger(snapshot.value) || snapshot.value < 0) return emptyProjection;
+      let receipts;
+      try {
+        receipts = walletReceipts(evidence, db.ymd());
+      } catch (_) {
+        return {...emptyProjection, unavailable: true};
+      }
+      const snapshotKey = db.stableStringify(snapshot);
+      const saved = evidence.settings.find(row => row.key === WALLET_ANSWERS)?.value;
+      const answers = new Map(saved?.snapshotKey === snapshotKey && Array.isArray(saved.answers)
+        ? saved.answers.filter(item => typeof item?.key === 'string' && typeof item.included === 'boolean')
+          .map(item => [item.key, item.included]) : []);
+      const result = {...emptyProjection, receipts, snapshotKey};
+      for (const receipt of receipts) {
+        const relation = Model.balanceRelation(snapshot, receipt, receipt.date, db.ymd, db.monthEndDate);
+        if (relation === 'included' || (relation === 'unknown' && answers.get(receipt.key) === true)) {
+          result.included.push(receipt);
+        } else if (relation === 'after' || (relation === 'unknown' && answers.get(receipt.key) === false)) {
+          result.applied.push(receipt);
+        } else {
+          result.pending.push(receipt);
+        }
+      }
+      return result;
+    }
+
+    async function answerWallet(expected, snapshotKey, receiptKey, included) {
+      const evidence = await db.transferBalanceEvidence();
+      const current = readSetting(setting(evidence.settings));
+      const month = db.currentMonth();
+      const snapshot = latestBalance(evidence.assetSnapshots, WALLET, month);
+      const projection = walletProjection(evidence, month, snapshot);
+      requireCondition(typeof included === 'boolean' && equal(expected, current) &&
+        projection.snapshotKey === snapshotKey && projection.pending.some(receipt => receipt.key === receiptKey),
+      '財布残高または移動記録が変わりました。画面を開き直してください。', 'STALE_LEDGER');
+      const previous = evidence.settings.find(row => row.key === WALLET_ANSWERS)?.value;
+      const receiptKeys = new Set(projection.receipts.map(receipt => receipt.key));
+      const answers = previous?.snapshotKey === snapshotKey && Array.isArray(previous.answers)
+        ? previous.answers.filter(item => receiptKeys.has(item?.key) && item.key !== receiptKey) : [];
+      answers.push({key: receiptKey, included});
+      await db.atomicChanges({settings: [{key: WALLET_ANSWERS, value: {snapshotKey, answers}}]}, {}, null, {
+        settings: evidence.settings, assetSnapshots: evidence.assetSnapshots, accounts: evidence.accounts,
+      });
+      return current;
+    }
+
+    async function saveBalanceSnapshot(snapshot) {
+      if (snapshot.month !== db.currentMonth()) return db.put('assetSnapshots', snapshot);
+      const evidence = await db.transferBalanceEvidence();
+      const account = evidence.accounts.find(row => row.id === snapshot.accountId);
+      if (snapshot.accountId !== WALLET && account?.category !== 'bank') return db.put('assetSnapshots', snapshot);
+      const date = db.ymd(new Date(snapshot.confirmedAt));
+      const isWallet = snapshot.accountId === WALLET;
+      let receipts;
+      try {
+        receipts = walletReceipts(evidence, date);
+      } catch (_) {
+        return db.put('assetSnapshots', snapshot);
+      }
+      receipts = receipts.filter(receipt => isWallet
+        ? receipt.date === date : receipt.from === snapshot.accountId && receipt.sent === date);
+      const checked = {...snapshot, transferBalanceCheckV1: {id: db.uid('balance'), date,
+        receipts: receipts.map(receipt => receipt.key)}};
+      await db.atomicChanges({assetSnapshots: [checked]}, {}, null, {
+        settings: evidence.settings, assetSnapshots: evidence.assetSnapshots,
+      });
     }
 
     async function change(expected, update) {
@@ -295,10 +372,16 @@
         referenceTotal: null};
     }
 
-    return {read, add, edit, saveEvent, removeEvent, remove, savePlan, correctPlan, cancelPlan, backup, previewRestore, balanceReview};
+    return {read, add, edit, saveEvent, removeEvent, remove, savePlan, correctPlan, cancelPlan, backup,
+      previewRestore, balanceReview, walletProjection, answerWallet, saveBalanceSnapshot};
   }
 
-  const api = {KEY, create, validate, fromBackup, isPlan};
+  function latestBalance(snapshots, accountId, month) {
+    return snapshots.filter(row => row.accountId === accountId && row.month <= month)
+      .sort((a, b) => b.month.localeCompare(a.month))[0] ?? null;
+  }
+
+  const api = {KEY, create, validate, fromBackup, isPlan, latestBalance};
   if (typeof module === 'object') module.exports = api;
   else global.TransferStorageR2 = api;
 })(globalThis);

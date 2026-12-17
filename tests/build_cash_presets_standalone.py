@@ -25,6 +25,7 @@ async function getByIndex(n,i,k){return (await getAllByIndex(n,i,k))[0];}
 async function bulkPut(n,vs){for(const v of vs)await put(n,v);}
 async function bulkDelete(n,ks){for(const k of ks)await del(n,k);}
 async function assetTrendEvidence(){return {accounts:clone(mem.accounts),assetSnapshots:clone(mem.assetSnapshots)};}
+async function transferBalanceEvidence(){return Object.fromEntries(['accounts','assetSnapshots','settings','transactions'].map(n=>[n,clone(mem[n])]));}
 async function householdEvidence(){const names=['transactions','monthStatus','settings','cardImports','accounts','assetSnapshots','pointAccounts','pointSnapshots','paymentPlans','categoryRules'];return Object.fromEntries(names.map(n=>[n,clone(mem[n])]));}
 async function atomicChanges(puts,deletes={},advanceGuard=null,expected=null){if(expected)for(const n of Object.keys(expected))if(stableStringify(mem[n])!==stableStringify(expected[n]))throw Error('stale QA fixture');for(const n of Object.keys(puts))await bulkPut(n,puts[n]);for(const n of Object.keys(deletes))await bulkDelete(n,deletes[n]);}
 async function commitRewardLedger(expected,owner,awards,normalizeState){const row=expected.settings.find(x=>x.key==='petGameStateV1'),old=Number(row?.value?.version)>=2?row.value:normalizeState?.(row?.value);if(!old||old.activePet?.id!==owner||!old.enabled)throw Error('stale QA pet');await atomicChanges({settings:[{...row,value:{...old,awards}}]}, {}, null, expected);}
