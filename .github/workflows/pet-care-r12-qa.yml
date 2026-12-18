@@ -1,7 +1,7 @@
 name: Pet care r12 QA
 on:
   push:
-    branches: [candidate-pet-care-r12]
+    branches: [release-pet-care-v0288, main]
 permissions:
   contents: read
 jobs:
