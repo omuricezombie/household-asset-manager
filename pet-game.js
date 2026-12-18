@@ -34,6 +34,78 @@
   function restoreAdultFacing(){const saved=adultReturn;adultReturn=null;if(!saved||!adultLive()||saved.owner!==active()?.id)return;const d=saved.direction;faceStep=Math.max(0,FACING.indexOf(d));for(const host of [$('petAvatar'),$('petVisitor')]){const ch=host?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');if(ch?.dataset.type===active()?.type&&ch.dataset.growth==='adult'&&art){changeTeenFacing(art,d);ch.dataset.facing=d;}}}
   // One transient sleep state shared by Home and the room. Never persisted.
   let sleepController=null,sleepOwner=null,sleepStage=null,sleepState='',sleepPaused=false,sleepQueued=null,mealSleepOwner=null;
+  // Care is presentation only. It is serialized separately from the existing affection/reward save.
+  let careOwner=null,careRecord=null,carePresent=false,careTimer=null,careChain=Promise.resolve(),careGeneration=0,careArrival='',careWelcomeTimer=null,careLastBand='',careError=false;
+  const CARE_HOUR=3600000;
+  function fullness(record,now=Date.now()){
+    if(!record||!Number.isFinite(record.lastFedAt))return null;
+    const h=Math.max(0,(now-record.lastFedAt)/CARE_HOUR);
+    return Math.max(0,h<=8?100-h*50/8:50-(h-8)*50/6);
+  }
+  function careBand(record=careRecord,now=Date.now()){
+    const f=fullness(record,now);return f===null?'':f<=30?'hungry':f<=60?'appetite':'full';
+  }
+  function careVisible(){return !dataReplacing&&state?.enabled&&active()&&sleepVisible()&&!document.hidden&&!document.body.classList.contains('app-locked')&&!document.body.classList.contains('app-booting');}
+  function careForPet(){return careOwner===active()?.id?careRecord:null;}
+  function careHungry(){let b=careBand(careForPet());return b==='appetite'||b==='hungry';}
+  function stopCareTimer(){if(careTimer!==null)clearInterval(careTimer);careTimer=null;}
+  function cancelArrival(){clearTimeout(careWelcomeTimer);careWelcomeTimer=null;careArrival='';}
+  function resetCare(){stopCareTimer();cancelArrival();careGeneration++;careOwner=null;careRecord=null;carePresent=false;careLastBand='';careError=false;}
+  function paintCare(){
+    const record=careForPet(),f=fullness(record),band=careBand(record);
+    const label=$('petFullnessText'),bar=$('petFullness');
+    if(label)label.textContent=f===null?(careError?'確認できません':'確認中'):Math.round(f)+'%';
+    if(bar){bar.value=f??0;bar.hidden=f===null;}
+    for(const host of [$('petAvatar'),$('petVisitor')]){
+      const ch=host?.querySelector('.pet-character');if(!ch)continue;
+      if(record&&mood==='idle'&&!sleepState&&!careArrival&&careHungry()&&ch.dataset.growth==='baby')ch.dataset.careFace='hungry';else delete ch.dataset.careFace;
+      if(careArrival)ch.dataset.careArrival=careArrival;else delete ch.dataset.careArrival;
+    }
+  }
+  function refreshCare(){
+    const band=careBand(careForPet());
+    if(band!==careLastBand){careLastBand=band;paintCharacter();paintHomeSleep();if(mood==='idle')speak(moodMessage());}
+    else paintCare();
+  }
+  function writeCare(event,owner=careOwner){
+    if(!DB.recordPetCare||!owner)return Promise.resolve(null);
+    const generation=careGeneration,epoch=dataEpoch;
+    const job=careChain.catch(()=>{}).then(()=>DB.recordPetCare(owner,event));
+    careChain=job.catch(e=>{console.warn('お世話タイムスタンプの保存失敗',e.message);return null;});
+    return careChain.then(result=>{
+      if(generation!==careGeneration||epoch!==dataEpoch||dataReplacing||careOwner!==owner||active()?.id!==owner)return null;
+      careError=!result;careRecord=result?.value||null;
+      if(careVisible())refreshCare();
+      return result;
+    });
+  }
+  function startReunion(){
+    if(!careVisible()||mood!=='idle'||!carePresent)return;
+    clearSleep();syncSleep();
+    if(sleepController){careArrival='sleep';sleepController.reunionSleep();}
+  }
+  function syncCarePresence(){
+    // Historic QA doubles without the optional API retain the old behavior.
+    if(!DB.recordPetCare)return;
+    const owner=active()?.id||null;
+    if(owner!==careOwner){resetCare();careOwner=owner;}
+    if(!careVisible()){
+      if(carePresent){carePresent=false;stopCareTimer();if(!dataReplacing&&state?.enabled&&owner)void writeCare('leave',owner);}
+      if(careArrival==='welcome')cancelArrival();
+      return;
+    }
+    if(carePresent)return;
+    carePresent=true;
+    void writeCare('observe',owner).then(result=>{
+      if(result?.previous&&carePresent&&careVisible()&&careOwner===owner&&result.at-result.previous.lastSeenAt>=24*CARE_HOUR)startReunion();
+    });
+    // No background timer. Visible repaint each minute, save a recovery checkpoint only every 5 min.
+    careTimer=setInterval(()=>{
+      if(!careVisible()){syncCarePresence();return;}
+      refreshCare();
+      if(!careRecord||Date.now()-careRecord.lastSeenAt>=5*60000)void writeCare('observe',owner);
+    },60000);
+  }
   function adultAnimal(stage=petStage(),pet=active()){return stage==='adult'&&pet?.type==='animal';}
   function adultLive(stage=petStage(),pet=active()){return stage==='adult'&&(adultAnimal(stage,pet)||!!HAM.AdultFourArt?.SPECIES[pet?.type]);}
   function liveStage(stage=petStage(),pet=active()){return stage==='teen'||adultLive(stage,pet);}
@@ -50,7 +122,7 @@
   function sleepEligible(){return !dataReplacing&&state?.enabled&&active()&&animatedStage();}
   function sleepVisible(){return ['home','pet'].includes(current);}
   function clearSleep(){
-    sleepController?.dispose();sleepController=null;sleepOwner=null;sleepStage=null;sleepState='';sleepPaused=false;sleepQueued=null;
+    cancelArrival();sleepController?.dispose();sleepController=null;sleepOwner=null;sleepStage=null;sleepState='';sleepPaused=false;sleepQueued=null;
     for(const host of [$('petAvatar'),$('petVisitor')]){
       const ch=host?.querySelector('.pet-character');
       if(ch){delete ch.dataset.sleepState;delete ch.dataset.paused;}
@@ -59,6 +131,7 @@
   }
   function sleepBlocked(){return !sleepVisible()||document.hidden||document.body.classList.contains('app-locked')||!!document.querySelector('#petVisitor.pet-home-held');}
   function syncSleep(){
+    syncCarePresence();
     if(current==='home'&&!dataReplacing&&state?.enabled&&active()&&!document.hidden&&!document.body.classList.contains('app-locked')){const visitor=$('petVisitor');if(visitor&&visitor.querySelector('.pet-character')?.dataset.growth!==petStage())maybeVisit('home');}
     if(!sleepEligible()||mood!=='idle'){clearSleep();refreshTeen();return;}
     if(sleepOwner!==active().id||sleepStage!==petStage())clearSleep();
@@ -82,6 +155,13 @@
     sleepState=['drowsy','sleep','wake'].includes(snapshot.state)?snapshot.state:'';
     sleepPaused=snapshot.paused;
     if(sleepState)faceStep=0;else if(previous)restoreAdultFacing();
+    if(previous==='wake'&&!sleepState&&careArrival==='sleep'){
+      if(sleepQueued)cancelArrival();
+      else{
+        careArrival='welcome';
+        careWelcomeTimer=setTimeout(()=>{cancelArrival();paintCharacter();paintHomeSleep();if(mood==='idle')speak(moodMessage());},900);
+      }
+    }
     if(previous!==sleepState||sleepState){paintCharacter();paintHomeSleep();speak(moodMessage());}
     window.__furnSleepChanged?.();
     if(previous==='wake'&&!sleepState&&sleepQueued){
@@ -420,12 +500,12 @@
     });
     return saveChain;
   }
-  async function flushCompanionSave(){await saveChain;}
-  async function flushPendingSave(){await saveChain;await HAM.PetRoom?.flush();}
+  async function flushCompanionSave(){await saveChain;await careChain;}
+  async function flushPendingSave(){await saveChain;await careChain;await HAM.PetRoom?.flush();}
   // Restore/reset must not leave a pre-restore companion in memory or allow stale async reward reads to save it.
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
-    dataReplacing=true;dataEpoch++;journalSerial++;journalErrorOwner=null;applyGiftColor(null,'normal');if($('petBondGift')){delete $('petBondGift').dataset.owner;delete $('petBondGift').dataset.unlocked;$('petBondGift').open=false;}if($('petGiftStatus'))$('petGiftStatus').textContent='';mealSleepOwner=null;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
+    dataReplacing=true;dataEpoch++;resetCare();journalSerial++;journalErrorOwner=null;applyGiftColor(null,'normal');if($('petBondGift')){delete $('petBondGift').dataset.owner;delete $('petBondGift').dataset.unlocked;$('petBondGift').open=false;}if($('petGiftStatus'))$('petGiftStatus').textContent='';mealSleepOwner=null;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
     clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
@@ -460,7 +540,7 @@
     if(dataReplacing)return;
     const epoch=dataEpoch;
     state.enabled=!!flag;
-    if(!flag){closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();}
+    if(!flag){resetCare();closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();}
     // No companion is created just by switching the optional game ON.
     setVisible();
     await persist();
@@ -501,6 +581,7 @@
       art+(stage==='baby'?'<span class="pet-play-ball-shadow" aria-hidden="true"></span><span class="pet-play-ball" aria-hidden="true"></span>':'')+(animatedStage(stage,pet)&&pet===active()&&(!small||current==='home')?'<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span>':'')+'</span>';
   }
   function moodMessage(){
+    if(careArrival==='welcome')return 'おかえり！ また会えたね。';
     if(sleepState==='drowsy')return '眠くなってきたみたい。';
     if(sleepState==='sleep')return 'すやすや眠っている。';
     if(sleepState==='wake')return '目を覚ましたみたい。';
@@ -509,6 +590,9 @@
     if(mood==='play')return 'まだまだ遊べそう！';
     if(mood==='calm')return 'まったり過ごしている。';
     if(!active())return 'まずは一緒に過ごす相棒を選ぼう。';
+    const band=careBand(careForPet());
+    if(band==='hungry')return 'おなかすいたなぁ…。';
+    if(band==='appetite')return 'ごはん、まだかな？';
     return bondIdleMessage(active());
   }
   function paintCharacter(){
@@ -517,7 +601,7 @@
     if(container&&pet){
       const existing=container.querySelector('.pet-character');
       const stage=petStage(pet);
-      const caringBaby=animatedStage(stage)&&(['pet','food','calm'].includes(mood)||visualAction==='ball'||!!sleepState);
+      const caringBaby=animatedStage(stage)&&(['pet','food','calm'].includes(mood)||visualAction==='ball'||!!sleepState||!!careArrival||(stage==='baby'&&careHungry()&&mood==='idle'));
       if(caringBaby)faceStep=0;
       // Keep the node (and its running wander animation) when an action changes mood.
       // Replacing innerHTML restarts the 15s wander at the center on every tap.
@@ -550,7 +634,7 @@
       room.dataset.roomType=pet&&PET_TYPES.some(t=>t.id===pet.type)?pet.type:'';
       room.classList.toggle('pet-room-decorated',hasCategoryAward(['日用品','家電']));
     }
-    refreshTeen();
+    paintCare();refreshTeen();
   }
   function updateHomeLabel(){
     const visitor=$('petVisitor');
@@ -572,7 +656,11 @@
       }
       ch.dataset.sleepState=sleepState;ch.dataset.paused=String(sleepPaused);
     }else{delete ch.dataset.sleepState;delete ch.dataset.paused;}
-    updateHomeLabel();refreshTeen();
+    if(stage==='baby'&&mood==='idle'&&!sleepState&&(careHungry()||careArrival)&&ch.dataset.facing!=='front'){
+      const art=ch.querySelector('.pet-illustration');if(art)art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood:'idle',affection:pet.affection,trait:personality().id});
+      ch.dataset.facing='front';
+    }
+    paintCare();updateHomeLabel();refreshTeen();
   }
   function restartBabyCare(kind){
     const ch=$('petAvatar')?.querySelector('.pet-character[data-growth="baby"]');
@@ -620,6 +708,10 @@
     visualAction=['brush','ball'].includes(id)&&animatedStage()?id:'';
     const sequence=++actionSequence;
     await persistInteraction(p.id,p.daily.date);
+    if(item.type==='food'&&epoch===dataEpoch&&active()?.id===p.id&&!dataReplacing){
+      if(careOwner!==p.id){resetCare();careOwner=p.id;}
+      await writeCare('feed',p.id);
+    }
     if(epoch!==dataEpoch||sequence!==actionSequence)return;
     teenAction=liveStage()&&['pet','feed','rest','brush','ball'].includes(id)?id:'';teenActionStarted=performance.now();
     paintCharacter();
@@ -851,7 +943,7 @@
   async function restartPet(){
     if(dataReplacing||growthBusy||renamePending||!active())return;
     if(!confirm('育成中の相棒とお別れして、最初から育て直しますか？ この子の愛情度・個性は保存されません。過去の月次報酬や図鑑は残り、同じ月の報酬は再取得できません。'))return;
-    clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
+    resetCare();clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
     hideVisitor();stopFacing();
     await persist();await render();
   }
@@ -861,7 +953,7 @@
     if(!confirm('成長した相棒を図鑑に保存して、新しい相棒を迎えられる状態にしますか？ 保存後はこの子との育成を続けられません。'))return;
     state.collection.push({...JSON.parse(JSON.stringify(p)),earnedPoints:petPoints(),
       finalLevel:level(),completedAt:DB.now(),finalPersonality:personality().name});
-    clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
+    resetCare();clearSleep();state.activePet=null;resetGrowth();faceStep=0;mood='idle';visualAction='';teenAction='';actionSequence++;
     hideVisitor();stopFacing();
     await persist();await render();
   }
@@ -1012,7 +1104,7 @@
     stopFacing();
     if(dataReplacing||!state?.enabled||!active()||!['home','pet','history'].includes(current)||document.hidden||document.body.classList.contains('app-locked')||prefersReducedMotion())return;
     facingTimer=setInterval(()=>{
-      if(sleepState||mood!=='idle'||prefersReducedMotion()||document.querySelector('#petVisitor.pet-home-held'))return;
+      if(sleepState||careArrival||mood!=='idle'||(petStage()==='baby'&&careHungry())||prefersReducedMotion()||document.querySelector('#petVisitor.pet-home-held'))return;
       faceStep=bondFacingStep(active(),faceStep);
       document.querySelectorAll('#petAvatar .pet-character,#petVisitor .pet-character')
         .forEach(el=>{
@@ -1041,6 +1133,7 @@
   window.__furnEligibility=()=>({id:!dataReplacing&&state?.enabled?active()?.id||null:null,affection:active()?.affection||0,lv:level(),food:activeRewardFor(['食費']),daily:activeRewardFor(['日用品']),hobby:activeRewardFor(['趣味費','漫画・本','娯楽費']),awards:JSON.parse(JSON.stringify(state?.awards||{}))});
   function renderStats(){
     window.__furnRefreshState?.();
+    paintCare();
     const p=active(),total=points(),lv=level(total),next=LEVEL_THRESHOLDS[lv]||null;
     if($('petLevel'))$('petLevel').textContent='Lv. '+lv;
     if($('petScore'))$('petScore').textContent=total.toLocaleString('ja-JP')+' pt';
@@ -1256,9 +1349,11 @@
     document.addEventListener('visibilitychange',()=>{setFacingTimer();syncSleep();});
     // The existing app lock toggles body class without navigating away.
     if(typeof MutationObserver!=='undefined')new MutationObserver(()=>syncSleep()).observe(document.body,{attributes:true,attributeFilter:['class']});
+    global.addEventListener('pagehide',()=>{if(carePresent){carePresent=false;stopCareTimer();void writeCare('leave');}});
+    global.addEventListener('pageshow',()=>syncSleep());
     global.addEventListener('resize',restoreHomePosition);
     // Defaults are intentionally OFF; no extra persistent data is written until enabled.
   }
   HAM.PetGame={init,onScreen,render,isEnabled,setEnabled,flushPendingSave,flushCompanionSave,replaceStoredData,normalizeLegacyForRoom:value=>normalize(value),sleepSnapshot:()=>sleepController?.snapshot()||null,
-    _test:{prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,bondDailyCap,bondGain,bondIdleScale,bondFacingStep,bondIdleMessage,bondReply,actionAvailable,validJournal,journalNext,validGift,giftUnlocked,validCarry,carryLimit,totalBondDays,nextCarry,bondMilestoneLabel,sleepSnapshot:()=>sleepController?.snapshot()||null}};
+    _test:{fullness,careBand,prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,bondDailyCap,bondGain,bondIdleScale,bondFacingStep,bondIdleMessage,bondReply,actionAvailable,validJournal,journalNext,validGift,giftUnlocked,validCarry,carryLimit,totalBondDays,nextCarry,bondMilestoneLabel,sleepSnapshot:()=>sleepController?.snapshot()||null}};
 })(window);

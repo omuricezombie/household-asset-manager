@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.86';
+  const APP_VERSION='0.2.88';
   const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
   const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
@@ -167,6 +167,28 @@
       s.put({key,value});
     }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
     await done;
+  }
+  // Optional care timestamps are per companion and remain readable after a rollback.
+  function validPetCare(v){
+    return !!v&&v.version===1&&['lastFedAt','lastSeenAt'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0&&v[k]<=8640000000000000);
+  }
+  async function recordPetCare(id,event){
+    if(typeof id!=='string'||!id||!['observe','leave','feed'].includes(event))throw Error('お世話の指定が不正です。');
+    const tx=ensure().transaction('settings','readwrite'),done=txP(tx),s=tx.objectStore('settings'),key='petCareV1:'+id;
+    done.catch(()=>{});
+    let result;
+    try{
+      const [row,petRow]=await Promise.all([reqP(s.get(key)),reqP(s.get('petGameStateV1'))]);
+      const p=petRow?.value,legacy=!!p&&!(Number(p.version)>=2)&&id==='legacy-companion'&&!p.activePet?.id;
+      if(p?.enabled!==true||(!legacy&&p.activePet?.id!==id))throw Error('相棒が変更されました。');
+      if(row&&!validPetCare(row.value))throw Error('お世話の記録形式を確認できません。');
+      const at=Date.now(),previous=row?.value||null;
+      // Future values after clock correction are treated as now; never cause punitive depletion.
+      const value={version:1,lastFedAt:event==='feed'?at:Math.min(previous?.lastFedAt??at,at),lastSeenAt:at};
+      if(!previous||value.lastFedAt!==previous.lastFedAt||value.lastSeenAt!==previous.lastSeenAt)s.put({key,value});
+      result={previous,value,at};
+    }catch(e){try{tx.abort();}catch(_){}await done.catch(()=>{});throw e;}
+    await done;return result;
   }
   // Naming is an atomic, compare-and-update of the existing individual, not a new setting.
   async function comparePetName(id,expected,name,normalizeState){
@@ -416,5 +438,5 @@
   async function getMonthStatus(month){return await get('monthStatus',month)||{month,completionItems:{dcard:false,bank:false,cash:false,stock:false,dc:false,points:false,rent:false,income:false},completionRate:0,createdAt:now()};}
   async function saveMonthStatus(status){const vals=Object.values(status.completionItems||{});status.completionRate=vals.length?Math.round(vals.filter(Boolean).length/vals.length*100):0;status.updatedAt=now();await put('monthStatus',status);return status;}
 
-  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,updateYarikuri,householdEvidence,transferBalanceEvidence,assetTrendEvidence,commitRewardLedger,comparePetGrowth,comparePetName,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta,readExternalReference,mergeExternalReference,deleteExternalReference};
+  HAM.DB={APP_VERSION,SCHEMA_VERSION,DB_NAME,STORES,open,seed,defaultCashPresets,get,getAll,put,del,clear,getAllByIndex,getByIndex,bulkPut,bulkDelete,atomicChanges,updateYarikuri,householdEvidence,transferBalanceEvidence,assetTrendEvidence,commitRewardLedger,comparePetGrowth,comparePetName,recordPetCare,validPetCare,reviseManualExpense,reviseManualCashDate,registerAdvanceRepayment,advanceImportCandidates,validPetGrowth,uid,now,ymd,currentMonth,prevMonth,monthEndDate,monthOfDate,sha256Text,sha256Bytes,stableStringify,buildBackup,validateBackup,restoreBackup,readAllStores,latestSnapshot,latestPointSnapshot,getMonthStatus,saveMonthStatus,touchMeta,readExternalReference,mergeExternalReference,deleteExternalReference};
 })(window);

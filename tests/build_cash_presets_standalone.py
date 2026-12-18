@@ -15,6 +15,8 @@ const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
 const keyOf=(n,v)=>({meta:v.key,settings:v.key,assetSnapshots:[v.month,v.accountId],pointSnapshots:[v.month,v.pointAccountId],monthStatus:v.month}[n]??v.id);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 async function open(){return null;}
+// These isolated finance previews explicitly do not simulate pet-care persistence.
+const recordPetCare=undefined,validPetCare=undefined;
 async function get(n,k){return clone(mem[n].find(v=>same(keyOf(n,v),k)));}
 async function getAll(n){return clone(mem[n]);}
 async function put(n,v){const i=mem[n].findIndex(x=>same(keyOf(n,x),keyOf(n,v)));if(i<0)mem[n].push(clone(v));else mem[n][i]=clone(v);return keyOf(n,v);}

@@ -13,8 +13,8 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 OLD = '0.2.82'
-NEW = '0.2.86'
-VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', NEW: '0286'}
+NEW = '0.2.88'
+VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286', NEW: '0288'}
 SCOPE = '/household-asset-manager/'
 CASH = '[data-input-panel="cash"]'
 FRAME = '#receiptOCRView iframe'
@@ -100,7 +100,7 @@ def boot(page, version):
         const url = new URL(request.url);
         return url.pathname + url.search;
       });
-      return all.length === 307 &&
+      return all.length === (version === '0.2.88' ? 316 : 307) &&
         !all.some(path => path.startsWith(scope + 'receipt-ocr/')) &&
         all.includes(scope + 'app.js?v=' + versionKey) &&
         all.includes(scope + 'db.js?v=' + versionKey) &&
@@ -323,7 +323,7 @@ def run(page, server, base_url, args, results):
     page.evaluate("() => HAM.DB.del('transactions','qa-expense')")
     check('isolated mutation before restoration', count(page) == 3)
     page.evaluate('(p) => HAM.DB.restoreBackup(p)', candidate)
-    check('actual v0.2.82 restore of v0.2.86 JSON restores all four synthetic transactions', count(page) == 4)
+    check('actual v0.2.82 restore of v0.2.88 JSON restores all four synthetic transactions', count(page) == 4)
     rollback = page.evaluate('() => HAM.DB.buildBackup()')
     open_cash(page)
     expect(page.locator('#openReceiptOCR')).to_have_count(0)
@@ -332,7 +332,7 @@ def run(page, server, base_url, args, results):
     check('re-upgrade accepts the rolled back JSON and preserves all rows', count(page) == 4
           and page.evaluate('(p) => HAM.DB.validateBackup(p)', rollback))
     page.evaluate('(p) => HAM.DB.restoreBackup(p)', rollback)
-    check('actual v0.2.86 restore of v0.2.82 JSON keeps all four transactions and the transfer', count(page) == 4
+    check('actual v0.2.88 restore of v0.2.82 JSON keeps all four transactions and the transfer', count(page) == 4
           and page.evaluate("async () => (await TransferStorageR2.create(HAM.DB).read()).rows.length === 1"))
 
 
