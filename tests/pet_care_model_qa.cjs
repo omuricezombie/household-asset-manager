@@ -1,0 +1,15 @@
+const vm=require('node:vm'),fs=require('node:fs'),a=require('node:assert/strict');
+const context={HAM:{DB:{},Analysis:{}},window:null};context.window=context;
+vm.createContext(context);vm.runInContext(fs.readFileSync('pet-game.js','utf8'),context);
+const {fullness,careBand}=context.HAM.PetGame._test;
+const H=3600000,rec={version:1,lastFedAt:100*H,lastSeenAt:100*H};
+let count=0;const eq=(x,y)=>{a.equal(x,y);count++};
+for(const [h,f] of [[-1,100],[0,100],[4,75],[8,50],[11,25],[14,0],[24,0],[1000,0]])eq(fullness(rec,rec.lastFedAt+h*H),f);
+eq(fullness(null,0),null);eq(careBand(null,0),'');eq(careBand(rec,rec.lastFedAt),'full');eq(careBand(rec,rec.lastFedAt+8*H),'appetite');eq(careBand(rec,rec.lastFedAt+14*H),'hungry');
+const {createSleepController}=require('../sleep-controller.js');
+let now=0,queue=new Map(),id=0,states=[];
+const ctl=createSleepController({schedule:(fn,ms)=>{queue.set(++id,{fn,when:now+ms});return id},cancel:id=>queue.delete(id),now:()=>now,random:()=>.5,onChange:s=>states.push(s.state)});
+const tick=ms=>{const end=now+ms;for(;;){const e=[...queue].filter(([,v])=>v.when<=end).sort((a,b)=>a[1].when-b[1].when)[0];if(!e)break;queue.delete(e[0]);now=e[1].when;e[1].fn()}now=end};
+ctl.reunionSleep();eq(ctl.snapshot().state,'sleep');eq(ctl.snapshot().remaining,1800);tick(1799);eq(ctl.snapshot().state,'sleep');tick(1);eq(ctl.snapshot().state,'wake');tick(750);eq(ctl.snapshot().state,'idle');
+ctl.reunionSleep();ctl.pause();tick(10000);eq(ctl.snapshot().state,'sleep');ctl.resume();ctl.wakeOnly();eq(ctl.snapshot().state,'wake');tick(750);eq(ctl.snapshot().state,'idle');ctl.dispose();eq(queue.size,0);
+console.log('PET CARE MODEL PASS',count);

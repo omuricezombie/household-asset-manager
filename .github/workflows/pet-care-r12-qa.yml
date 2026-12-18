@@ -1,0 +1,30 @@
+name: Pet care r12 QA
+on:
+  push:
+    branches: [candidate-pet-care-r12]
+permissions:
+  contents: read
+jobs:
+  care:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          node tests/pet_care_model_qa.cjs
+          node tests/sleep_controller_qa.cjs
+          node tests/sleep_integration_qa.cjs
+          git worktree add --detach "$RUNNER_TEMP/ham-v0286" e8549f0854be8bd2cb6324d91f219b06fb0892f9
+          python tests/pet_care_browser_qa.py "$RUNNER_TEMP/ham-v0286" .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet-care-r12-qa
+          path: artifacts/pet_care_browser_result.json

@@ -1,0 +1,20 @@
+/* r12 approved infant art; never apply infant art to teen/adult or gallery. */
+.pet-character[data-type="animal"]{--care-hungry:url(assets/pet-care-r12/animal-hungry.png?v=0288c1)}
+.pet-character[data-type="fantasy"]{--care-hungry:url(assets/pet-care-r12/fantasy-hungry.webp?v=0288c1);--care-absence:url(assets/pet-care-r12/fantasy-absence.webp?v=0288c1)}
+.pet-character[data-type="fairy"]{--care-hungry:url(assets/pet-care-r12/fairy-hungry.webp?v=0288c1)}
+.pet-character[data-type="yokai"]{--care-hungry:url(assets/pet-care-r12/yokai-hungry.webp?v=0288c1);--care-absence:url(assets/pet-care-r12/yokai-absence.webp?v=0288c1)}
+.pet-character[data-type="dino"]{--care-hungry:url(assets/pet-care-r12/dino-hungry.webp?v=0288c1);--care-absence:url(assets/pet-care-r12/dino-absence.webp?v=0288c1)}
+:is(#petAvatar:not([data-furn-travel]),#petVisitor.pet-home-companion) .pet-character.pet-mood-idle[data-growth="baby"][data-care-face="hungry"]:not([data-sleep-state]) .pet-illustration.pet-art-front>.pet-art-image:first-child{
+ background-image:var(--care-hungry)!important;background-size:100% 100%!important;background-position:0 0!important;animation:none!important
+}
+:is(#petAvatar:not([data-furn-travel]),#petVisitor.pet-home-companion) .pet-character.pet-mood-idle[data-growth="baby"][data-care-face="hungry"]:not([data-sleep-state]) .pet-illustration.pet-art-front>:is(.pet-part-wing,.pet-part-ear,.pet-part-tail,.pet-care-food,.pet-care-chew,.pet-care-brush,.pet-art-emote){display:none!important;animation:none!important}
+:is(#petAvatar:not([data-furn-travel]),#petVisitor.pet-home-companion) .pet-character.pet-mood-idle[data-growth="baby"][data-care-arrival="sleep"][data-sleep-state="sleep"]:is([data-type="fantasy"],[data-type="yokai"],[data-type="dino"]) .pet-illustration>.pet-art-image:first-child{
+ background-image:var(--care-absence)!important;background-size:100% 100%!important;background-position:0 0!important
+}
+:is(#petAvatar:not([data-furn-travel]),#petVisitor.pet-home-companion) .pet-character.pet-mood-idle[data-growth="baby"][data-care-arrival="sleep"][data-sleep-state="sleep"]:is([data-type="fantasy"],[data-type="yokai"],[data-type="dino"]) .pet-illustration>.pet-art-image:first-child::after{content:none!important;background:none!important}
+:is(#petAvatar:not([data-furn-travel]),#petVisitor.pet-home-companion) .pet-character.pet-mood-idle[data-growth="baby"][data-care-arrival="welcome"] .pet-illustration.pet-art-front{animation:care-reunion .9s ease both!important}
+@keyframes care-reunion{0%,100%{transform:translateY(0)}35%{transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){:is(#petAvatar,#petVisitor) .pet-character[data-care-arrival="welcome"] .pet-illustration{animation:none!important}}
+.pet-fullness-row{display:flex;align-items:center;gap:10px;margin:8px 0 12px;font-size:.9rem}
+.pet-fullness-row progress{width:100%;height:10px;accent-color:#71ad92}
+.pet-fullness-row strong{min-width:3.5em;text-align:right}

@@ -24,8 +24,10 @@ function createSleepController({schedule=setTimeout,cancel=clearTimeout,now=()=>
  function pause(){if(paused||disposed)return;remaining=Math.max(0,deadline-now());paused=true;stop();onChange(snapshot());}
  function resume(){if(!paused||disposed)return;paused=false;arm(remaining);onChange(snapshot());}
  function setMode(m){if(disposed||!['short','normal'].includes(m))return;mode=m;idle();}
+ // A reunion is a short sleep-to-wake sequence; ordinary sleep timing remains unchanged.
+ function reunionSleep(){if(disposed)return;queued=null;bedPhase='';enter('sleep',1800);}
  function forceSleep(){if(disposed)return;queued=null;beginDrowsy();}
  function dispose(){disposed=true;stop();}
- idle();return{snapshot,act,touch,wakeOnly,pause,resume,setMode,forceSleep,reset:idle,dispose};
+ idle();return{snapshot,act,touch,wakeOnly,pause,resume,setMode,forceSleep,reunionSleep,reset:idle,dispose};
 }
 if(typeof module!=='undefined')module.exports={createSleepController};
