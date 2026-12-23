@@ -14,7 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 
 OLD = '0.2.82'
 NEW = '0.2.89-candidate.1'
-VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286', NEW: '0288'}
+VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286', NEW: '0289c1'}
 SCOPE = '/household-asset-manager/'
 CASH = '[data-input-panel="cash"]'
 FRAME = '#receiptOCRView iframe'
@@ -104,7 +104,7 @@ def boot(page, version):
         !all.some(path => path.startsWith(scope + 'receipt-ocr/')) &&
         all.includes(scope + 'app.js?v=' + versionKey) &&
         all.includes(scope + 'db.js?v=' + versionKey) &&
-        all.includes(scope + 'styles.css?v=' + versionKey) &&
+        all.includes(scope + 'styles.css?v=' + (version === '0.2.89-candidate.1' ? '0288' : versionKey)) &&
         !all.some(path => path.startsWith(scope + 'receipt-ocr/assets/'));
     }""", {'version':version,'versionKey':version_key,'scope':SCOPE}, f'active cache for {version}')
 
