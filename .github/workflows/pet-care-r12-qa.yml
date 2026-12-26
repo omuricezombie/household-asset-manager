@@ -1,7 +1,7 @@
 name: Pet care r12 QA
 on:
   push:
-    branches: [release-pet-care-v0288, candidate-bond30-phase1-r1, release-bond30-v0290, main]
+    branches: [release-pet-care-v0288, candidate-bond30-phase1-r1, release-bond30-v0290, release-v0291-pet-snack-animal-r1, main]
 permissions:
   contents: read
 jobs:
@@ -29,6 +29,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/ham-v0289" d4458d6117a1357585d0f3d33e00f6007721164f
           python tests/pet_bond30_idb_qa.py "$RUNNER_TEMP/ham-v0288" "$RUNNER_TEMP/ham-v0289" .
           python tests/pet_bond30_independent_qa.py "$RUNNER_TEMP/ham-v0288" "$RUNNER_TEMP/ham-v0289" .
+          python tests/pet_snack_animal_integration_qa.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
