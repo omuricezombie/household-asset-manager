@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PET-SNACK-ANIMAL-R1 | 動物風幼体・おやつ独立試作 (r1)</title>
+<base href="../../">
+<link rel="stylesheet" href="pet-game.css?v=0280">
+<link rel="stylesheet" href="pet-hq.css?v=0280">
+<link rel="stylesheet" href="pet-brush.css?v=0280">
+<link rel="stylesheet" href="pet-ball.css?v=0280">
+<link rel="stylesheet" href="pet-sleep.css?v=0280">
+<link rel="stylesheet" href="pet-care-r12.css?v=0288">
+<link rel="stylesheet" href="pet-bond30.css?v=0290">
+<style>
+  :root {
+    --bg: #f6f8f5;
+    --card: #ffffff;
+    --ink: #24342d;
+    --muted: #5d6f67;
+    --line: #d7e2da;
+    --accent: #55896e;
+    --accent-soft: #e6f2eb;
+    --warn: #b4692c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .proto-shell {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 14px 14px 36px;
+  }
+  .proto-head {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .proto-head h1 {
+    margin: 0 0 4px;
+    font-size: 1.05rem;
+  }
+  .proto-sub {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .proto-badge {
+    display: inline-block;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #bfd7c8;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+  .proto-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  @media (max-width: 720px) {
+    .proto-grid { grid-template-columns: 1fr; }
+  }
+  .proto-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .proto-card h2 {
+    margin: 0 0 8px;
+    font-size: 0.92rem;
+  }
+  /* Stage wrapper matching production #petRoom / #petAvatar */
+  .pet-room {
+    position: relative;
+    min-height: 256px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background-color: #eef5ee;
+    background-position: center bottom;
+    background-size: cover;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 12px 10px 10px;
+  }
+  .pet-stage {
+    position: relative;
+    width: 100%;
+    height: 184px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .pet-stage .pet-character {
+    position: relative;
+    width: 160px;
+    height: 180px;
+    animation: none !important; /* keep centered in standalone stage unless wander is tested */
+  }
+  .pet-speech {
+    margin: 8px 0 0;
+    padding: 6px 12px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.84rem;
+    text-align: center;
+    max-width: 100%;
+  }
+  .ctrl-group {
+    margin-bottom: 10px;
+  }
+  .ctrl-label {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  button.ctrl-btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: #f9fbf9;
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 36px;
+  }
+  button.ctrl-btn[aria-pressed="true"],
+  button.ctrl-btn.is-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.ctrl-btn.is-snack {
+    background: #d86e92;
+    border-color: #c85c82;
+    color: #fff;
+  }
+  button.ctrl-btn:active { transform: translateY(1px); }
+  .status-box {
+    margin-top: 10px;
+    padding: 8px 10px;
+    background: #f7faf8;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 0.78rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .note-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #fffaf2;
+    border: 1px solid #ead8b8;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    color: #544123;
+  }
+  .note-box strong { color: var(--warn); }
+
+  /* =========================================================================
+     PET-SNACK-ANIMAL-R1: Independent Snack Layer & Animation (No main changes)
+     - Reuses existing animal-food.webp (--hq-food) for offer/chew (0%..55%)
+     - Reuses existing animal-face.webp (--hq-face) happy closed-eyes (50%) & ear perk (75%) for delight (58%..92%)
+     - Adds independent .pet-care-snack layer (provisional treat SVG, z-index: 3)
+     - Does NOT touch regular feed, brush, sleep, bond30, or fallback species (yokai)
+     ========================================================================= */
+  .pet-character .pet-care-snack {
+    display: none;
+    pointer-events: none;
+    position: absolute;
+    left: var(--snack-x, 69px);
+    top: var(--snack-y, 88px);
+    width: 22px;
+    height: 22px;
+    z-index: 3;
+  }
+  .pet-character .pet-care-snack svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Animal baby snack override (data-action="snack" + pet-mood-food) */
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"] .pet-unified.pet-art-baby.pet-art-front .pet-care-food {
+    display: none !important;
+    animation: none !important;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"] .pet-unified.pet-art-baby.pet-art-front .pet-care-snack {
+    display: block;
+    opacity: 1;
+    animation: snack290-treat-offer 0.56s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-unified.pet-art-baby.pet-art-front .pet-care-snack {
+    display: none;
+    animation: none;
+  }
+  @keyframes snack290-treat-offer {
+    0%   { opacity: 0; transform: translate(10px, 20px) scale(0.85) rotate(-14deg); }
+    24%  { opacity: 1; transform: translate(6px, 14px) scale(1.06) rotate(-6deg); }
+    62%  { opacity: 1; transform: translate(1px, 4px) scale(0.92) rotate(4deg); }
+    100% { opacity: 0; transform: translate(0px, 0px) scale(0.12) rotate(10deg); }
+  }
+
+  /* Phase 1 (0..54%): existing --hq-food chew frames.
+     Phase 2 (58..92%): existing --hq-face happy closed eyes (50%) + ear perk (75%).
+     CSS cannot swap background-image mid-keyframe reliably without flicker across all engines,
+     so we use a dedicated .pet-snack-happy-face layer or phase class?
+     Actually, we can toggle phase class OR use two synced layers!
+     Even cleaner and 100% flicker-free: keep > .pet-art-image:first-child on --hq-food during chew,
+     and during delight phase (data-snack-phase="happy") switch to --hq-face at 50%/75%! */
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+    background-image: var(--hq-food);
+    background-size: 300% 100%;
+    background-position: 0% 0%;
+    animation: snack290-chew-hq-frames 1.15s steps(1, end) both !important;
+  }
+  @keyframes snack290-chew-hq-frames {
+    0%, 24% { background-position-x: 0%; }
+    26%, 48%, 70%, 92%, 100% { background-position-x: 50%; }
+    37%, 59%, 81% { background-position-x: 100%; }
+  }
+
+  /* Happy delight phase: reuses existing --hq-face (animal-face.webp: 5 frames) */
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+    background-image: var(--hq-face);
+    background-size: var(--hq-face-cols) 100%;
+    background-position: 50% 0%;
+    animation: snack290-happy-face 1.05s steps(1, end) both !important;
+  }
+  @keyframes snack290-happy-face {
+    0%, 78% { background-position-x: 50%; } /* happy closed-eye smile (^ ^) */
+    80%, 90% { background-position-x: 25%; } /* soft half-open */
+    92%, 100% { background-position-x: 0%; } /* return to open eyes */
+  }
+
+  /* Cheerful hop on illustration wrapper during happy phase */
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"] .pet-illustration {
+    animation: pet-art-nibble 0.44s ease-in-out 2;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-illustration {
+    animation: snack290-happy-hop 0.95s ease-in-out both !important;
+  }
+  @keyframes snack290-happy-hop {
+    0%   { transform: translateY(0) rotate(0deg) scale(1); }
+    24%  { transform: translateY(2px) rotate(-2deg) scale(1.03, 0.97); }
+    48%  { transform: translateY(-6px) rotate(2deg) scale(0.985, 1.025); }
+    72%  { transform: translateY(1px) rotate(-1deg) scale(1.01, 0.99); }
+    100% { transform: translateY(0) rotate(0deg) scale(1); }
+  }
+
+  /* Delight emote: hidden during chew, warm flower/heart during happy phase */
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"] .pet-art-emote {
+    display: none;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-art-emote {
+    display: block;
+    color: #e26d97;
+    animation: snack290-emote-pop 0.95s ease-out both;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-art-emote::before {
+    content: '✿';
+  }
+  @keyframes snack290-emote-pop {
+    0%   { opacity: 0; transform: translateY(6px) scale(0.6); }
+    28%  { opacity: 1; transform: translateY(-2px) scale(1.1); }
+    78%  { opacity: 1; transform: translateY(-6px) scale(1); }
+    100% { opacity: 0; transform: translateY(-10px) scale(0.9); }
+  }
+
+  /* Sleep overrides snack cleanly */
+  .pet-stage .pet-character[data-growth="baby"][data-sleep-state] .pet-care-snack {
+    display: none !important;
+    animation: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"] .pet-care-snack {
+      animation: none !important;
+      opacity: 0 !important;
+    }
+    .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+      animation: none !important;
+      background-position-x: 50% !important;
+    }
+    .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-art-emote {
+      animation: none !important;
+      opacity: 1 !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="proto-shell">
+  <header class="proto-head">
+    <h1><span class="proto-badge">独立試作 r1</span> PET-SNACK-ANIMAL-R1：動物風幼体・おやつ独立試作</h1>
+    <p class="proto-sub">基点: stable v0.2.90 (<code>ec1bfe96</code>) ／ 本体コード・既存原画・保存データ無変更 ／ 共通 <code>food</code> 基盤＋種族/成長別レジストリ最小構成</p>
+  </header>
+
+  <div class="proto-grid">
+    <section class="proto-card" aria-label="プレビュー舞台">
+      <h2>ステージ表示</h2>
+      <div class="pet-room" id="petRoom" data-room-type="animal">
+        <div class="pet-stage" id="petAvatar" aria-live="off"></div>
+        <p class="pet-speech" id="petSpeech" aria-live="polite">のんびり過ごしている。</p>
+      </div>
+      <div class="status-box" id="statusBox"></div>
+    </section>
+
+    <section class="proto-card" aria-label="操作・強制状態切替">
+      <h2>アクション・状態切替</h2>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">アクション（通常 vs おやつ vs お手入れ）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn is-primary" id="btnFeed" data-test-action="feed">ごはん (feed)</button>
+          <button type="button" class="ctrl-btn is-snack" id="btnSnack" data-test-action="snack">おやつ (snack)</button>
+          <button type="button" class="ctrl-btn" id="btnBrush" data-test-action="brush">お手入れ (brush)</button>
+          <button type="button" class="ctrl-btn" id="btnIdle" data-test-action="idle">待機へ戻す (idle)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">種族（代表フォールバック検証）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-species="animal" aria-pressed="true">動物風幼体 (animal・対応)</button>
+          <button type="button" class="ctrl-btn" data-species="yokai" aria-pressed="false">妖怪幼体 (yokai・未対応フォールバック)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">向き（方向変更）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-dir="front" aria-pressed="true">正面 (front)</button>
+          <button type="button" class="ctrl-btn" data-dir="left" aria-pressed="false">左 (left)</button>
+          <button type="button" class="ctrl-btn" data-dir="back" aria-pressed="false">後ろ (back)</button>
+          <button type="button" class="ctrl-btn" data-dir="right" aria-pressed="false">右 (right)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">装飾（30日リボン bond30）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-bond30="on" aria-pressed="true">30日リボン ON</button>
+          <button type="button" class="ctrl-btn" data-bond30="off" aria-pressed="false">30日リボン OFF</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">強制状態（睡眠・起床・空腹）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-force-sleep="" aria-pressed="true">通常 (awake)</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="drowsy" aria-pressed="false">うとうと (drowsy)</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="sleep" aria-pressed="false">睡眠 (sleep)</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="wake" aria-pressed="false">起床 (wake)</button>
+          <button type="button" class="ctrl-btn" id="btnHungry" data-force-hungry="off" aria-pressed="false">空腹顔 (hungry)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">QA用 静止位相固定（比較キャプチャ用）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" id="btnFreezeChew">おやつ: 咀嚼中固定</button>
+          <button type="button" class="ctrl-btn" id="btnFreezeHappy">おやつ: 喜び顔固定</button>
+          <button type="button" class="ctrl-btn" id="btnFreezeFeed">ごはん: 咀嚼中固定</button>
+          <button type="button" class="ctrl-btn" id="btnUnfreeze">固定解除</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="note-box">
+    <strong>未確定意匠メモ（採否は本人へ）:</strong>
+    おやつ小物（<code>.pet-care-snack</code>）は「小さな花形クッキー（焼き菓子風、22×22 SVG独立レイヤー）」を<strong>暫定案</strong>として配置しています。既存 <code>pet-baby-food-types.svg</code>（骨付き肉等）や既存原画・輪郭・口差分・30日リボンは一切改変していません。代表フォールバック種族（<code>yokai</code>幼体）では未対応のため、既存の通常ごはん（<code>feed</code>）動作へ安全にフォールバックします。
+  </aside>
+</div>
+
+<script src="pet-illustration.js?v=0280"></script>
+<script>
+(function(){
+  'use strict';
+
+  // Common action + species/growth registry for future expansion
+  const SNACK_REGISTRY = {
+    'animal:baby': {
+      supported: true,
+      prop: 'flower-cookie',
+      chewMs: 1150,
+      happyMs: 1100,
+      reply: 'おやつに大喜び！'
+    }
+    // Other species/stages (e.g., yokai:baby) intentionally omitted -> falls back to regular feed
+  };
+
+  const BOND30_BABY_SRC = {
+    animal: 'assets/bond30/baby-animal.svg?v=0290',
+    yokai: 'assets/bond30/baby-yokai.svg?v=0290'
+  };
+
+  // Provisional small snack SVG (flower-shaped cookie treat; undecided design for user approval)
+  const SNACK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<g stroke="#9b5c34" stroke-width="1.2" stroke-linejoin="round">' +
+    '<path fill="#f5c678" d="M12 3.2c1.6 0 2.7 1.3 3.3 2.5 1.3-.3 2.9.2 3.5 1.6.6 1.3-.1 2.8-1 3.7.9.9 1.6 2.4 1 3.7-.6 1.4-2.2 1.9-3.5 1.6-.6 1.2-1.7 2.5-3.3 2.5s-2.7-1.3-3.3-2.5c-1.3.3-2.9-.2-3.5-1.6-.6-1.3.1-2.8 1-3.7-.9-.9-1.6-2.4-1-3.7.6-1.4 2.2-1.9 3.5-1.6.6-1.2 1.7-2.5 3.3-2.5z"/>' +
+    '<circle cx="12" cy="12" r="3.4" fill="#eb88a4" stroke="#a64c6a" stroke-width="1"/>' +
+    '<circle cx="10.9" cy="10.9" r="1" fill="#ffd4e2" stroke="none"/>' +
+    '</g></svg>';
+
+  const state = {
+    species: 'animal',
+    stage: 'baby',
+    direction: 'front',
+    mood: 'idle',
+    visualAction: '',
+    snackPhase: '',
+    bond30: true,
+    sleepState: '',
+    hungry: false,
+    paused: false,
+    frozen: false,
+    sequence: 0,
+    lastEvent: 'init'
+  };
+
+  let timer1 = null;
+  let timer2 = null;
+
+  const $ = id => document.getElementById(id);
+
+  function clearTimers() {
+    clearTimeout(timer1); timer1 = null;
+    clearTimeout(timer2); timer2 = null;
+  }
+
+  function buildCharacterHtml() {
+    const artHtml = window.HAM.PetIllustration.draw({
+      type: state.species,
+      stage: state.stage,
+      direction: state.direction,
+      mood: state.mood,
+      affection: 80,
+      trait: 'food'
+    });
+    const bondSrc = BOND30_BABY_SRC[state.species] || '';
+    const bondLayer = '<span class="bond30-layer" aria-hidden="true" data-bond30-species="' + state.species + '"' +
+      (state.bond30 && bondSrc ? ' style="background-image:url(\'' + bondSrc + '\')"' : ' hidden') + '></span>';
+    const withBond = artHtml.replace(/<\/span>$/, bondLayer + '</span>');
+    const snackLayer = '<span class="pet-care-snack" aria-hidden="true">' + SNACK_SVG + '</span>';
+    const finalArt = withBond.replace('<span class="pet-care-food" aria-hidden="true"></span>',
+      '<span class="pet-care-food" aria-hidden="true"></span>' + snackLayer);
+
+    const classes = ['pet-character', 'pet-mood-' + state.mood];
+    let attrs = 'data-type="' + state.species + '" data-growth="' + state.stage + '" data-facing="' + state.direction + '" data-bond="bonded" data-trait="food" data-bond30="' + (state.bond30 ? 'on' : 'off') + '"';
+    if (state.visualAction) attrs += ' data-action="' + state.visualAction + '"';
+    if (state.snackPhase) attrs += ' data-snack-phase="' + state.snackPhase + '"';
+    if (state.sleepState) attrs += ' data-sleep-state="' + state.sleepState + '"';
+    if (state.hungry && state.mood === 'idle' && !state.sleepState) attrs += ' data-care-face="hungry"';
+    if (state.paused) attrs += ' data-paused="true"';
+
+    return '<div class="' + classes.join(' ') + '" ' + attrs + '>' + finalArt +
+      '<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span></div>';
+  }
+
+  function restartAnimations() {
+    const ch = $('petAvatar').querySelector('.pet-character');
+    if (!ch || !ch.getAnimations) return;
+    for (const el of ch.querySelectorAll('span')) void getComputedStyle(el).animationName;
+    for (const anim of ch.getAnimations({ subtree: true })) {
+      const name = String(anim.animationName || '');
+      if (!/^(pet247-care-|brush250-|snack290-|pet-art-)/.test(name)) continue;
+      if (!state.frozen && !state.paused) {
+        anim.currentTime = 0;
+        anim.play();
+      }
+    }
+  }
+
+  function render() {
+    const room = $('petRoom');
+    room.dataset.roomType = state.species;
+    $('petAvatar').innerHTML = buildCharacterHtml();
+    updateButtons();
+    updateStatusBox();
+  }
+
+  function syncAttributesOnly() {
+    const ch = $('petAvatar').querySelector('.pet-character');
+    if (!ch || ch.dataset.type !== state.species) { render(); return; }
+    for (const k of ['idle', 'pet', 'food', 'play', 'calm']) {
+      ch.classList.toggle('pet-mood-' + k, k === state.mood);
+    }
+    ch.dataset.facing = state.direction;
+    ch.dataset.bond30 = state.bond30 ? 'on' : 'off';
+    if (state.visualAction) ch.dataset.action = state.visualAction; else delete ch.dataset.action;
+    if (state.snackPhase) ch.dataset.snackPhase = state.snackPhase; else delete ch.dataset.snackPhase;
+    if (state.sleepState) ch.dataset.sleepState = state.sleepState; else delete ch.dataset.sleepState;
+    if (state.hungry && state.mood === 'idle' && !state.sleepState) ch.dataset.careFace = 'hungry'; else delete ch.dataset.careFace;
+    if (state.paused) ch.dataset.paused = 'true'; else delete ch.dataset.paused;
+
+    const art = ch.querySelector('.pet-illustration');
+    if (art) {
+      for (const d of ['front', 'left', 'back', 'right']) art.classList.toggle('pet-art-' + d, d === state.direction);
+      art.dataset.artFacing = state.direction;
+    }
+    const bond = ch.querySelector('.bond30-layer');
+    if (bond) {
+      const src = BOND30_BABY_SRC[state.species] || '';
+      if (state.bond30 && src) { bond.hidden = false; bond.style.backgroundImage = "url('" + src + "')"; }
+      else { bond.hidden = true; }
+    }
+    updateButtons();
+    updateStatusBox();
+  }
+
+  function updateButtons() {
+    document.querySelectorAll('[data-species]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.species === state.species)));
+    document.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === state.direction)));
+    document.querySelectorAll('[data-bond30]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.bond30 === 'on') === state.bond30)));
+    document.querySelectorAll('[data-force-sleep]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.forceSleep === state.sleepState)));
+    $('btnHungry').setAttribute('aria-pressed', String(state.hungry));
+  }
+
+  function updateStatusBox() {
+    const key = state.species + ':' + state.stage;
+    const cfg = SNACK_REGISTRY[key];
+    $('statusBox').textContent = JSON.stringify({
+      species: state.species,
+      stage: state.stage,
+      direction: state.direction,
+      mood: state.mood,
+      visualAction: state.visualAction || '(none)',
+      snackPhase: state.snackPhase || '(none)',
+      snackSupported: !!(cfg && cfg.supported),
+      bond30: state.bond30,
+      sleepState: state.sleepState || 'awake',
+      hungry: state.hungry,
+      paused: state.paused,
+      frozen: state.frozen,
+      sequence: state.sequence,
+      lastEvent: state.lastEvent
+    }, null, 2);
+  }
+
+  function returnToIdle(reason) {
+    clearTimers();
+    state.mood = 'idle';
+    state.visualAction = '';
+    state.snackPhase = '';
+    state.frozen = false;
+    state.lastEvent = reason || 'return-idle';
+    $('petSpeech').textContent = 'のんびり過ごしている。';
+    syncAttributesOnly();
+  }
+
+  function triggerAction(actionId) {
+    clearTimers();
+    state.frozen = false;
+    state.sequence++;
+    const seq = state.sequence;
+
+    // If sleeping, wake first cleanly then run action (mirrors pet-game.js wakeOnly -> queued)
+    if (state.sleepState && state.sleepState !== 'wake') {
+      state.sleepState = 'wake';
+      state.mood = 'idle';
+      state.visualAction = '';
+      state.snackPhase = '';
+      state.lastEvent = 'wake-before-' + actionId;
+      $('petSpeech').textContent = '目を覚ました！';
+      syncAttributesOnly();
+      timer1 = setTimeout(() => {
+        if (state.sequence !== seq) return;
+        state.sleepState = '';
+        triggerAction(actionId);
+      }, 760);
+      return;
+    }
+
+    state.sleepState = '';
+    state.hungry = false;
+    // Care responses turn toward user
+    if (['feed', 'snack', 'brush'].includes(actionId) && state.direction !== 'front') {
+      state.direction = 'front';
+    }
+
+    if (actionId === 'feed') {
+      state.mood = 'food';
+      state.visualAction = '';
+      state.snackPhase = '';
+      state.lastEvent = 'feed';
+      $('petSpeech').textContent = 'おいしそうにもぐもぐしている。';
+      syncAttributesOnly();
+      restartAnimations();
+      timer1 = setTimeout(() => { if (state.sequence === seq) returnToIdle('feed-done'); }, 1700);
+      return;
+    }
+
+    if (actionId === 'snack') {
+      const cfg = SNACK_REGISTRY[state.species + ':' + state.stage];
+      if (!cfg || !cfg.supported) {
+        // Fallback to regular feed behavior for unsupported species/stage
+        state.mood = 'food';
+        state.visualAction = '';
+        state.snackPhase = '';
+        state.lastEvent = 'snack-fallback-feed';
+        $('petSpeech').textContent = 'おやつに大喜び！（未対応種族のため通常ごはん動作へフォールバック）';
+        syncAttributesOnly();
+        restartAnimations();
+        timer1 = setTimeout(() => { if (state.sequence === seq) returnToIdle('snack-fallback-done'); }, 1700);
+        return;
+      }
+
+      state.mood = 'food';
+      state.visualAction = 'snack';
+      state.snackPhase = 'chew';
+      state.lastEvent = 'snack-chew';
+      $('petSpeech').textContent = cfg.reply;
+      syncAttributesOnly();
+      restartAnimations();
+
+      timer1 = setTimeout(() => {
+        if (state.sequence !== seq) return;
+        state.snackPhase = 'happy';
+        state.lastEvent = 'snack-happy';
+        syncAttributesOnly();
+        restartAnimations();
+        timer2 = setTimeout(() => {
+          if (state.sequence === seq) returnToIdle('snack-done');
+        }, cfg.happyMs);
+      }, cfg.chewMs);
+      return;
+    }
+
+    if (actionId === 'brush') {
+      state.mood = 'pet';
+      state.visualAction = 'brush';
+      state.snackPhase = '';
+      state.lastEvent = 'brush';
+      $('petSpeech').textContent = '毛並みがふわふわになった！';
+      syncAttributesOnly();
+      restartAnimations();
+      timer1 = setTimeout(() => { if (state.sequence === seq) returnToIdle('brush-done'); }, 2700);
+      return;
+    }
+
+    returnToIdle('manual-idle');
+  }
+
+  // Event bindings
+  $('btnFeed').addEventListener('click', () => triggerAction('feed'));
+  $('btnSnack').addEventListener('click', () => triggerAction('snack'));
+  $('btnBrush').addEventListener('click', () => triggerAction('brush'));
+  $('btnIdle').addEventListener('click', () => returnToIdle('manual-idle'));
+
+  document.querySelectorAll('[data-species]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      clearTimers();
+      state.species = btn.dataset.species;
+      state.mood = 'idle';
+      state.visualAction = '';
+      state.snackPhase = '';
+      state.sleepState = '';
+      state.lastEvent = 'species-' + state.species;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-dir]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      clearTimers();
+      state.direction = btn.dataset.dir;
+      if (state.mood !== 'idle') {
+        state.mood = 'idle';
+        state.visualAction = '';
+        state.snackPhase = '';
+      }
+      state.lastEvent = 'dir-' + state.direction;
+      syncAttributesOnly();
+    });
+  });
+
+  document.querySelectorAll('[data-bond30]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.bond30 = btn.dataset.bond30 === 'on';
+      state.lastEvent = 'bond30-' + (state.bond30 ? 'on' : 'off');
+      syncAttributesOnly();
+    });
+  });
+
+  document.querySelectorAll('[data-force-sleep]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      clearTimers();
+      state.sleepState = btn.dataset.forceSleep;
+      state.mood = 'idle';
+      state.visualAction = '';
+      state.snackPhase = '';
+      if (state.sleepState) state.direction = 'front';
+      state.lastEvent = 'force-sleep-' + (state.sleepState || 'awake');
+      $('petSpeech').textContent = state.sleepState === 'sleep' ? 'すやすや眠っている。' : state.sleepState === 'drowsy' ? 'うとうとしている…' : 'のんびり過ごしている。';
+      syncAttributesOnly();
+    });
+  });
+
+  $('btnHungry').addEventListener('click', () => {
+    clearTimers();
+    state.hungry = !state.hungry;
+    state.sleepState = '';
+    state.mood = 'idle';
+    state.visualAction = '';
+    state.snackPhase = '';
+    if (state.hungry) state.direction = 'front';
+    state.lastEvent = 'hungry-' + state.hungry;
+    syncAttributesOnly();
+  });
+
+  // Freeze helpers for deterministic visual comparison PNGs
+  $('btnFreezeChew').addEventListener('click', () => {
+    clearTimers();
+    state.sleepState = ''; state.hungry = false; state.direction = 'front';
+    state.mood = 'food'; state.visualAction = 'snack'; state.snackPhase = 'chew'; state.frozen = true;
+    state.lastEvent = 'freeze-snack-chew';
+    syncAttributesOnly();
+  });
+  $('btnFreezeHappy').addEventListener('click', () => {
+    clearTimers();
+    state.sleepState = ''; state.hungry = false; state.direction = 'front';
+    state.mood = 'food'; state.visualAction = 'snack'; state.snackPhase = 'happy'; state.frozen = true;
+    state.lastEvent = 'freeze-snack-happy';
+    syncAttributesOnly();
+  });
+  $('btnFreezeFeed').addEventListener('click', () => {
+    clearTimers();
+    state.sleepState = ''; state.hungry = false; state.direction = 'front';
+    state.mood = 'food'; state.visualAction = ''; state.snackPhase = ''; state.frozen = true;
+    state.lastEvent = 'freeze-feed';
+    syncAttributesOnly();
+  });
+  $('btnUnfreeze').addEventListener('click', () => {
+    returnToIdle('unfreeze');
+  });
+
+  // Visibility change recovery (mirrors pet-game.js hidden/visible handling)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      state.paused = true;
+      state.lastEvent = 'visibility-hidden';
+      syncAttributesOnly();
+    } else {
+      state.paused = false;
+      if (state.mood !== 'idle' && !state.frozen) {
+        returnToIdle('visibility-resume-idle');
+      } else {
+        state.lastEvent = 'visibility-visible';
+        syncAttributesOnly();
+      }
+    }
+  });
+
+  // Expose minimal test hook for Playwright QA (read/inspect only, no persistence)
+  window.__PET_SNACK_R1__ = {
+    getState: () => ({ ...state }),
+    triggerAction,
+    returnToIdle
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

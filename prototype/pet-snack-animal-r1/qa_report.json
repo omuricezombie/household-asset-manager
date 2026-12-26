@@ -1,0 +1,153 @@
+{
+  "url": "http://127.0.0.1:54153/prototype/pet-snack-animal-r1/index.html",
+  "checks": {
+    "asset_identity": "PASS (15 files byte-identical to ec1bfe96)",
+    "T1_idle_snack_happy_idle": "PASS",
+    "T2_feed_vs_snack_diff": "PASS (chew_diff_px=5567, happy_diff_px=4784)",
+    "T3_rapid_switch": "PASS (seq=6)",
+    "T4_sleep_wake": "PASS",
+    "T5_direction_changes": "PASS",
+    "T6_bond30_toggle": "PASS",
+    "T7_mobile_390_no_clip": "PASS",
+    "T8_visibility_recovery": "PASS",
+    "T9_yokai_fallback": "PASS",
+    "zero_runtime_errors": "PASS"
+  },
+  "asset_identity": [
+    {
+      "file": "pet-game.js",
+      "sha256": "403727eb46edb534aa12152d87e0851e7221ab42e369ffa851a64f1c06455f89",
+      "bytes": 107504,
+      "identical": true
+    },
+    {
+      "file": "pet-game.css",
+      "sha256": "f5f03091dfaaaa161c38243ddb664cfa174a09a8a6cd651042e620ae759504b6",
+      "bytes": 84484,
+      "identical": true
+    },
+    {
+      "file": "pet-hq.css",
+      "sha256": "c456b3618d2d15aff78cb4a1e4b2b9a3cf87ff2205b531780a5ba73aa268ece2",
+      "bytes": 3358,
+      "identical": true
+    },
+    {
+      "file": "pet-bond30.css",
+      "sha256": "8b3a6e62dd397ea0b9641f8129f6547dfd201ef8c4321445869cc522981e7ec4",
+      "bytes": 3349,
+      "identical": true
+    },
+    {
+      "file": "pet-sleep.css",
+      "sha256": "ea30d8a22d05eaa4ed1a57faaed2454bdc7cec6372a74ca7d3be5261eb339aa4",
+      "bytes": 10303,
+      "identical": true
+    },
+    {
+      "file": "pet-brush.css",
+      "sha256": "395d1590c2008a198a8df70fdc73183a0b13444a9746cc68e99225fdc59fca3e",
+      "bytes": 7974,
+      "identical": true
+    },
+    {
+      "file": "pet-illustration.js",
+      "sha256": "fe73f079580a4e4a5df6bca63a8255e145ea2d1c021eb6280059d5ee5ec97fca",
+      "bytes": 3356,
+      "identical": true
+    },
+    {
+      "file": "assets/hq-baby/animal-base.webp",
+      "sha256": "517fe333a3e10cff0d43536774a9b26d29482ad925eaf2a6965fdec2506cb20f",
+      "bytes": 895812,
+      "identical": true
+    },
+    {
+      "file": "assets/hq-baby/animal-face.webp",
+      "sha256": "b8038068d0d6d6205d300452c05c9e5743a150e2a796852eeadbfc2d86064ef6",
+      "bytes": 370356,
+      "identical": true
+    },
+    {
+      "file": "assets/hq-baby/animal-motion.webp",
+      "sha256": "10878d5b30362a76f0d4bc1637e1cc60bb3cf7450509fe4c54f98423c3ac1381",
+      "bytes": 776612,
+      "identical": true
+    },
+    {
+      "file": "assets/hq-baby/animal-food.webp",
+      "sha256": "92d25d912654b14d47d1727d10991a5a8367d41ea1b44f268973ee7b212a03d3",
+      "bytes": 267780,
+      "identical": true
+    },
+    {
+      "file": "assets/bond30/baby-animal.svg",
+      "sha256": "e0380098e263e3e1d94ad3e744d4b399418bea1868a864db4d3ca089c33f6e1b",
+      "bytes": 1607,
+      "identical": true
+    },
+    {
+      "file": "assets/pet-baby-food-types.svg",
+      "sha256": "00d83c0a64e3615bc2abb868bce07f148d605d863d4783c1d3f7151be8ecdf47",
+      "bytes": 1475,
+      "identical": true
+    },
+    {
+      "file": "assets/animal-sleep.webp",
+      "sha256": "b48d821ccdf3dbae101833e5d0bbafd5026e89a5ba8b4248b1ef63d10265936a",
+      "bytes": 161876,
+      "identical": true
+    },
+    {
+      "file": "assets/animal-drowsy-mouth.webp",
+      "sha256": "6b35846861e664cd7c50c3f25d963f2ae32f771a1358938b70ac861b6c14d39f",
+      "bytes": 3834,
+      "identical": true
+    }
+  ],
+  "evidence_pngs": [
+    {
+      "file": "prototype/pet-snack-animal-r1/evidence/01_idle_front_bond30.png",
+      "bytes": 39201,
+      "sha256": "a698a0af273a087233d541ac1a9bac5617927c2a36cff1612ade2a286d76a7ee"
+    },
+    {
+      "file": "prototype/pet-snack-animal-r1/evidence/03_snack_offer_chew.png",
+      "bytes": 38176,
+      "sha256": "9ad6170b1f0de9aefaba9ccae8047102c3057630f117c5a49aca933b13cb0f66"
+    },
+    {
+      "file": "prototype/pet-snack-animal-r1/evidence/04_snack_happy_joy.png",
+      "bytes": 38772,
+      "sha256": "fae09b09bb94890a277b5b69c0f6535d88aa662d88ee12cd8a0d3ee4c00b075e"
+    },
+    {
+      "file": "prototype/pet-snack-animal-r1/evidence/02_feed_offer_chew.png",
+      "bytes": 39068,
+      "sha256": "cd7eac94092a7ac63bf9ecfa8e6e2f27bf1668a246a56cfe1186ee37f0dee9b1"
+    },
+    {
+      "file": "prototype/pet-snack-animal-r1/evidence/05_sleep_bond30_hidden.png",
+      "bytes": 33000,
+      "sha256": "f4536d2ed1d4116092d04c56ba5459886cc2b8e81f18e571dc7e633a929d1c23"
+    },
+    {
+      "file": "prototype/pet-snack-animal-r1/evidence/06_snack_happy_bond30_off.png",
+      "bytes": 38698,
+      "sha256": "79f6e2ad54b83aeec057468f6bfc0832011c4e621de35c2ee2d0d2999c0155a5"
+    },
+    {
+      "file": "prototype/pet-snack-animal-r1/evidence/07_mobile_390_snack_happy.png",
+      "bytes": 37291,
+      "sha256": "7d88654c016b38f2349ac0eef709640b057f0fb97271fdf44bec6c19e8e5503d"
+    },
+    {
+      "file": "prototype/pet-snack-animal-r1/evidence/08_yokai_fallback_feed.png",
+      "bytes": 33922,
+      "sha256": "e33c65e007e1ea50d6af0434ef03da0bc183019e4f4808a4da769d7b7b26fb1f"
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "failed_requests": []
+}

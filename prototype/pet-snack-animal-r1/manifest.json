@@ -1,0 +1,64 @@
+{
+  "task_id": "PET-SNACK-ANIMAL-R1",
+  "base_sha": "ec1bfe960b758fc8a1af8d320fd980b3fca8bf95",
+  "branch": "prototype-pet-snack-animal-r1",
+  "generated_at": "2026-12-26 20:20:08 JST",
+  "total_bytes": 348537,
+  "files": [
+    {
+      "path": "prototype/pet-snack-animal-r1/evidence/01_idle_front_bond30.png",
+      "bytes": 39201,
+      "sha256": "a698a0af273a087233d541ac1a9bac5617927c2a36cff1612ade2a286d76a7ee"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/evidence/02_feed_offer_chew.png",
+      "bytes": 39068,
+      "sha256": "cd7eac94092a7ac63bf9ecfa8e6e2f27bf1668a246a56cfe1186ee37f0dee9b1"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/evidence/03_snack_offer_chew.png",
+      "bytes": 38176,
+      "sha256": "9ad6170b1f0de9aefaba9ccae8047102c3057630f117c5a49aca933b13cb0f66"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/evidence/04_snack_happy_joy.png",
+      "bytes": 38772,
+      "sha256": "fae09b09bb94890a277b5b69c0f6535d88aa662d88ee12cd8a0d3ee4c00b075e"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/evidence/05_sleep_bond30_hidden.png",
+      "bytes": 33000,
+      "sha256": "f4536d2ed1d4116092d04c56ba5459886cc2b8e81f18e571dc7e633a929d1c23"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/evidence/06_snack_happy_bond30_off.png",
+      "bytes": 38698,
+      "sha256": "79f6e2ad54b83aeec057468f6bfc0832011c4e621de35c2ee2d0d2999c0155a5"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/evidence/07_mobile_390_snack_happy.png",
+      "bytes": 37291,
+      "sha256": "7d88654c016b38f2349ac0eef709640b057f0fb97271fdf44bec6c19e8e5503d"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/evidence/08_yokai_fallback_feed.png",
+      "bytes": 33922,
+      "sha256": "e33c65e007e1ea50d6af0434ef03da0bc183019e4f4808a4da769d7b7b26fb1f"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/index.html",
+      "bytes": 31076,
+      "sha256": "8a8189c3d117ba596964974596f1fefeabd92937a87c25593b72de66dab5a01a"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/qa_report.json",
+      "bytes": 5029,
+      "sha256": "bdd134efb977318f34109ecd307f14b1adeeebc346db1c40de501455c0253083"
+    },
+    {
+      "path": "prototype/pet-snack-animal-r1/qa_snack_r1.py",
+      "bytes": 14304,
+      "sha256": "1b5b7a1f506ac49b698b7b505baf59f614095cbb1b1d4b6e0babf33fb90e4da4"
+    }
+  ]
+}
