@@ -13,8 +13,18 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 OLD = '0.2.82'
-NEW = '0.2.89'
-VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286', NEW: '0289'}
+NEW = '0.2.90'
+PREVIOUS_STABLE = '0.2.89'
+VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286',
+                PREVIOUS_STABLE: '0289', NEW: '0290'}
+# Per-version expectations for the *active* Service Worker cache (full asset list, versioned URLs).
+# app/db/styles query keys differ per release; counts are the exact number of cached requests.
+# v0.2.90: app.js stays 0289, styles.css stays 0288, db.js/pet-game.js/pet-teen.js move to 0290,
+# and 29 net new entries (28 bond30 assets + pet-bond30.css) bring 316 -> 345.
+CACHE_EXPECT = {
+    PREVIOUS_STABLE: {'app': '0289', 'db': '0289', 'styles': '0288', 'count': 316},
+    NEW: {'app': '0289', 'db': '0290', 'styles': '0288', 'count': 345},
+}
 SCOPE = '/household-asset-manager/'
 CASH = '[data-input-panel="cash"]'
 FRAME = '#receiptOCRView iframe'
@@ -88,7 +98,9 @@ def boot(page, version):
       && !document.body.classList.contains('app-booting')""", arg=version, timeout=30000)
     expect(page.locator('.app-header .sub').first).to_have_text('v' + version)
     version_key = VERSION_KEYS[version]
-    wait_for_async_condition(page, """async ({version, versionKey, scope}) => {
+    expect_cache = CACHE_EXPECT.get(version) or {'app': version_key, 'db': version_key,
+                                                 'styles': version_key, 'count': 307}
+    wait_for_async_condition(page, """async ({version, expected, scope}) => {
       if (navigator.serviceWorker.controller?.state !== 'activated') return false;
       if ((await navigator.serviceWorker.getRegistration())?.scope !== new URL(scope, location.origin).href)
         return false;
@@ -100,13 +112,13 @@ def boot(page, version):
         const url = new URL(request.url);
         return url.pathname + url.search;
       });
-      return all.length === (version === '0.2.89' ? 316 : 307) &&
+      return all.length === expected.count &&
         !all.some(path => path.startsWith(scope + 'receipt-ocr/')) &&
-        all.includes(scope + 'app.js?v=' + versionKey) &&
-        all.includes(scope + 'db.js?v=' + versionKey) &&
-        all.includes(scope + 'styles.css?v=' + (version === '0.2.89' ? '0288' : versionKey)) &&
+        all.includes(scope + 'app.js?v=' + expected.app) &&
+        all.includes(scope + 'db.js?v=' + expected.db) &&
+        all.includes(scope + 'styles.css?v=' + expected.styles) &&
         !all.some(path => path.startsWith(scope + 'receipt-ocr/assets/'));
-    }""", {'version':version,'versionKey':version_key,'scope':SCOPE}, f'active cache for {version}')
+    }""", {'version':version,'expected':expect_cache,'scope':SCOPE}, f'active cache for {version}')
 
 def switch(page, server, root, version):
     server.release = root
