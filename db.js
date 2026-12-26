@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   const HAM=global.HAM=global.HAM||{};
-  const APP_VERSION='0.2.88';
+  const APP_VERSION='0.2.89';
   const SCHEMA_VERSION=3; // New completion semantics must not be opened by pre-profile clients.
   const LEGACY_SCHEMA_VERSION=2;
   const DB_NAME='householdAssetManagerDB_v2';
@@ -235,6 +235,8 @@
     const category=change.category,meal=change.mealType;
     if(!['未分類','食費','日用品','衣料費','交通費','医療','教育費','サブスク','交際費','通信・光熱費','家電','美容費','娯楽費','趣味費','漫画・本','リフレッシュ費','仕送り','洗濯','貸本','家賃','その他'].includes(category)||![null,'breakfast','lunch','dinner','snack','other'].includes(meal))throw new Error('分類を確認してください。');
     const next={...t,category:own>0?category:'未分類',mealType:own>0&&category==='食費'?meal:null};
+    if(own===0){if(t.isTemporaryExpense)next.isTemporaryExpense=false;}
+    else if(change.isTemporaryExpense!==undefined){const temp=Boolean(change.isTemporaryExpense);if(temp!==Boolean(t.isTemporaryExpense))next.isTemporaryExpense=temp;}
     if(cash&&own!==oldOwn){
       if(own===total){delete next.ownShare;delete next.advanceShare;delete next.advanceStatus;}
       else{next.ownShare=own;next.advanceShare=total-own;next.advanceStatus='unpaid';}

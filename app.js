@@ -734,7 +734,7 @@ async function setCardAdvance(id,expected=null){
   const raw=String(v).trim();if(raw==='')return toast('立替額（家族分）を入力してください。');const advance=parseAmount(raw);
   if(!Number.isSafeInteger(advance)||advance<0||advance>n(t.amount))return toast('立替額（家族分）を確認してください。');
   const own=n(t.amount)-advance;
-  const updated={...t,ownShare:own,advanceShare:advance,advanceStatus:advance>0?'unpaid':null,updatedAt:DB.now()};
+  const updated={...t,ownShare:own,advanceShare:advance,advanceStatus:advance>0?'unpaid':null,...(own===0&&t.isTemporaryExpense?{isTemporaryExpense:false}:{}),updatedAt:DB.now()};
   try{await DB.atomicChanges({transactions:[updated]},{},null,{transactions:all});}
   catch(e){toast('立替額を保存できませんでした。'+e.message);return;}
   toast(advance>0?`立替 ${formatYen(advance)}（自分負担 ${formatYen(own)}）を設定しました。`:'立替設定を解除しました。');
@@ -748,6 +748,8 @@ function updateAdvanceCalc(){
   $('advanceCategoryLabel').textContent=partial?'自分負担分の費目（任意）':'立替の目的（任意）';
   $('advanceCategoryNote').textContent=partial?'自分負担分のみ家計支出に反映します。':'全額立替の費目は記録用です。家計の支出には加算しません。';
   $('advanceMealWrap').classList.toggle('hidden',!partial||$('advanceCategory').value!=='食費');
+  $('advanceTemporaryWrap')?.classList.toggle('hidden',!partial);
+  if(!partial&&$('advanceTemporary'))$('advanceTemporary').checked=false;
 }
 let advanceSaving=false;
 async function saveAdvance(){
@@ -757,14 +759,14 @@ async function saveAdvance(){
   if(own===total)return toast('立替額が0円です。通常支出として登録してください。');
   const date=$('advanceDate').value||dateForSelected();if(!confirmNonCurrentEntry(date))return;
   const category=$('advanceCategory').value||'未分類',method=$('advancePayment').value,at=DB.now(),id=DB.uid('tx');
-  const row={id,date,month:DB.monthOfDate(date),kind:isCardAdvanceMethod(method)?'advance_pending':'expense',amount:total,ownShare:own,advanceShare:total-own,advanceStatus:'unpaid',paymentMethod:method,merchantRaw:$('advanceMerchant').value.trim(),merchantNormalized:$('advanceMerchant').value.trim(),category:own>0?category:'未分類',mealType:own>0&&category==='食費'?$('advanceMealType').value||null:null,sourceType:'manual',createdAt:at,updatedAt:at};
+  const row={id,date,month:DB.monthOfDate(date),kind:isCardAdvanceMethod(method)?'advance_pending':'expense',amount:total,ownShare:own,advanceShare:total-own,advanceStatus:'unpaid',paymentMethod:method,merchantRaw:$('advanceMerchant').value.trim(),merchantNormalized:$('advanceMerchant').value.trim(),category:own>0?category:'未分類',mealType:own>0&&category==='食費'?$('advanceMealType').value||null:null,isTemporaryExpense:own>0?Boolean($('advanceTemporary')?.checked):false,sourceType:'manual',createdAt:at,updatedAt:at};
   const purpose=own===0&&category!=='未分類'?{key:ADV_HISTORY_PREFIX+id,value:{version:1,category,memo:'',updatedAt:at}}:null;
   advanceSaving=true;$('advanceSave').disabled=true;
   try{
     await DB.atomicChanges(purpose?{transactions:[row],settings:[purpose]}:{transactions:[row]});
   }catch(e){toast('立替を保存できません：'+e.message);return;}
   finally{advanceSaving=false;$('advanceSave').disabled=false;}
-  $('advanceTotal').value='';$('advanceOwn').value='';$('advanceOther').value='';$('advanceMerchant').value='';$('advanceCategory').value='未分類';$('advanceMealType').value='';updateAdvanceCalc();
+  $('advanceTotal').value='';$('advanceOwn').value='';$('advanceOther').value='';$('advanceMerchant').value='';$('advanceCategory').value='未分類';$('advanceMealType').value='';if($('advanceTemporary'))$('advanceTemporary').checked=false;updateAdvanceCalc();
   toast(isCardAdvanceMethod(method)?'カード立替をCSV照合待ちで保存しました。':'立替を登録しました。');
   await renderOutstanding();
 }
@@ -956,8 +958,10 @@ function renderCsvMerchantEdits(){
 async function renderHistoryMerchantEdits(){
   const filter=$('historyMerchantFilter').value.trim().toLowerCase();
   const transactions=(await A.monthTransactions(selectedMonth)).filter(t=>t.sourceType==='dcard_csv');
-  const rows=transactions.filter(t=>!filter||[t.date,t.merchantRaw,t.merchantNormalized,t.category||'未分類',String(t.amount)].some(x=>String(x||'').toLowerCase().includes(filter)));
-  $('historyMerchantEditList').innerHTML=rows.slice().reverse().map(t=>`
+  const rows=transactions.filter(t=>!filter||[t.date,t.merchantRaw,t.merchantNormalized,t.category||'未分類',String(t.amount),t.isTemporaryExpense?'臨時支出':''].some(x=>String(x||'').toLowerCase().includes(filter)));
+  $('historyMerchantEditList').innerHTML=rows.slice().reverse().map(t=>{
+    const tempEditable=t.kind==='expense'&&!fullAdvanceHistory(t)&&!t.isOtherPersonExpense;
+    return `
     <div class="merchant-edit-row" data-history-merchant-row="${esc(t.id)}">
       <div class="merchant-edit-label"><strong>${esc(t.date)}</strong><span>${formatYen(t.amount)}</span></div>
       <div class="muted">元のCSV店名：${esc(t.merchantRaw)}</div>
@@ -969,7 +973,33 @@ async function renderHistoryMerchantEdits(){
         <select aria-label="カテゴリ" data-history-category>${selectOptions(categories,t.category||'未分類')}</select>
         <button type="button" data-history-category-save>分類を保存</button>
       </div>
-    </div>`).join('')||'<p class="muted">対象明細がありません。</p>';
+      ${tempEditable?`<div class="merchant-edit-actions"><label class="checkbox-row"><input type="checkbox" data-history-temporary ${t.isTemporaryExpense?'checked':''}> 臨時支出として扱う</label><button type="button" data-history-temporary-save>臨時区分を保存</button></div>`:''}
+    </div>`;
+  }).join('')||'<p class="muted">対象明細がありません。</p>';
+}
+async function saveHistoryTemporary(button){
+  if(button.disabled)return false;
+  const row=button.closest('[data-history-merchant-row]');
+  const id=row?.getAttribute('data-history-merchant-row');
+  const box=row?.querySelector('[data-history-temporary]');
+  if(!confirmDiscardCorrection(box))return false;
+  if(!id||!box)return false;
+  const tx=await DB.get('transactions',id);
+  if(!tx||tx.sourceType!=='dcard_csv'||tx.kind!=='expense'||tx.month!==selectedMonth){toast('対象のdカード明細が見つかりません。');return false;}
+  if(fullAdvanceHistory(tx)||tx.isOtherPersonExpense){toast('全額立替・他人負担の明細は臨時支出にできません。');return false;}
+  const nextTemp=Boolean(box.checked);
+  if(Boolean(tx.isTemporaryExpense)===nextTemp){toast('臨時区分は変更されていません。');return false;}
+  button.disabled=true;box.disabled=true;
+  try{
+    const next={...tx,isTemporaryExpense:nextTemp,updatedAt:DB.now()};
+    await DB.put('transactions',next);
+    const stored=await DB.get('transactions',id);
+    if(!stored||Boolean(stored.isTemporaryExpense)!==nextTemp)throw new Error('保存結果を確認できませんでした。');
+    await renderCorrections();await renderHistory();await renderHome();
+    toast(nextTemp?'臨時支出として保存しました。':'通常支出へ戻しました。');
+    return true;
+  }catch(e){console.error(e);toast('臨時区分を保存できません: '+e.message);return false;}
+  finally{button.disabled=false;box.disabled=false;}
 }
 async function saveHistoryMerchantName(button){
   if(button.disabled)return false;
@@ -1147,7 +1177,7 @@ function prepareOtherExpenseChanges(all,changes,month,at){
       !otherExpenseEditable(row,all)||Boolean(row.isOtherPersonExpense)===checked){
       throw new Error('明細の内容が更新されました。画面を開き直して確認してください。');
     }
-    return {...row,isOtherPersonExpense:checked,updatedAt:at};
+    return {...row,isOtherPersonExpense:checked,...(checked&&row.isTemporaryExpense?{isTemporaryExpense:false}:{}),updatedAt:at};
   });
 }
 
@@ -1809,7 +1839,7 @@ function revisionEditor(t,locked,allowAmount){
     ${allowAmount&&!locked?`<label>自分負担額<input type="text" inputmode="numeric" data-revision-own value="${formatAmount(own)}"></label><p class="muted">支払総額 ${formatYen(total)} ／ 家族分 <strong data-revision-other>${formatYen(total-own)}</strong>。全額自分負担なら通常支出、0円なら全額立替。</p>`:`<p class="muted">自分負担 ${formatYen(own)} ／ 家族分 ${formatYen(total-own)}。${locked?'返金・照合済みのため金額は変更できません。':'現金以外の立替額は変更できません。現金へ修正した後に金額を訂正できます。'}</p><input type="hidden" data-revision-own value="${own}">`}
     <label>支払方法<select data-revision-payment ${locked?'disabled':''}>${selectOptions(advancePaymentOptions,t.paymentMethod)}</select></label>
     <p class="muted" data-revision-payment-note></p>
-    <div data-revision-category-wrap ${own===0?'hidden':''}><label>自分負担分のカテゴリ<select data-revision-category>${selectOptions(categories,t.category||'未分類')}</select></label><label data-revision-meal-wrap ${t.category==='食費'?'':'hidden'}>食事区分<select data-revision-meal>${selectOptions(mealOptions,t.mealType||'')}</select></label></div>
+    <div data-revision-category-wrap ${own===0?'hidden':''}><label>自分負担分のカテゴリ<select data-revision-category>${selectOptions(categories,t.category||'未分類')}</select></label><label data-revision-meal-wrap ${t.category==='食費'?'':'hidden'}>食事区分<select data-revision-meal>${selectOptions(mealOptions,t.mealType||'')}</select></label><label class="checkbox-row" data-revision-temp-wrap><input type="checkbox" data-revision-temporary ${t.isTemporaryExpense?'checked':''}> 臨時支出として扱う</label></div>
     ${own===0?'<p class="muted">全額立替の目的・店名・メモは上の「全額立替の目的・メモを修正」から変更できます。</p>':''}<button type="button" data-revision-save>修正を保存</button></details>`;
 }
 function revisionLocked(t,all){return !!(t.advanceRecordId||t.linkedCsvTransactionId||all.some(x=>x.id!==t.id&&(x.advanceRecordId===t.id||x.linkedCsvTransactionId===t.id||(x.kind==='advance_repayment'&&x.linkedTransactionId===t.id))));}
@@ -1818,8 +1848,8 @@ function bindRevisionEditors(holder,rows){
   holder.querySelectorAll('[data-revision]').forEach(el=>{
     const id=el.closest('[data-cash-edit-row],[data-manual-advance-payment]')?.getAttribute('data-cash-edit-row')||el.closest('[data-manual-advance-payment]')?.dataset.manualAdvancePayment;
     const t=map.get(id);if(!t)return;revisionRows.set(el,t);
-    const own=el.querySelector('[data-revision-own]'),cat=el.querySelector('[data-revision-category]'),payment=el.querySelector('[data-revision-payment]');
-    function update(){const a=parseAmount(own.value),valid=Number.isSafeInteger(a)&&a<=n(t.amount);const other=el.querySelector('[data-revision-other]');if(other)other.textContent=valid?formatYen(n(t.amount)-a):'—';el.querySelector('[data-revision-category-wrap]').hidden=!valid||a===0;el.querySelector('[data-revision-meal-wrap]').hidden=cat.value!=='食費';
+    const own=el.querySelector('[data-revision-own]'),cat=el.querySelector('[data-revision-category]'),payment=el.querySelector('[data-revision-payment]'),temp=el.querySelector('[data-revision-temporary]');
+    function update(){const a=parseAmount(own.value),valid=Number.isSafeInteger(a)&&a<=n(t.amount);const other=el.querySelector('[data-revision-other]');if(other)other.textContent=valid?formatYen(n(t.amount)-a):'—';el.querySelector('[data-revision-category-wrap]').hidden=!valid||a===0;if(temp&&(!valid||a===0))temp.checked=false;el.querySelector('[data-revision-meal-wrap]').hidden=cat.value!=='食費';
       const normal=valid&&a===n(t.amount);for(const o of payment.options)o.disabled=normal&&o.value!=='cash';if(normal&&payment.value!=='cash')payment.value='cash';
       const method=payment.value,changed=method!==t.paymentMethod;
       el.querySelector('[data-revision-payment-note]').textContent=payment.disabled?'返金・照合済みのため支払方法は変更できません。':normal?'通常支出への変更は現金のみ対応しています。':changed?((method==='cash'||t.paymentMethod==='cash'?'財布の推計残高が変わります。 ':'')+(isCardAdvanceMethod(method)?'カードはCSV照合待ちになります。取込済みの同じ明細がないか確認してください。':'確定済み残高は変更しません。')):'';
@@ -1830,13 +1860,13 @@ function bindRevisionEditors(holder,rows){
 }
 async function saveManualExpenseRevision(button,el){
   if(button.disabled||!confirmDiscardCorrection(el))return;const expected=revisionRows.get(el);if(!expected)return;
-  const own=parseAmount(el.querySelector('[data-revision-own]').value),total=n(expected.amount),category=el.querySelector('[data-revision-category]').value,mealType=category==='食費'?el.querySelector('[data-revision-meal]').value||null:null,paymentMethod=el.querySelector('[data-revision-payment]').value;
+  const own=parseAmount(el.querySelector('[data-revision-own]').value),total=n(expected.amount),category=el.querySelector('[data-revision-category]').value,mealType=category==='食費'?el.querySelector('[data-revision-meal]').value||null:null,paymentMethod=el.querySelector('[data-revision-payment]').value,isTemporaryExpense=own>0?Boolean(el.querySelector('[data-revision-temporary]')?.checked):false;
   if(!Number.isSafeInteger(own)||own>total||!categories.includes(category)||!advancePaymentOptions.some(x=>x[0]===paymentMethod))return toast('自分負担額・分類・支払方法を確認してください。');
   const paymentChanged=paymentMethod!==expected.paymentMethod;
   const paymentNote=paymentChanged?'\n支払方法：'+advancePaymentOptions.find(x=>x[0]===expected.paymentMethod)?.[1]+' → '+advancePaymentOptions.find(x=>x[0]===paymentMethod)?.[1]+(paymentMethod==='cash'||expected.paymentMethod==='cash'?'\n財布の推計残高が変わります。':'')+(isCardAdvanceMethod(paymentMethod)?'\nCSV照合待ちとなり、自分負担分は照合後に家計支出へ反映されます。取込済みの同じ明細がないことを確認してください。':''):'';
   if(!confirm(`${expected.merchantNormalized||expected.category||'支出'}：支払総額 ${formatYen(total)} は変えず、自分負担 ${formatYen(own)} ／ 家族分 ${formatYen(total-own)} に修正しますか？\n月次収支を再集計します。確定済み残高・返金履歴は変更しません。${paymentNote}`))return;
   button.disabled=true;
-  try{const next=await DB.reviseManualExpense(expected,{own,category,mealType,paymentMethod});if(!next)return toast('変更はありません。');await renderAll();if(currentPanel==='advance')await renderOutstanding();toast(next.kind==='advance_pending'?'カード立替をCSV照合待ちに修正しました。':'支出・立替を修正しました。');}
+  try{const next=await DB.reviseManualExpense(expected,{own,category,mealType,paymentMethod,isTemporaryExpense});if(!next)return toast('変更はありません。');await renderAll();if(currentPanel==='advance')await renderOutstanding();toast(next.kind==='advance_pending'?'カード立替をCSV照合待ちに修正しました。':'支出・立替を修正しました。');}
   catch(e){console.error(e);toast('修正できません: '+e.message);}finally{button.disabled=false;}
 }
 async function renderManualCashDateEdits(){
@@ -2207,7 +2237,7 @@ function bindClassificationEdits(){
   $('advanceHistoryRows').onclick=e=>{const b=e.target.closest('[data-advance-history-save]');if(b)void saveAdvanceHistoryEdit(b.closest('[data-advance-history-row]'));};
 }
 
-const correctionSelector='[data-revision-own]:not([type=hidden]),[data-revision-payment],[data-revision-category],[data-revision-meal],[data-cash-edit-date],[data-history-merchant-name],[data-history-category],[data-ordinary-edit],[data-r10-choice],[data-meal-correction],[data-advance-history-category],[data-advance-history-memo],[data-history-other-id]';
+const correctionSelector='[data-revision-own]:not([type=hidden]),[data-revision-payment],[data-revision-category],[data-revision-meal],[data-revision-temporary],[data-cash-edit-date],[data-history-merchant-name],[data-history-category],[data-history-temporary],[data-ordinary-edit],[data-r10-choice],[data-meal-correction],[data-advance-history-category],[data-advance-history-memo],[data-history-other-id]';
 const correctionBaseline=new WeakMap();
 function captureCorrectionBaseline(holder=document.querySelector('[data-screen="correction"]')){holder.querySelectorAll(correctionSelector).forEach(el=>correctionBaseline.set(el,el.type==='checkbox'?el.checked:el.value));}
 function correctionDirty(exclude=null,holder=document.querySelector('[data-screen="correction"]')){return [...holder.querySelectorAll(correctionSelector)].some(el=>!el.disabled&&!(exclude&&exclude.contains(el))&&correctionBaseline.has(el)&&(el.type==='checkbox'?el.checked:el.value)!==correctionBaseline.get(el));}
@@ -2221,22 +2251,50 @@ const RepairUI=(()=>{
   ['cashCorrectionDetails','data-cash-edit-row','現金支出・立替の修正','advance'],
   ['manualAdvanceEditDetails','data-manual-advance-payment','非現金立替の内容','advance'],
   ['cardAdvanceCorrectionDetails','data-card-advance','カード明細の立替設定','advance'],
-  ['historyMerchantEditWrap','data-history-merchant-row','カテゴリ・店名','category'],
+  ['historyMerchantEditWrap','data-history-merchant-row','カテゴリ・店名・臨時支出','category'],
   ['historyOtherExpenseWrap','data-history-other-id','他人負担の設定','advance']
  ];
  const groups={category:['mealCorrectionDetails','manualOrdinaryDetails','historyMerchantEditWrap','cashCorrectionDetails','manualAdvanceEditDetails'],advance:['advanceHistoryDetails','manualOrdinaryDetails','cashCorrectionDetails','manualAdvanceEditDetails','cardAdvanceCorrectionDetails','historyOtherExpenseWrap'],manual:['manualOrdinaryDetails','cashCorrectionDetails']};
- let state={mode:'menu'},entries=[],request=0, busy=false,parent=false;
+ let state={mode:'menu'},entries=[],repaidByTx=new Map(),request=0, busy=false,parent=false;
  const card=id=>$(id).closest('.card');
  const target=(id,attr,tx)=>Array.from($(id).querySelectorAll('['+attr+']')).find(e=>e.getAttribute(attr)===tx);
  function rowNode(el){return el.matches('button,input')?el.closest('.status-row,.review-row')||el:el;}
  function clean(){for(const [id,attr] of specs){card(id).classList.remove('repair-hide');$(id).querySelectorAll('.repair-hide,.repair-hit').forEach(el=>el.classList.remove('repair-hide','repair-hit'));}}
  function renderList(){
   const q=$('repairQuery').value.trim().normalize('NFKC').toLowerCase().replace(/,/g,''),f=$('repairFilter').value;const norm=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/,/g,'');
-  const rows=entries.filter(e=>{const t=e.t;return (f==='all'||f==='unclassified'&&(t.category||'未分類')==='未分類'||f==='advance'&&(Number(t.advanceShare)>0||t.advanceRecordId||t.kind==='advance_pending'||t.kind==='advance_linked')||f==='cash'&&t.paymentMethod==='cash'||f==='card'&&t.sourceType==='dcard_csv'||f==='manual'&&t.sourceType==='manual')&&(!q||(state.queryKind==='category'?norm(t.category||'未分類')===q:state.queryKind==='merchant'?norm(t.merchantNormalized||t.merchantRaw)===q:[t.merchantNormalized,t.merchantRaw,t.date,t.amount,t.category||'未分類'].some(v=>norm(v).includes(q))));});
+  const rows=entries.filter(e=>{
+    const t=e.t,isFull=fullAdvanceHistory(t),isOther=!!t.isOtherPersonExpense,cat=t.category||'未分類';
+    const filterOk=f==='all'||f==='unclassified'&&(!isFull&&!isOther&&cat==='未分類')||f==='advance'&&(Number(t.advanceShare)>0||t.advanceRecordId||t.kind==='advance_pending'||t.kind==='advance_linked')||f==='cash'&&t.paymentMethod==='cash'||f==='card'&&t.sourceType==='dcard_csv'||f==='manual'&&t.sourceType==='manual';
+    if(!filterOk)return false;
+    if(!q)return true;
+    if(state.queryKind==='category')return !isFull&&!isOther&&norm(cat)===q;
+    if(state.queryKind==='merchant')return norm(t.merchantNormalized||t.merchantRaw)===q;
+    const advInfo=isFull?advanceHistoryValues.get(t.id):null;
+    const searchable=[t.merchantNormalized,t.merchantRaw,t.date,t.amount,isFull?'全額立替':cat,advInfo?.category,advInfo?.memo,t.isTemporaryExpense&&!isFull&&!isOther?'臨時支出':'',Number(t.advanceShare)>0?'立替':'',isOther?'他人負担':'' ];
+    return searchable.some(v=>norm(v).includes(q));
+  });
   $('repairCount').textContent=`${rows.length}件（対象月の修正可能な取引）`+(state.queryKind?'・分析の'+(state.queryKind==='category'?'カテゴリ':'店舗')+'で絞り込み中。検索欄を変更すると通常検索に戻ります。':'');
   $('repairResults').replaceChildren();
   for(const {t,actions} of rows.slice(0,100)){
-    const d=document.createElement('details');d.className='repair-result';d.dataset.repairResult=t.id;const sum=document.createElement('summary');const a=document.createElement('span');a.textContent=(t.merchantNormalized||t.merchantRaw||t.category||'名称なし')+'　'+formatYen(t.amount);const meta=document.createElement('small');meta.textContent=[t.date,t.category||'未分類',t.sourceType==='dcard_csv'?'取込カード':t.paymentMethod==='cash'?'現金':'手入力',Number(t.advanceShare)>0?'立替あり':'',t.isOtherPersonExpense?'他人負担':''].filter(Boolean).join(' / ');sum.append(a,meta);d.append(sum);for(const spec of actions){const b=document.createElement('button');b.type='button';b.textContent=spec[2]+' ›';b.onclick=()=>void select({mode:'target',id:spec[0],tx:t.id},{resultAnchor:{tx:t.id,month:selectedMonth,y:sum.getBoundingClientRect().top}});d.append(b);} $('repairResults').append(d);
+    const isFull=fullAdvanceHistory(t),isOther=!!t.isOtherPersonExpense,isPartial=!isFull&&!isOther&&Number(t.advanceShare)>0;
+    const methodLabel=t.sourceType==='dcard_csv'?'取込カード':t.paymentMethod==='cash'?'現金':'手入力';
+    const d=document.createElement('details');d.className='repair-result';d.dataset.repairResult=t.id;const sum=document.createElement('summary');const a=document.createElement('span');
+    a.textContent=(isFull?advanceHistoryTitle(t):(t.merchantNormalized||t.merchantRaw||t.category||'名称なし'))+'　'+formatYen(t.amount);
+    const meta=document.createElement('small');
+    if(isFull){
+      const purpose=advanceHistoryValues.get(t.id)?.category;
+      const paid=repaidByTx.get(t.id)||0;
+      const repayLabel=paid>=n(t.advanceShare)?'返金済み':paid>0?'一部返金済み':'未回収';
+      const csvLabel=t.kind==='advance_linked'?'CSV照合済み':t.kind==='advance_pending'?'CSV照合待ち':'';
+      meta.textContent=[t.date,purpose?`全額立替（${purpose}）`:'全額立替（目的未設定）',methodLabel,repayLabel,csvLabel].filter(Boolean).join(' / ');
+    }else if(isOther){
+      meta.textContent=[t.date,'他人負担',methodLabel].filter(Boolean).join(' / ');
+    }else if(isPartial){
+      meta.textContent=[t.date,'自己負担：'+(t.category||'未分類'),methodLabel,'立替あり',t.isTemporaryExpense?'臨時支出':''].filter(Boolean).join(' / ');
+    }else{
+      meta.textContent=[t.date,t.category||'未分類',methodLabel,t.isTemporaryExpense?'臨時支出':''].filter(Boolean).join(' / ');
+    }
+    sum.append(a,meta);d.append(sum);for(const spec of actions){const b=document.createElement('button');b.type='button';b.textContent=spec[2]+' ›';b.onclick=()=>void select({mode:'target',id:spec[0],tx:t.id},{resultAnchor:{tx:t.id,month:selectedMonth,y:sum.getBoundingClientRect().top}});d.append(b);} $('repairResults').append(d);
   }
   if(!rows.length)$('repairResults').textContent='該当する修正可能な取引がありません。検索条件を変えるか、従来の個別メニューを確認してください。';else if(rows.length>100){const p=document.createElement('p');p.className='muted';p.textContent='先頭100件を表示。検索で絞り込んでください。';$('repairResults').append(p);}
  }
@@ -2288,7 +2346,7 @@ const RepairUI=(()=>{
     if(scroll)reveal(row.querySelector(':scope > summary')||row);
   }else if(scroll)reveal($('repairTitle'));
  }
- async function refresh(options){const token=++request,month=selectedMonth;const rows=await DB.getAll('transactions');if(token!==request||month!==selectedMonth)return;entries=rows.filter(t=>t.month===month).map(t=>({t,actions:specs.filter(s=>{const el=target(s[0],s[1],t.id);return el&&!el.disabled;})})).filter(e=>e.actions.length).sort((a,b)=>String(b.t.date).localeCompare(String(a.t.date))||String(a.t.id).localeCompare(String(b.t.id)));apply(options);}
+ async function refresh(options){const token=++request,month=selectedMonth;const [rows,settings]=await Promise.all([DB.getAll('transactions'),DB.getAll('settings')]);if(token!==request||month!==selectedMonth)return;advanceHistoryValues=new Map(settings.filter(x=>typeof x.key==='string'&&x.key.startsWith(ADV_HISTORY_PREFIX)).map(x=>[x.key.slice(ADV_HISTORY_PREFIX.length),advanceHistoryValue(x)]));repaidByTx=new Map();for(const x of rows){if(x.kind==='advance_repayment'&&x.linkedTransactionId)repaidByTx.set(x.linkedTransactionId,(repaidByTx.get(x.linkedTransactionId)||0)+n(x.amount));}entries=rows.filter(t=>t.month===month).map(t=>({t,actions:specs.filter(s=>{const el=target(s[0],s[1],t.id);return el&&!el.disabled;})})).filter(e=>e.actions.length).sort((a,b)=>String(b.t.date).localeCompare(String(a.t.date))||String(a.t.id).localeCompare(String(b.t.id)));apply(options);}
  function snapshot(){return {...state,hasParent:parent,query:$('repairQuery').value,filter:$('repairFilter').value};}
  function remember(replace=false,keepParent=false){if(!keepParent)parent=!replace;if(historyReady)history[replace?'replaceState':'pushState']({...history.state,hamNav:'screen',screen:'correction',panel:null,repairNav:snapshot()},'',location.href);}
  async function select(next,{replace=false,restore=false,scroll=true,resultAnchor=null}={}){
@@ -2774,7 +2832,7 @@ async function saveManualOrdinary(){
 }
 async function renderOrdinaryNonCashEdits(){
   const holder=$('manualOrdinaryRows');const all=await DB.getAll('transactions');const closedStatus=await DB.getMonthStatus(selectedMonth),completed=!!closedStatus.completedAt;const rows=all.filter(t=>t.month===selectedMonth&&ordinaryEditable(t,all)&&(!completed||t.manualExpenseV1||!!closedStatus.profileCloseV1)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  holder.innerHTML=rows.length?rows.map(t=>`<details class="cash-revision" data-manual-ordinary-id="${esc(t.id)}" ${t.paymentMethod==='cash'&&!t.manualExpenseV1?`data-cash-edit-row="${esc(t.id)}"`: ''}><summary>${esc(t.date)} ${esc(t.merchantNormalized||t.category)} ${formatYen(t.amount)}（${esc(MANUAL_PAYMENT.find(x=>x[0]===t.paymentMethod)?.[1]||t.paymentMethod)}）</summary><fieldset><label>金額<input type="text" inputmode="numeric" data-ordinary-edit="amount" value="${esc(t.amount)}"></label><label>日付<input type="date" data-ordinary-edit="date" value="${esc(t.date)}"></label><label>店舗・メモ<input type="text" data-ordinary-edit="merchant" value="${esc(t.merchantNormalized||'')}"></label><label>費目<select data-ordinary-edit="category">${selectOptions(categories,t.category)}</select></label><label>食事区分<select data-ordinary-edit="meal">${selectOptions(mealOptions,t.mealType||'')}</select></label><label>支払方法<select data-ordinary-edit="method">${selectOptions(MANUAL_PAYMENT,t.paymentMethod)}</select></label><label data-ordinary-fund>支払元<select data-ordinary-edit="fund">${selectOptions(MANUAL_FUND,t.fundingSource||'')}</select></label><p class="muted" data-ordinary-note></p><div data-r10-match class="hidden"><label>同じCSV明細を選択<select data-r10-choice></select></label><p class="muted">同じ取引と確認した場合だけ、CSV明細に統合します。CSVの分類は保持します。</p></div><label class="checkbox-row"><input type="checkbox" data-ordinary-edit="temporary" ${t.isTemporaryExpense?'checked':''}> 臨時支出</label><div class="button-grid two"><button type="button" data-ordinary-save>修正を保存</button><button type="button" class="danger" data-ordinary-delete>削除</button></div></fieldset>${completed?'<p class="muted">月末更新済み。修正後は必要に応じて月末を再確認してください。確認済み残高・付与済み報酬は自動変更しません。</p>':''}<p class="warn" data-ordinary-error role="status"></p>${t.paymentMethod==='cash'&&!t.manualExpenseV1?revisionEditor(t,false,true).replace('立替・分類・支払方法を修正','立替に変更（自分負担額を変更）'):''}</details>`).join(''):'<p class="muted">この月に修正できる手入力の通常支出はありません。</p>';
+  holder.innerHTML=rows.length?rows.map(t=>`<details class="cash-revision" data-manual-ordinary-id="${esc(t.id)}" ${t.paymentMethod==='cash'&&!t.manualExpenseV1?`data-cash-edit-row="${esc(t.id)}"`: ''}><summary>${esc(t.date)} ${esc(t.merchantNormalized||t.category)} ${formatYen(t.amount)}（${esc(MANUAL_PAYMENT.find(x=>x[0]===t.paymentMethod)?.[1]||t.paymentMethod)}）</summary><fieldset><label>金額<input type="text" inputmode="numeric" data-ordinary-edit="amount" value="${esc(t.amount)}"></label><label>日付<input type="date" data-ordinary-edit="date" value="${esc(t.date)}"></label><label>店舗・メモ<input type="text" data-ordinary-edit="merchant" value="${esc(t.merchantNormalized||'')}"></label><label>費目<select data-ordinary-edit="category">${selectOptions(categories,t.category)}</select></label><label>食事区分<select data-ordinary-edit="meal">${selectOptions(mealOptions,t.mealType||'')}</select></label><label>支払方法<select data-ordinary-edit="method">${selectOptions(MANUAL_PAYMENT,t.paymentMethod)}</select></label><label data-ordinary-fund>支払元<select data-ordinary-edit="fund">${selectOptions(MANUAL_FUND,t.fundingSource||'')}</select></label><p class="muted" data-ordinary-note></p><div data-r10-match class="hidden"><label>同じCSV明細を選択<select data-r10-choice></select></label><p class="muted">同じ取引と確認した場合だけ、CSV明細に統合します。CSVの分類は保持します。</p></div><label class="checkbox-row"><input type="checkbox" data-ordinary-edit="temporary" ${t.isTemporaryExpense?'checked':''}> 臨時支出として扱う</label><div class="button-grid two"><button type="button" data-ordinary-save>修正を保存</button><button type="button" class="danger" data-ordinary-delete>削除</button></div></fieldset>${completed?'<p class="muted">月末更新済み。修正後は必要に応じて月末を再確認してください。確認済み残高・付与済み報酬は自動変更しません。</p>':''}<p class="warn" data-ordinary-error role="status"></p>${t.paymentMethod==='cash'&&!t.manualExpenseV1?revisionEditor(t,false,true).replace('立替・分類・支払方法を修正','立替に変更（自分負担額を変更）'):''}</details>`).join(''):'<p class="muted">この月に修正できる手入力の通常支出はありません。</p>';
   for(const el of holder.querySelectorAll('[data-manual-ordinary-id]')){
     const old=rows.find(t=>t.id===el.dataset.manualOrdinaryId),get=k=>el.querySelector(`[data-ordinary-edit="${k}"]`),err=el.querySelector('[data-ordinary-error]');
     const update=()=>renderManualFunding(get('method'),get('fund'),el.querySelector('[data-ordinary-fund]'),el.querySelector('[data-ordinary-note]'));const matchBox=el.querySelector('[data-r10-match]'),choice=el.querySelector('[data-r10-choice]');
@@ -2921,6 +2979,8 @@ function bind(){
   }
   $('historyMerchantFilter').oninput=async()=>{const el=$('historyMerchantFilter');if(correctionDirty(null,$('historyMerchantEditList'))&&!confirm('未保存のカード明細修正があります。破棄して絞り込みますか？')){el.value=el.dataset.previousFilter||'';return;}el.dataset.previousFilter=el.value;await renderHistoryMerchantEdits();captureCorrectionBaseline($('historyMerchantEditList'));};
   $('historyMerchantEditList').onclick=e=>{
+    const tempButton=e.target.closest('[data-history-temporary-save]');
+    if(tempButton){void saveHistoryTemporary(tempButton);return;}
     const categoryButton=e.target.closest('[data-history-category-save]');
     if(categoryButton){void saveHistoryCategory(categoryButton);return;}
     const button=e.target.closest('[data-history-merchant-save]');
