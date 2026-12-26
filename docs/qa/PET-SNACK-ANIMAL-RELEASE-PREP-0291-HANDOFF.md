@@ -55,3 +55,38 @@
   1. 上記3本の GitHub Actions CI（`18c66b4`）の緑確認。
   2. 承認後の PR #76 マージ・`v0.2.91` tag/Release 作成・Pages 配信。
   3. 配信後の `qa/release-observer-r1` 実照合。
+
+---
+
+## 5. CI修正工程 (`PET-SNACK-ANIMAL-RELEASE-PREP-0291-CI-FIX`)
+- `status`: `DONE_SELF_QA`
+- `updated_at`: `2026-12-27 08:03:09 JST`
+- `fixed_code_head_sha`: `110a00c59d616ee2f9636776815cbe6d2ecbac22` (PR #76 `release-v0291-pet-snack-animal-r1`)
+- `note_head_shift`: 本セクション追記コミットによりブランチ先端 HEAD は `110a00c` より1コミット先へ進みます（`docs/qa/` のみの差分でアプリ・テスト・ワークフローへの変更はありません）。
+
+### 原因と最小差分
+1. `tests/pet_bond30_independent_qa.py`（L234, L235, L258, L286, L300, L301）: `service-worker.js` の `FILES` 件数が `pet-snack.css?v=0291` 追加により `345 → 346` へ増えたにもかかわらず旧件数 `345` が残っていたため `346` へ更新（他テストに `345` 残存なし、`v0.2.89` `316` 件期待値は維持）。
+2. `tests/hq_browser_qa.py`（L58）: `current page CSS/JS versions` 検証で `db.js` / `pet-game.js` / `pet-illustration.js` / `pet-snack.css` が `0291`、`pet-teen.js` / `pet-bond30.css` が `0290` となるよう期待マップを更新（ローカル実行 `BROWSER PASS 576`）。
+3. 本体コード（`db.js` / `index.html` / `pet-game.js` / `pet-illustration.js` / `pet-snack.css` / `service-worker.js`）・画像・DB/報酬・既存候補は無変更。
+
+### 修正後 GitHub Actions CI 結果（3本すべて緑）
+- `Wallet transfer PWA QA`（`headSha: 18c66b4e7d117af6939e028d27495df1432b201c`, `paths` 対象無変更のため既存成功を維持）: **success** — https://github.com/omuricezombie/household-asset-manager/actions/runs/52019510979
+- `Pet care r12 QA`（`headSha: 110a00c59d616ee2f9636776815cbe6d2ecbac22`, `pet_bond30_idb_qa.py` / `pet_bond30_independent_qa.py` / `pet_snack_animal_integration_qa.py` 含む）: **success** — https://github.com/omuricezombie/household-asset-manager/actions/runs/52021206930
+- `Teen integration and existing baby / HQ regression QA`（`headSha: 110a00c59d616ee2f9636776815cbe6d2ecbac22`, `hq_browser_qa.py` / `ocr_release_qa.py` / `card_other_expense_release_qa.py` 含む）: **success** — https://github.com/omuricezombie/household-asset-manager/actions/runs/52021206886
+
+### 残件
+1. 本人確認・承認後の PR #76 マージ、`v0.2.91` tag/Release 作成、GitHub Pages 反映。
+2. 反映後の `qa/release-observer-r1` による実配信照合（今回は未実施）。
+
+---
+
+## 6. 調査メモ：ChatGPT 即時モードと Antigravity 実行環境の差・本人中継なし追加委託経路
+- **原因の本質（推論能力 vs 実行環境）**:
+  - 推論能力の差ではなく**実行環境（ツール接続・コンテナ有無）の差**。ChatGPT 即時モードは外部コネクター（GitHub/Notion/Drive/Gmail）は利用できるがローカル/VM シェルや Playwright 実ブラウザを持たない。一方、Antigravity セッションへ戻すと専用 Linux VM（`git`/`gh`/Playwright/Node/Python）と同一会話コンテキストが再開するため、直接指示と実ブラウザ検証が可能になる。
+- **本人中継なし追加委託の既存対応経路（実証済み / 未検証 / 不可）**:
+  - **不可**: ChatGPT 即時から Antigravity の既存会話セッションへ本人中継なしで直接メッセージ注入・UI操作する公式公開 API/コネクターは未提供（非公開 API やブラウザ制御迂回は不可）。
+  - **実証済み（単体要素）**: ChatGPT 即時の GitHub コネクターによるリポジトリ/PR/Issue への書込、および GitHub Actions による自動テスト・`gh` 照会（本工程 `52021206930` / `52021206886` で実証済み）。
+  - **未検証（候補・制約・最小実証案）**:
+    - **候補**: GitHub を非同期仲介層とし、ChatGPT 即時（GitHub コネクター）が承認済みブランチ/Issue に仕様ファイルを書き込む → GitHub Actions（`push` / `workflow_dispatch` / `issue_comment`）が公式 CLI/API（既存検証ワークフロー、または別途承認済み API キー下の Gemini API 等）を実行し、結果を HANDOFF/PR へ返す構成。
+    - **制約**: (1) 既存 Antigravity セッションのメモリや VM 状態は引き継がれず毎回クリーン環境（HANDOFF 明文化が必須）、(2) 外部 LLM API を Actions から呼ぶ場合は課金・Secrets 権限管理・意図しない自動実行を防ぐ承認ゲートが必須（今回は追加課金・新権限禁止のため対象外）。
+    - **最小実証案（追加課金・新権限なし）**: ChatGPT 即時が QA 専用ブランチ（例: `qa/release-observer-r1` 相当）に既存ワークフロー対象の更新をコミットし、GitHub Actions が自動で `release_observer_r1.py` 等を実行して結果を返す往復を 1 回検証する。
