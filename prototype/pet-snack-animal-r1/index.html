@@ -304,6 +304,12 @@
       animation: none !important;
       opacity: 0 !important;
     }
+    .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"] .pet-illustration,
+    .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-illustration {
+      animation: none !important;
+      transform: none !important;
+    }
+    .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child,
     .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-snack-phase="happy"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
       animation: none !important;
       background-position-x: 50% !important;
@@ -567,9 +573,11 @@
 
   function returnToIdle(reason) {
     clearTimers();
+    state.sequence++;
     state.mood = 'idle';
     state.visualAction = '';
     state.snackPhase = '';
+    state.sleepState = '';
     state.frozen = false;
     state.lastEvent = reason || 'return-idle';
     $('petSpeech').textContent = 'のんびり過ごしている。';
@@ -691,11 +699,14 @@
   document.querySelectorAll('[data-dir]').forEach(btn => {
     btn.addEventListener('click', () => {
       clearTimers();
+      state.sequence++;
       state.direction = btn.dataset.dir;
-      if (state.mood !== 'idle') {
+      if (state.mood !== 'idle' || state.sleepState === 'wake') {
         state.mood = 'idle';
         state.visualAction = '';
         state.snackPhase = '';
+        state.sleepState = '';
+        $('petSpeech').textContent = 'のんびり過ごしている。';
       }
       state.lastEvent = 'dir-' + state.direction;
       syncAttributesOnly();
@@ -770,7 +781,7 @@
       syncAttributesOnly();
     } else {
       state.paused = false;
-      if (state.mood !== 'idle' && !state.frozen) {
+      if ((state.mood !== 'idle' || state.sleepState === 'wake') && !state.frozen) {
         returnToIdle('visibility-resume-idle');
       } else {
         state.lastEvent = 'visibility-visible';

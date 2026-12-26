@@ -1,0 +1,12 @@
+{
+  "url": "http://127.0.0.1:48521/prototype/pet-snack-animal-r1/index.html",
+  "checks": {
+    "R2_1_wake_cancel_dir": "PASS",
+    "R2_2_wake_cancel_idle": "PASS",
+    "R2_3_wake_cancel_visibility": "PASS",
+    "R2_4_normal_sleep_snack_regression": "PASS",
+    "R2_5_reduced_motion": "PASS",
+    "zero_runtime_errors": "PASS"
+  },
+  "errors": []
+}
