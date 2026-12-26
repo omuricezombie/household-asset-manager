@@ -195,7 +195,7 @@ def run_qa(dir_v0288: Path | None, dir_v0289: Path | None, dir_cand: Path):
                 # 5. Carry + journal >= 30, 31, 90
                 seed_state(page, "qa-carry30", "animal", "baby", days=20, carry_days=10, bond30={"version": 1, "equipped": True})
                 open_pet_room(page)
-                page.wait_for_function("() => document.querySelector('#petBondDays').textContent === '30日'")
+                page.wait_for_function("() => document.querySelector('#petBondDays').textContent === '30日' && document.querySelector('#petBond30')?.dataset.owner === 'qa-carry30'")
                 ck("carry+journal 30 unlocks & shows equipped", page.evaluate("() => document.querySelector('#petAvatar .pet-character')?.dataset.bond30 === 'on'"))
 
                 seed_state(page, "qa-90", "dino", "baby", days=90, bond30={"version": 1, "equipped": True})

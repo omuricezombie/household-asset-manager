@@ -118,9 +118,10 @@ def run(context, page, server, url, stable, candidate, checks):
       const cache = await caches.open('household-asset-manager-v' + HAM.DB.APP_VERSION);
       const refs = [...document.querySelectorAll('script[src],link[href]')]
         .map(node => new URL(node.src || node.href));
+      const keys = {'app.js': '?v=0289', 'db.js': '?v=0290c1', 'styles.css': '?v=0288'};
       for (const name of ['app.js','db.js','styles.css']) {
         const relevant = refs.filter(url => url.pathname.endsWith('/'+name));
-        const expected = name === 'styles.css' ? '?v=0288' : '?v=0289';
+        const expected = keys[name];
         if (relevant.length !== 1 || relevant[0].search !== expected ||
             !(await cache.match(relevant[0].href))?.ok) return false;
       }

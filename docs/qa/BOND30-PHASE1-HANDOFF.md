@@ -41,3 +41,31 @@
 2. Separate independent QA session verifies `f1a8d5ecf19b91913c6a131e589dbe9ba2754bb6` (including live teen animation frames & offline SW check).
 3. Limited Android Human QA (30-day animal baby ON/OFF, home/room sync, sleep provisional hide, 7-day ball coexistence, adult hold notice).
 4. Approval required before any PR/merge/release/Pages deployment.
+
+---
+
+## Independent Technical QA & CI Recovery (`DONE_INDEPENDENT_QA`)
+- `reviewer`: Independent reviewer session (separate from self-QA; Gemini Hydrogen Medium)
+- `reviewed_head_sha`: `60a2664cd2175213678638bbef2e25ffe2352ee8` (app implementation `f1a8d5ecf19b91913c6a131e589dbe9ba2754bb6` untouched; `v0.2.90-candidate.1` unchanged)
+- `ci_status`: `PENDING` (will re-run all 3 workflows on push of this test/CI/handoff commit; prior runs on `60a2664` failed only on CI/test expectations below)
+
+### CI Failure Root Causes & Test/CI-Only Fixes
+1. **Pet care r12 QA** (`https://github.com/omuricezombie/household-asset-manager/actions/runs/51918794172`): `pet_bond30_idb_qa.py` failed on `ModuleNotFoundError: No module named 'PIL'`.
+   - Fix: added `pillow` to `pip install` in `.github/workflows/pet-care-r12-qa.yml`, hardened `qa-carry30` `#petBond30[data-owner]` wait in `tests/pet_bond30_idb_qa.py`, and added `tests/pet_bond30_independent_qa.py` to the workflow.
+2. **Wallet transfer PWA QA** (`https://github.com/omuricezombie/household-asset-manager/actions/runs/51918794205`): `tests/ocr_release_qa.py` `boot()` expected `app.js`/`db.js` to share a single `VERSION_KEYS` key and fixed cache count `316` (`0.2.89`). On `v0.2.90-candidate.1`, `app.js` stays `?v=0289`, `styles.css` stays `?v=0288`, `db.js`/`pet-game.js`/`pet-teen.js` use `?v=0290c1`, and cache entries are `345` (`316 + 29`: 28 `assets/bond30/*` + `pet-bond30.css`).
+   - Fix: added per-version `CACHE_EXPECT` in `tests/ocr_release_qa.py` while preserving historical `0.2.82`–`0.2.89` expectations.
+3. **Teen integration and existing baby / HQ regression QA** (`https://github.com/omuricezombie/household-asset-manager/actions/runs/51918794184`): `ocr_release_qa.py` (`NEW`), `card_other_expense_release_qa.py` (expected `db.js?v=0289`), `hq_browser_qa.py`, `build_{teen,adult}_standalone.py` (`im.src=url+'?v=0280'` assertion), and 20 version-asserting QA scripts still expected `0.2.89`.
+   - Fix: updated candidate version and asset query-key expectations in test/builder scripts only (no app code, DB, or asset changes).
+
+### Independent Reproduction & Added Verification (Anonymous Fixtures Only)
+- `python3 tests/pet_bond30_idb_qa.py <v0.2.88> <v0.2.89> .` → **`ALL_PASSED=73`**, 0 console/page errors: reproduced 29→30 unlock, first-unlock unequipped, same-day idempotency, carry+journal 30/90, ON/OFF, home direct boot, same-species isolation, adult hold notice & record preservation, 7-day ball coexistence, future/invalid fail-closed, 2-tab CAS, `animal` baby sleep `visibility:hidden` + `diff_px == 0` → wake `visible`, `v0.2.88`/`v0.2.89` rollback round-trip & 11-store invariance.
+- `python3 tests/pet_bond30_independent_qa.py <v0.2.88> <v0.2.89> .` → **`INDEPENDENT_PASSED=164`**, 0 console/page errors:
+  - 5 species teen + baby `feed`/`brush`/`ball`/`sleep`/`wake` transitions & directions, canvas pixel-level proof (`same/opaque >= 0.999` for all 5 teen species across idle, actions, sleep/front fallback, and wake), teen home companion overlay.
+  - Real SW `v0.2.89 → v0.2.90-candidate.1 → v0.2.89 → v0.2.90-candidate.1` and `v0.2.88 → v0.2.90-candidate.1` update/rollback/offline reload; 345 unique `FILES` entries all present on disk; all 28 `assets/bond30/*` cached byte-identical (SHA-256) to repo files.
+- R2 source verification (`r2.html`, Drive `1xvTnI1NWQwkZCe0GoC0qPqLMIYkiLu7U`, SHA-256 `9441fced...`): 22 teen PNGs + `baby-dino-r3-strip.webp` (23/28) SHA-256 byte-identical; 5 baby SVGs match embedded R2 `shape` definitions wrapped as standalone `<svg>`.
+- Local regression runs: `ocr_release_qa.py` (`26 PASS`), `card_other_expense_release_qa.py` (`22 PASS`), `wallet_transfer_browser_qa.py` (`30 PASS`), `pet_care_browser_qa.py` (`36 PASS`), `hq_browser_qa.py` (`576 PASS`), `analysis_swipe_browser_qa.py` (`41 PASS`), `cash_presets_manage_idb_qa.py` (`17 PASS`), `sw_cache_priority_qa.cjs` (`14 PASS`), `build_teen_standalone.py`, `build_bond_human_qa.py` + `bond_human_browser_qa.py`, and remaining `hq-integration-qa` IDB/browser scripts PASS.
+
+### Distinctions & Remaining Scope
+- **Technical pass vs. visual/human pass**: DOM/canvas pixel-level overlay rendering, CSS visibility, SW cache byte-identity, and IDB persistence are technically verified; subjective human visual inspection and **Android / Human QA remain NOT RUN**.
+- **CI confirmation**: GitHub Actions results for the new head commit are **PENDING** until workflows finish after push.
+
