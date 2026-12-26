@@ -113,7 +113,8 @@ def main(d288, d289, dcand):
                         try:
                             p.wait_for_function('a => document.querySelector("#petAvatar .teen-live")?.dataset.action === a', arg=act, timeout=8000)
                         except Exception:
-                            raise AssertionError(f'teen {sp} {act} did not start; before={dbg} after={p.evaluate("({s: HAM.PetGame._test.sleepSnapshot(), a: document.querySelector(\'#petAvatar .teen-live\')?.dataset.action, t: document.querySelector(\'#petAvatar [data-pet-action]\') && document.querySelector(\'#petCareNotice,#petActionStatus\')?.textContent})")}')
+                            after = p.evaluate("({s: HAM.PetGame._test.sleepSnapshot(), a: document.querySelector(\'#petAvatar .teen-live\')?.dataset.action, t: document.querySelector(\'#petAvatar [data-pet-action]\') && document.querySelector(\'#petCareNotice,#petActionStatus\')?.textContent})")
+                            raise AssertionError(f'teen {sp} {act} did not start; before={dbg} after={after}')
                         adv(900 if act == 'ball' else 300)
                         want = 'right' if act == 'ball' else 'front'
                         c = p.locator('#petAvatar .teen-live canvas')
