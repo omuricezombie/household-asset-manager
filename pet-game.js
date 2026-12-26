@@ -114,7 +114,7 @@
     const host=current==='pet'?$('petAvatar'):current==='home'?$('petVisitor'):null;
     const ch=host?.querySelector('.pet-character');
     if(dataReplacing||!state?.enabled||!active()||!liveStage()||ch?.dataset.growth!==petStage()||ch?.dataset.type!==active().type||document.hidden||document.body.classList.contains('app-locked')){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();return;}
-    const getState=()=>{const travelling=current==='pet'&&!!host.dataset.furnTravel;return {action:!travelling&&current==='pet'&&mood!=='idle'?teenAction:'',started:teenActionStarted,sequence:actionSequence,sleep:!travelling&&sleepState?sleepController?.snapshot():null,held:!!document.querySelector('#petVisitor.pet-home-held'),travelling};};
+    const getState=()=>{const travelling=current==='pet'&&!!host.dataset.furnTravel;return {action:!travelling&&current==='pet'&&mood!=='idle'?teenAction:'',started:teenActionStarted,sequence:actionSequence,sleep:!travelling&&sleepState?sleepController?.snapshot():null,held:!!document.querySelector('#petVisitor.pet-home-held'),travelling,bond30Equipped:bond30ActiveFor(active(),petStage(),null)};};
     if(adultAnimal()){HAM.PetTeen?.stop();HAM.PetAdultFour?.stop();HAM.PetAdultAnimal?.update(ch,getState);}
     else if(adultLive()){HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.update(ch,getState);}
     else {HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();HAM.PetTeen?.update(ch,getState);}
@@ -127,6 +127,7 @@
       const ch=host?.querySelector('.pet-character');
       if(ch){delete ch.dataset.sleepState;delete ch.dataset.paused;}
     }
+    syncBond30Dom();
     updateHomeLabel();
   }
   function sleepBlocked(){return !sleepVisible()||document.hidden||document.body.classList.contains('app-locked')||!!document.querySelector('#petVisitor.pet-home-held');}
@@ -434,6 +435,140 @@
     catch(e){if(epoch===dataEpoch&&active()?.id===owner&&status)status.textContent='保存できませんでした。もう一度お試しください。';}
     finally{giftBusy=false;if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing)void renderJournal();}
   }
+  // BOND30-PHASE1: per-pet 30-day accessory selection, independent of petGameStateV1; older clients preserve unknown settings keys.
+  const BOND30_PREFIX='petBond30V1:',BOND30_V='0290c1';
+  const BOND30_NAMES={animal:'空色リボン',fantasy:'若葉の耳飾り',fairy:'花飾り',yokai:'月星の飾り',dino:'おでかけスカーフ'};
+  const BOND30_BABY_SRC={animal:'assets/bond30/baby-animal.svg?v='+BOND30_V,fantasy:'assets/bond30/baby-fantasy.svg?v='+BOND30_V,fairy:'assets/bond30/baby-fairy.svg?v='+BOND30_V,yokai:'assets/bond30/baby-yokai.svg?v='+BOND30_V,dino:'assets/bond30/baby-dino-r3-strip.webp?v='+BOND30_V};
+  const BOND30_BABY_SLEEP_SRC={...BOND30_BABY_SRC,fairy:'assets/bond30/baby-fairy-sleep.svg?v='+BOND30_V};
+  let bond30Owner=null,bond30Unlocked=false,bond30Equipped=false,bond30Valid=true,bond30HasRow=false,bond30Busy=false,bond30Serial=0;
+  function validBond30(v){
+    if(!v||typeof v!=='object'||Array.isArray(v))return false;
+    const keys=Object.keys(v);
+    return v.version===1&&typeof v.equipped==='boolean'&&keys.length===2&&keys.every(k=>k==='version'||k==='equipped');
+  }
+  function bond30UnlockedDays(j,c){return totalBondDays(j,c)>=30;}
+  function resetBond30Memory(){bond30Owner=null;bond30Unlocked=false;bond30Equipped=false;bond30Valid=true;bond30HasRow=false;}
+  function bond30ActiveFor(pet=active(),stage=pet?petStage(pet):null,previewStage=null){
+    if(previewStage||dataReplacing||!state?.enabled||!pet||pet.id!==active()?.id||pet.id!==bond30Owner)return false;
+    if(stage!=='baby'&&stage!=='teen')return false;
+    return bond30Unlocked&&bond30Valid&&bond30Equipped;
+  }
+  function bond30BabySrc(type,sleeping){
+    const map=sleeping?BOND30_BABY_SLEEP_SRC:BOND30_BABY_SRC;
+    return Object.hasOwn(map,type)?map[type]:'';
+  }
+  function appendBond30Layer(artHtml,pet,stage,previewStage){
+    if(stage!=='baby'||previewStage||!artHtml||!Object.hasOwn(BOND30_BABY_SRC,pet?.type))return artHtml;
+    const show=bond30ActiveFor(pet,stage,previewStage),sleeping=pet===active()&&sleepState==='sleep';
+    const src=bond30BabySrc(pet.type,sleeping);
+    const layer='<span class="bond30-layer" aria-hidden="true" data-bond30-species="'+safeText(pet.type)+'"'+(show&&src?' style="background-image:url(\''+safeText(src)+'\')"':' hidden')+'></span>';
+    const idx=artHtml.lastIndexOf('</span>');
+    return idx>=0?artHtml.slice(0,idx)+layer+artHtml.slice(idx):artHtml;
+  }
+  function syncBond30Dom(){
+    const p=active();
+    for(const host of [$('petAvatar'),$('petVisitor')]){
+      const ch=host?.querySelector('.pet-character');if(!ch)continue;
+      const art=ch.querySelector('.pet-illustration');if(!art)continue;
+      const stage=ch.dataset.growth,type=ch.dataset.type;
+      if(stage!=='baby'||!p||p.type!==type){const stray=art.querySelector('.bond30-layer');if(stray)stray.remove();ch.dataset.bond30=stage==='teen'&&bond30ActiveFor(p,'teen',null)?'on':'off';continue;}
+      const show=bond30ActiveFor(p,'baby',null),sleeping=ch.dataset.sleepState==='sleep',src=bond30BabySrc(type,sleeping);
+      let el=art.querySelector('.bond30-layer');
+      if(!el){if(typeof art.appendChild!=='function')continue;el=document.createElement('span');el.className='bond30-layer';el.setAttribute('aria-hidden','true');el.dataset.bond30Species=type;art.appendChild(el);}
+      el.dataset.bond30Species=type;
+      if(show&&src){
+        const nextUrl='url("'+src+'")';
+        if(el.dataset.bond30Src!==src){el.style.backgroundImage=nextUrl;el.dataset.bond30Src=src;}
+        el.hidden=false;
+      }else{
+        el.hidden=true;
+      }
+      ch.dataset.bond30=show?'on':'off';
+    }
+  }
+  function applyBond30State(owner,journal,bond30Row,failed,carry){
+    bond30Owner=owner;
+    const valid=!failed&&(bond30Row==null||validBond30(bond30Row));
+    bond30Valid=valid;
+    bond30HasRow=bond30Row!=null;
+    bond30Unlocked=!failed&&bond30UnlockedDays(journal,carry);
+    bond30Equipped=valid&&bond30Unlocked&&bond30Row?.equipped===true;
+    syncBond30Dom();
+    refreshTeen();
+  }
+  async function loadBond30State(owner=active()?.id,epoch=dataEpoch){
+    if(!owner||!state?.enabled||dataReplacing){resetBond30Memory();syncBond30Dom();refreshTeen();return;}
+    const serial=++bond30Serial;
+    let journal,carry,row,failed=false;
+    try{
+      const jr=await DB.get('settings',JOURNAL_PREFIX+owner);journal=jr?.value;if(jr&&!validJournal(journal))failed=true;
+      const cr=await DB.get('settings',CARRY_PREFIX+owner);carry=cr?.value;if(cr&&!validCarry(carry))failed=true;
+      const br=await DB.get('settings',BOND30_PREFIX+owner);row=br?.value;if(br&&!validBond30(row))failed=true;
+    }catch(_){failed=true;}
+    if(serial!==bond30Serial||epoch!==dataEpoch||active()?.id!==owner||dataReplacing)return;
+    applyBond30State(owner,journal,row,failed,carry);
+  }
+  function renderBond30(pet,journal,bond30Row,failed,carry){
+    const el=$('petBond30');if(!el)return;
+    const owner=pet?.id||null,stage=pet?petStage(pet):null,days=totalBondDays(journal,carry);
+    const unlocked=!failed&&bond30UnlockedDays(journal,carry);
+    const valid=!failed&&(bond30Row==null||validBond30(bond30Row));
+    const equipped=valid&&unlocked&&bond30Row?.equipped===true;
+    if(el.dataset.owner!==String(owner)||el.dataset.unlocked!==String(unlocked)){el.open=false;el.dataset.owner=String(owner);el.dataset.unlocked=String(unlocked);}
+    const label=BOND30_NAMES[pet?.type]||'記念アクセサリー';
+    const summary=$('petBond30Summary'),note=$('petBond30Note'),actions=$('petBond30Actions');
+    if(!summary||!note||!actions)return;
+    if(!valid){
+      summary.textContent='30日記念：確認できません';
+      note.textContent='装飾の記録形式を確認できません。既存記録は変更していません。';
+      actions.innerHTML='';return;
+    }
+    if(!unlocked){
+      summary.textContent='30日記念：'+label+'（あと'+(30-days)+'日）';
+      note.textContent='累積交流30日で解放されます（現在'+days+'日）。';
+      actions.innerHTML='';return;
+    }
+    const adultHold=stage==='adult';
+    summary.textContent='30日記念：'+label+'（'+(equipped?'装備中':'未装備')+'）';
+    note.textContent=adultHold?'成体向け表示は準備中（獲得・装備状態は保持）。':'好きなタイミングで装着・解除できます。ホームと部屋で共通です。';
+    actions.innerHTML='<button type="button" data-bond30-equip="true" aria-pressed="'+equipped+'" '+(bond30Busy?'disabled':'')+'>装着する</button><button type="button" data-bond30-equip="false" aria-pressed="'+(!equipped)+'" '+(bond30Busy?'disabled':'')+'>外す</button>';
+  }
+  async function setBond30Equipped(nextEquipped){
+    const p=active(),owner=p?.id,epoch=dataEpoch;
+    if(!owner||dataReplacing||!state?.enabled||bond30Busy||typeof nextEquipped!=='boolean'||bond30Owner!==owner)return;
+    const expectedHasRow=bond30HasRow,expectedEquipped=bond30Equipped;
+    const status=$('petBond30Status');if(status)status.textContent='保存中…';
+    bond30Busy=true;
+    const task=saveChain.catch(()=>{}).then(async()=>{
+      if(dataReplacing||epoch!==dataEpoch||active()?.id!==owner||!state?.enabled)throw Error('相棒が変更されました。');
+      const settings=await DB.getAll('settings'),stored=settings.find(x=>x.key===KEY)?.value;
+      const journal=settings.find(x=>x.key===JOURNAL_PREFIX+owner)?.value;
+      const carry=settings.find(x=>x.key===CARRY_PREFIX+owner)?.value;
+      const key=BOND30_PREFIX+owner,oldRow=settings.find(x=>x.key===key),old=oldRow?.value;
+      if(stored?.enabled!==true||stored.activePet?.id!==owner)throw Error('相棒が変更されました。');
+      if(journal!=null&&!validJournal(journal)||carry!=null&&!validCarry(carry)||!bond30UnlockedDays(journal,carry))throw Error('解放条件を確認できません。');
+      if(old!=null&&!validBond30(old))throw Error('既存設定を確認できません。');
+      const actualHasRow=oldRow!=null,actualEquipped=old?.equipped===true;
+      if(actualHasRow!==expectedHasRow||actualEquipped!==expectedEquipped)throw Error('別の画面で更新されました。最新状態を確認してください。');
+      if(actualEquipped!==nextEquipped||!actualHasRow){
+        await DB.atomicChanges({settings:[{key,value:{version:1,equipped:nextEquipped}}]},{},null,{settings});
+      }
+      return {journal,carry,value:{version:1,equipped:nextEquipped}};
+    });saveChain=task.then(()=>{},()=>{});
+    try{
+      const saved=await task;
+      if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing){
+        applyBond30State(owner,saved.journal,saved.value,false,saved.carry);
+        if(status)status.textContent=nextEquipped?'装着しました。':'外しました。';
+        const panel=$('petBond30');if(panel)panel.open=false;
+      }
+    }catch(e){
+      if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing&&status)status.textContent='保存できませんでした。最新状態を確認してください。';
+    }finally{
+      bond30Busy=false;
+      if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing)void renderJournal();
+    }
+  }
   function journalDay(day){
     if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
     const d=new Date(day+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===day;
@@ -461,15 +596,17 @@
   }
   async function renderJournal(){
     const el=$('petBondJournal'),p=active(),serial=++journalSerial,epoch=dataEpoch;if(!el)return;
-    el.classList.toggle('hidden',!p||!state?.enabled||dataReplacing);if(!p||dataReplacing||!state?.enabled){applyGiftColor(null,'normal');return;}
-    const owner=p.id;let value,gift,carry,failed=false;if(giftOwner!==owner){applyGiftColor(owner,'normal');$('petBondGift')?.classList.add('hidden');if($('petGiftStatus'))$('petGiftStatus').textContent='';}
-    try{const row=await DB.get('settings',JOURNAL_PREFIX+owner);value=row?.value;if(row&&!validJournal(value))failed=true;gift=(await DB.get('settings',GIFT_PREFIX+owner))?.value;const cr=await DB.get('settings',CARRY_PREFIX+owner);carry=cr?.value;if(cr&&!validCarry(carry))failed=true;}catch(_){failed=true;}
+    el.classList.toggle('hidden',!p||!state?.enabled||dataReplacing);if(!p||dataReplacing||!state?.enabled){applyGiftColor(null,'normal');resetBond30Memory();syncBond30Dom();refreshTeen();return;}
+    const owner=p.id;let value,gift,carry,bond30Row,failed=false;if(giftOwner!==owner){applyGiftColor(owner,'normal');$('petBondGift')?.classList.add('hidden');if($('petGiftStatus'))$('petGiftStatus').textContent='';}
+    if(bond30Owner!==owner){resetBond30Memory();syncBond30Dom();refreshTeen();if($('petBond30Status'))$('petBond30Status').textContent='';}
+    try{const row=await DB.get('settings',JOURNAL_PREFIX+owner);value=row?.value;if(row&&!validJournal(value))failed=true;gift=(await DB.get('settings',GIFT_PREFIX+owner))?.value;const cr=await DB.get('settings',CARRY_PREFIX+owner);carry=cr?.value;if(cr&&!validCarry(carry))failed=true;const b30=await DB.get('settings',BOND30_PREFIX+owner);bond30Row=b30?.value;if(b30&&!validBond30(bond30Row))failed=true;}catch(_){failed=true;}
     if(serial!==journalSerial||epoch!==dataEpoch||active()?.id!==owner||dataReplacing)return;
     const days=totalBondDays(value,carry),next=JOURNAL_MILESTONES.find(n=>n>days),today=value?.lastDay===thisDay();
     $('petBondDays').textContent=failed?'確認できません':days+'日';
     $('petBondNote').textContent=failed?'記録を確認できません。既存記録は変更していません。':journalErrorOwner===owner?'交流記録を保存できませんでした。次のお世話で再度確認します。':today?'今日の交流を記録しました。':days?'好きなときに触れ合って記録を増やせます。':'最初のお世話から記録します。';
     $('petBondNext').textContent=failed?'':next?(next===7?'次の特典：ボールの色（交流7日・あと'+(next-days)+'日）':'次の交流記念：'+next+'日（あと'+(next-days)+'日）'):'365日記念達成。これからも交流日数は増えていきます。';
     renderCarry(p,value,carry,failed);renderGift(owner,value,gift,failed,carry);
+    applyBond30State(owner,value,bond30Row,failed,carry);renderBond30(p,value,bond30Row,failed,carry);
   }
   async function recordJournal(owner,day){
     const key=JOURNAL_PREFIX+owner,row=await DB.get('settings',key);
@@ -505,7 +642,7 @@
   // Restore/reset must not leave a pre-restore companion in memory or allow stale async reward reads to save it.
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
-    dataReplacing=true;dataEpoch++;resetCare();journalSerial++;journalErrorOwner=null;applyGiftColor(null,'normal');if($('petBondGift')){delete $('petBondGift').dataset.owner;delete $('petBondGift').dataset.unlocked;$('petBondGift').open=false;}if($('petGiftStatus'))$('petGiftStatus').textContent='';mealSleepOwner=null;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
+    dataReplacing=true;dataEpoch++;resetCare();journalSerial++;journalErrorOwner=null;bond30Serial++;resetBond30Memory();if($('petBond30')){delete $('petBond30').dataset.owner;delete $('petBond30').dataset.unlocked;$('petBond30').open=false;}if($('petBond30Status'))$('petBond30Status').textContent='';applyGiftColor(null,'normal');if($('petBondGift')){delete $('petBondGift').dataset.owner;delete $('petBondGift').dataset.unlocked;$('petBondGift').open=false;}if($('petGiftStatus'))$('petGiftStatus').textContent='';mealSleepOwner=null;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
     clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
@@ -540,13 +677,13 @@
     if(dataReplacing)return;
     const epoch=dataEpoch;
     state.enabled=!!flag;
-    if(!flag){resetCare();closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();}
+    if(!flag){resetCare();resetBond30Memory();bond30Serial++;closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();}
     // No companion is created just by switching the optional game ON.
     setVisible();
     await persist();
     if(epoch!==dataEpoch)return;
     if(!state.enabled){hideVisitor();stopFacing();if(current==='pet'&&navigate)void navigate('home');}
-    else{setFacingTimer();if(current==='home')maybeVisit('home');syncSleep();}
+    else{void loadBond30State();setFacingTimer();if(current==='home')maybeVisit('home');syncSleep();}
   }
   function isEnabled(){return !!(state&&state.enabled);}
   function points(){return petPoints();}
@@ -573,10 +710,11 @@
     if(!pet)return '';
     const trait=petPersonality(pet).id,tier=affectionTier(pet),type=pet.type;
     const stage=previewStage||petStage(pet),drawMood=previewStage?'idle':mood;
-    const art=HAM.PetIllustration.draw({type,stage,direction,mood:drawMood,affection:pet.affection,trait});
+    const art=appendBond30Layer(HAM.PetIllustration.draw({type,stage,direction,mood:drawMood,affection:pet.affection,trait}),pet,stage,previewStage);
     return '<span class="pet-character '+(small?'pet-small ':'')+'pet-mood-'+safeText(drawMood)+
       '" data-trait="'+safeText(trait)+'" data-bond="'+tier+
       '" data-type="'+safeText(type)+'" data-growth="'+stage+
+      '" data-bond30="'+(bond30ActiveFor(pet,stage,previewStage)?'on':'off')+
       '" data-action="'+(pet===active()?safeText(visualAction):'')+'" data-facing="'+safeText(direction)+'" role="img" aria-label="'+safeText(pet.name)+'">'+
       art+(stage==='baby'?'<span class="pet-play-ball-shadow" aria-hidden="true"></span><span class="pet-play-ball" aria-hidden="true"></span>':'')+(animatedStage(stage,pet)&&pet===active()&&(!small||current==='home')?'<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span>':'')+'</span>';
   }
@@ -615,7 +753,7 @@
         let art=existing.querySelector('.pet-illustration');
         // A care response looks toward the user without replacing the moving parent.
         if(caringBaby&&!container.dataset.furnTravel&&art&&existing.dataset.facing!=='front'){
-          if(liveStage(stage,pet))changeTeenFacing(art,'front');else art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood,affection:pet.affection,trait});
+          if(liveStage(stage,pet))changeTeenFacing(art,'front');else art.outerHTML=appendBond30Layer(HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood,affection:pet.affection,trait}),pet,stage,null);
           existing.dataset.facing='front';
           art=existing.querySelector('.pet-illustration');
         }
@@ -634,7 +772,7 @@
       room.dataset.roomType=pet&&PET_TYPES.some(t=>t.id===pet.type)?pet.type:'';
       room.classList.toggle('pet-room-decorated',hasCategoryAward(['日用品','家電']));
     }
-    paintCare();refreshTeen();
+    syncBond30Dom();paintCare();refreshTeen();
   }
   function updateHomeLabel(){
     const visitor=$('petVisitor');
@@ -651,16 +789,16 @@
     if(animatedStage(stage)&&sleepState){
       if(ch.dataset.facing!=='front'){
         const art=ch.querySelector('.pet-illustration');
-        if(art){if(liveStage(stage,pet))changeTeenFacing(art,'front');else art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood:'idle',affection:pet.affection,trait:personality().id});}
+        if(art){if(liveStage(stage,pet))changeTeenFacing(art,'front');else art.outerHTML=appendBond30Layer(HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood:'idle',affection:pet.affection,trait:personality().id}),pet,stage,null);}
         ch.dataset.facing='front';
       }
       ch.dataset.sleepState=sleepState;ch.dataset.paused=String(sleepPaused);
     }else{delete ch.dataset.sleepState;delete ch.dataset.paused;}
     if(stage==='baby'&&mood==='idle'&&!sleepState&&(careHungry()||careArrival)&&ch.dataset.facing!=='front'){
-      const art=ch.querySelector('.pet-illustration');if(art)art.outerHTML=HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood:'idle',affection:pet.affection,trait:personality().id});
+      const art=ch.querySelector('.pet-illustration');if(art)art.outerHTML=appendBond30Layer(HAM.PetIllustration.draw({type:pet.type,stage,direction:'front',mood:'idle',affection:pet.affection,trait:personality().id}),pet,stage,null);
       ch.dataset.facing='front';
     }
-    paintCare();updateHomeLabel();refreshTeen();
+    syncBond30Dom();paintCare();updateHomeLabel();refreshTeen();
   }
   function restartBabyCare(kind){
     const ch=$('petAvatar')?.querySelector('.pet-character[data-growth="baby"]');
@@ -1093,7 +1231,7 @@
     if(!ch||!art)return;
     if(ch.dataset.facing!==dir){
       if(liveStage(ch.dataset.growth,active()))changeTeenFacing(art,dir);
-      else art.outerHTML=HAM.PetIllustration.draw({type:active().type,stage:petStage(),direction:dir,mood:'idle',affection:active().affection,trait:personality().id});
+      else art.outerHTML=appendBond30Layer(HAM.PetIllustration.draw({type:active().type,stage:petStage(),direction:dir,mood:'idle',affection:active().affection,trait:personality().id}),active(),petStage(),null);
       ch.dataset.facing=dir;
     }
     refreshTeen();
@@ -1114,10 +1252,10 @@
           const oldArt=el.querySelector('.pet-art');
           if(oldArt&&active()){
             if(liveStage(el.dataset.growth,active())){changeTeenFacing(oldArt,facing());return;}
-            oldArt.outerHTML=HAM.PetIllustration.draw({
+            oldArt.outerHTML=appendBond30Layer(HAM.PetIllustration.draw({
               type:active().type,stage:petStage(),direction:facing(),
               mood,affection:active().affection,trait:personality().id
-            });
+            }),active(),petStage(),null);
             const newArt=el.querySelector('.pet-illustration');
             if(newArt){
               newArt.classList.add('pet-turning');
@@ -1290,7 +1428,7 @@
       hideVisitor();if(navigate)void navigate('pet');
     };
     document.body.appendChild(visitor);
-    if(homeCompanion){bindHomeDrag(visitor);restoreHomePosition();paintHomeSleep();}
+    if(homeCompanion){bindHomeDrag(visitor);restoreHomePosition();paintHomeSleep();if(bond30Owner!==active().id)void loadBond30State(active().id,dataEpoch);}
     if(!homeCompanion)visitTimer=setTimeout(hideVisitor,6500);
   }
   function onScreen(name){
@@ -1310,6 +1448,7 @@
     const stored=await DB.get('settings',KEY);
     state=normalize(stored&&stored.value);
     await loadGrowth();
+    if(state.enabled&&active())await loadBond30State(active().id,dataEpoch);
     setVisible();
     if($('petEnabled'))$('petEnabled').addEventListener('change',e=>{void setEnabled(e.target.checked);});
     bindDirectPetting();
@@ -1327,6 +1466,7 @@
     });
     if($('petCarrySubmit'))$('petCarrySubmit').onclick=()=>void importCarry();
     if($('petGiftColors'))$('petGiftColors').addEventListener('click',e=>{const b=e.target.closest('[data-gift-color]');if(b)void selectGift(b.dataset.giftColor);});
+    if($('petBond30Actions'))$('petBond30Actions').addEventListener('click',e=>{const b=e.target.closest('[data-bond30-equip]');if(b)void setBond30Equipped(b.dataset.bond30Equip==='true');});
     if($('petAlbum'))$('petAlbum').addEventListener('toggle',()=>{if(state&&!dataReplacing)void renderAlbum();});
     if($('petAlbumOwner'))$('petAlbumOwner').onchange=e=>{albumSelected=e.target.value;void renderAlbum();};
     if($('petRecalculate'))$('petRecalculate').onclick=()=>void rebuildRewards();
@@ -1355,5 +1495,5 @@
     // Defaults are intentionally OFF; no extra persistent data is written until enabled.
   }
   HAM.PetGame={init,onScreen,render,isEnabled,setEnabled,flushPendingSave,flushCompanionSave,replaceStoredData,normalizeLegacyForRoom:value=>normalize(value),sleepSnapshot:()=>sleepController?.snapshot()||null,
-    _test:{fullness,careBand,prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,bondDailyCap,bondGain,bondIdleScale,bondFacingStep,bondIdleMessage,bondReply,actionAvailable,validJournal,journalNext,validGift,giftUnlocked,validCarry,carryLimit,totalBondDays,nextCarry,bondMilestoneLabel,sleepSnapshot:()=>sleepController?.snapshot()||null}};
+    _test:{fullness,careBand,prepareMonthlyRecords,createAward,level,normalize,newPet,petStage,petPoints,stageForLevel,petPersonality,bondDailyCap,bondGain,bondIdleScale,bondFacingStep,bondIdleMessage,bondReply,actionAvailable,validJournal,journalNext,validGift,giftUnlocked,validCarry,carryLimit,totalBondDays,nextCarry,bondMilestoneLabel,validBond30,bond30UnlockedDays,bond30ActiveFor,loadBond30State,syncBond30Dom,sleepSnapshot:()=>sleepController?.snapshot()||null}};
 })(window);
