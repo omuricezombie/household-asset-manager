@@ -1,0 +1,29 @@
+name: Release observer QA r1
+on:
+  push:
+    branches: [qa/release-observer-r1]
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Negative and positive byte gate unit test
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "tests")
+          from release_observer_r1 import compare_bytes
+          assert compare_bytes("same", b"abc", b"abc")["bytes"] == 3
+          try:
+              compare_bytes("different", b"abc", b"abd")
+          except RuntimeError:
+              print("Mismatch rejected")
+          else:
+              raise AssertionError("Mismatch falsely passed")
+          PY
+      - name: Check actual released production bytes
+        run: |
+          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha ec1bfe960b758fc8a1af8d320fd980b3fca8bf95 --tag v0.2.90 --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js pet-game.js pet-teen.js service-worker.js
