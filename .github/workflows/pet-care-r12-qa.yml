@@ -1,7 +1,7 @@
 name: Pet care r12 QA
 on:
   push:
-    branches: [release-pet-care-v0288, candidate-bond30-phase1-r1, main]
+    branches: [release-pet-care-v0288, candidate-bond30-phase1-r1, release-bond30-v0290, main]
 permissions:
   contents: read
 jobs:

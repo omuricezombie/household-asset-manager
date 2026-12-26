@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as tmp:
             old_backup = p.evaluate('HAM.DB.buildBackup()')
 
             ready('/index.html')
-            ck('candidate version v0.2.90-candidate.1', p.evaluate('HAM.DB.APP_VERSION') == '0.2.90-candidate.1')
+            ck('candidate version v0.2.90', p.evaluate('HAM.DB.APP_VERSION') == '0.2.90')
             ck('DB_NAME and SCHEMA_VERSION unchanged', p.evaluate('HAM.DB.DB_NAME') == 'householdAssetManagerDB_v2' and p.evaluate('HAM.DB.SCHEMA_VERSION') == 3)
 
             # 2. Register full advance (食費 451), full advance without purpose (900), partial advance with temporary=True (total 2000, own 750)

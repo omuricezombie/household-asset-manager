@@ -14,7 +14,7 @@ for name in scriptfiles:
  if name=='pet-illustration.js':s+="\nconst actualDraw=HAM.PetIllustration.draw;HAM.PetIllustration.draw=options=>mapArtUrls(actualDraw(options));"
  if name=='sleep-controller.js':s+="\nconst normalSleepController=createSleepController;window.__qaShort=true;createSleepController=opts=>{const c=normalSleepController({...opts,short:window.__qaShort});window.__qaController=c;return c;};"
  if name=='pet-teen.js':
-  # v0.2.90-candidate.1 makes the query key a parameter (BOND30 overlays use 0290c1; originals stay 0280).
+  # v0.2.90 makes the query key a parameter (BOND30 overlays use 0290; originals stay 0280).
   src_old="im.src=url+'?v=0280'";src_new="im.src=url+'?v='+ver"
   assert src_new in s or src_old in s;s=s.replace(src_new,"im.src=blobPaths[url]||url+'?v='+ver").replace(src_old,"im.src=blobPaths[url]||url+'?v=0280'")
  if name=='pet-adult-four.js':s=s.replace("im.src=p+'?v=0280'","im.src=blobPaths[p]||p+'?v=0280'")

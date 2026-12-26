@@ -3,7 +3,7 @@
 (function(global){
 'use strict';
 const HAM=global.HAM, DATA=HAM.TeenArtData, dirs=['front','left','back','right'];
-const BOND30_V='0290c1';
+const BOND30_V='0290';
 const BOND30_OVERLAYS={
   animal:{front:'assets/bond30/teen/animal-front.png',left:'assets/bond30/teen/animal-left.png',back:'assets/bond30/teen/animal-back.png',right:'assets/bond30/teen/animal-right.png',sleep:'assets/bond30/teen/animal-sleep.png'},
   fantasy:{front:'assets/bond30/teen/fantasy-front.png',left:'assets/bond30/teen/fantasy-left.png',back:'assets/bond30/teen/fantasy-back.png',right:'assets/bond30/teen/fantasy-right.png'},

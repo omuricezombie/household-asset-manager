@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 from ocr_release_qa import serve, SCOPE, wait_for_async_condition
 
-CAND = '0.2.90-candidate.1'
+CAND = '0.2.90'
 SPECIES = ['animal', 'fantasy', 'fairy', 'yokai', 'dino']
 SLEEP_POSE = {'animal', 'fairy'}  # species with an accepted sleep overlay PNG
 checks, errors = [], []
@@ -47,7 +47,7 @@ SEED = """async ({petId, species, stage, equipped}) => {
 # Canvas proof: every fully opaque pixel of the expected overlay PNG must equal the canvas pixel (overlay drawn last).
 PIXEL = """async ({species, key}) => {
   const c = document.querySelector('#petAvatar .teen-live canvas');
-  const img = new Image(); img.src = `./assets/bond30/teen/${species}-${key}.png?v=0290c1`; await img.decode();
+  const img = new Image(); img.src = `./assets/bond30/teen/${species}-${key}.png?v=0290`; await img.decode();
   const o = document.createElement('canvas'); o.width = 640; o.height = 720; const ox = o.getContext('2d'); ox.drawImage(img, 0, 0, 640, 720);
   const a = ox.getImageData(0, 0, 640, 720).data, b = c.getContext('2d').getImageData(0, 0, 640, 720).data;
   let opaque = 0, same = 0;
@@ -237,7 +237,7 @@ def main(d288, d289, dcand):
                 ck('update keeps all non-meta stores identical', all(after[k] == before[k] for k in before if k != 'meta'))
                 # every cached entry is HTTP-ok; the 28 new assets are byte-identical to disk
                 res = sw.evaluate("""async () => {
-                  const c = await caches.open('household-asset-manager-v0.2.90-candidate.1'), keys = await c.keys(), out = {caches: await caches.keys(), total: keys.length, bad: [], bond30: {}};
+                  const c = await caches.open('household-asset-manager-v0.2.90'), keys = await c.keys(), out = {caches: await caches.keys(), total: keys.length, bad: [], bond30: {}};
                   for (const r of keys) {
                     const x = await c.match(r); if (!x || !x.ok) out.bad.push(r.url);
                     if (r.url.includes('/assets/bond30/')) {
@@ -272,7 +272,7 @@ def main(d288, d289, dcand):
                 ok_img = sw.evaluate("""async bg => { const u = bg.match(/url\\("?([^")]+)/)[1]; const r = await fetch(u); return r.ok && (await r.blob()).size > 100; }""", bg)
                 ck('offline reload shows candidate + bond30 baby overlay from cache', ok_img, bg)
                 teen_ok = sw.evaluate("""async () => { for (const sp of ['animal','fantasy','fairy','yokai','dino']) for (const k of ['front','left','back','right']) {
-                  const r = await fetch(`./assets/bond30/teen/${sp}-${k}.png?v=0290c1`); if (!r.ok) return sp + k; } return 'ok'; }""")
+                  const r = await fetch(`./assets/bond30/teen/${sp}-${k}.png?v=0290`); if (!r.ok) return sp + k; } return 'ok'; }""")
                 ck('offline: all 20 teen direction overlays served', teen_ok == 'ok', teen_ok)
                 server.network_down = False
                 ctx2.set_offline(False)

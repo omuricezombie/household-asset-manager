@@ -436,7 +436,7 @@
     finally{giftBusy=false;if(epoch===dataEpoch&&active()?.id===owner&&!dataReplacing)void renderJournal();}
   }
   // BOND30-PHASE1: per-pet 30-day accessory selection, independent of petGameStateV1; older clients preserve unknown settings keys.
-  const BOND30_PREFIX='petBond30V1:',BOND30_V='0290c1';
+  const BOND30_PREFIX='petBond30V1:',BOND30_V='0290';
   const BOND30_NAMES={animal:'空色リボン',fantasy:'若葉の耳飾り',fairy:'花飾り',yokai:'月星の飾り',dino:'おでかけスカーフ'};
   const BOND30_BABY_SRC={animal:'assets/bond30/baby-animal.svg?v='+BOND30_V,fantasy:'assets/bond30/baby-fantasy.svg?v='+BOND30_V,fairy:'assets/bond30/baby-fairy.svg?v='+BOND30_V,yokai:'assets/bond30/baby-yokai.svg?v='+BOND30_V,dino:'assets/bond30/baby-dino-r3-strip.webp?v='+BOND30_V};
   const BOND30_BABY_SLEEP_SRC={...BOND30_BABY_SRC,fairy:'assets/bond30/baby-fairy-sleep.svg?v='+BOND30_V};

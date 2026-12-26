@@ -13,17 +13,17 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 OLD = '0.2.82'
-NEW = '0.2.90-candidate.1'
+NEW = '0.2.90'
 PREVIOUS_STABLE = '0.2.89'
 VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286',
-                PREVIOUS_STABLE: '0289', NEW: '0290c1'}
+                PREVIOUS_STABLE: '0289', NEW: '0290'}
 # Per-version expectations for the *active* Service Worker cache (full asset list, versioned URLs).
 # app/db/styles query keys differ per release; counts are the exact number of cached requests.
-# v0.2.90-candidate.1: app.js stays 0289, styles.css stays 0288, db.js/pet-game.js/pet-teen.js move to 0290c1,
+# v0.2.90: app.js stays 0289, styles.css stays 0288, db.js/pet-game.js/pet-teen.js move to 0290,
 # and 29 net new entries (28 bond30 assets + pet-bond30.css) bring 316 -> 345.
 CACHE_EXPECT = {
     PREVIOUS_STABLE: {'app': '0289', 'db': '0289', 'styles': '0288', 'count': 316},
-    NEW: {'app': '0289', 'db': '0290c1', 'styles': '0288', 'count': 345},
+    NEW: {'app': '0289', 'db': '0290', 'styles': '0288', 'count': 345},
 }
 SCOPE = '/household-asset-manager/'
 CASH = '[data-input-panel="cash"]'

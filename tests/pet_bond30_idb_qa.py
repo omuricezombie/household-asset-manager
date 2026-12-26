@@ -1,4 +1,4 @@
-"""Real IndexedDB, rollback round-trip, and visual QA for BOND30-PHASE1 (v0.2.90-candidate.1)."""
+"""Real IndexedDB, rollback round-trip, and visual QA for BOND30-PHASE1 (v0.2.90)."""
 import json
 import os
 import sys
@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 from ocr_release_qa import serve
 
-CANDIDATE = "0.2.90-candidate.1"
+CANDIDATE = "0.2.90"
 CACHE_NAME = f"household-asset-manager-v{CANDIDATE}"
 SPECIES = ["animal", "fantasy", "fairy", "yokai", "dino"]
 DIRS = ["front", "left", "back", "right"]
@@ -333,7 +333,7 @@ def run_qa(dir_v0288: Path | None, dir_v0289: Path | None, dir_cand: Path):
 
                 # 13. Check all 28 bond30 assets return HTTP 200
                 asset_urls = sorted(
-                    f"./{p.relative_to(dir_cand).as_posix()}?v=0290c1"
+                    f"./{p.relative_to(dir_cand).as_posix()}?v=0290"
                     for p in (dir_cand / "assets" / "bond30").rglob("*")
                     if p.is_file()
                 )
