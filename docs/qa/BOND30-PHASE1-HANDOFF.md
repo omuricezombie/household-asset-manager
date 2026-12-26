@@ -69,3 +69,28 @@
 - **Technical pass vs. visual/human pass**: DOM/canvas pixel-level overlay rendering, CSS visibility, SW cache byte-identity, and IDB persistence are technically verified; subjective human visual inspection and **Android / Human QA remain NOT RUN**.
 - **CI confirmation**: GitHub Actions results for the new head commit are **PENDING** until workflows finish after push.
 
+---
+
+## Release Preparation v0.2.90 (`RELEASE_PREPARED`)
+- `status`: `RELEASE_PREPARED`
+- `base_main_sha`: `d4458d6117a1357585d0f3d33e00f6007721164f` (`v0.2.89`)
+- `candidate_sha`: `06158c874c9520738cae53d96dfacedaca966d31` (`candidate-bond30-phase1-r1`)
+- `release_branch`: `release-bond30-v0290`
+- `verified_release_code_sha`: `2707de0577dcd007a96eac415e3430ec1046f5bc`
+- `pr_url`: `https://github.com/omuricezombie/household-asset-manager/pull/75` (base: `main` ← head: `release-bond30-v0290`)
+
+### Changed Files vs. Candidate & Rationale
+- **Version / Asset Query Key (`0.2.90-candidate.1` → `0.2.90`, `0290c1` → `0290`)**: `db.js`, `index.html`, `pet-game.js`, `pet-teen.js`, `service-worker.js` (`app.js?v=0289`・`styles.css?v=0288`・他既存資産・DB構造・報酬・保存・成体未採用は変更なし、Android検証専用HTMLなし).
+- **CI Triggers**: `.github/workflows/{pet-care-r12-qa,wallet-transfer-qa,hq-integration-qa}.yml` に `release-bond30-v0290` を追加.
+- **Test Expectations**: `tests/` 内 29 ファイルの候補版期待値（`0.2.90` / `0290`）のみ更新（`0.2.82`–`0.2.89` 旧版・rollback期待値は維持）.
+- **Release Notes**: `RELEASE_v0.2.90.md` を追加.
+
+### CI Results (on `2707de0577dcd007a96eac415e3430ec1046f5bc`)
+- **Pet care r12 QA**: `completed / success` — https://github.com/omuricezombie/household-asset-manager/actions/runs/51933370449
+- **Wallet transfer PWA QA**: `completed / success` — https://github.com/omuricezombie/household-asset-manager/actions/runs/51933370318
+- **Teen integration and existing baby / HQ regression QA**: `completed / success` — https://github.com/omuricezombie/household-asset-manager/actions/runs/51933370327
+
+### Next Steps
+- ChatGPT による独立確認後、`main` マージ・`v0.2.90` tag/Release・Pages 配信を実施（本工程では未実施・保護対象不変）.
+
+
