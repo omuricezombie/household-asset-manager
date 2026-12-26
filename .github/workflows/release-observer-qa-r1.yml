@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: ec1bfe960b758fc8a1af8d320fd980b3fca8bf95
+          ref: edac0c551c68fc41b38678d7edef2ba375afc753
           path: release-source
           persist-credentials: false
       - name: Negative and positive byte gate unit test
@@ -31,4 +31,4 @@ jobs:
           PY
       - name: Check actual released production bytes
         run: |
-          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha ec1bfe960b758fc8a1af8d320fd980b3fca8bf95 --tag v0.2.90 --source release-source --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js pet-game.js pet-teen.js service-worker.js
+          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha edac0c551c68fc41b38678d7edef2ba375afc753 --tag v0.2.91 --source release-source --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js pet-illustration.js pet-game.js pet-snack.css service-worker.js
