@@ -1,0 +1,31 @@
+{
+  "event_id": "ai-completion-webhook-smoke-20261227-r1",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "AI-COMPLETION-NOTIFY-R1",
+  "terminal_result": "DONE_SELF_QA",
+  "source_branch": "qa/ai-completion-notify-r1",
+  "source_head": "ecf69a11f87af523e736f1cce28a5def49ed932e",
+  "handoff_ref": {
+    "branch": "qa/ai-completion-notify-r1",
+    "sha": "ecf69a11f87af523e736f1cce28a5def49ed932e",
+    "path": "docs/qa/AI-COMPLETION-NOTIFY-R1-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    },
+    "tags": {
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52071939752,
+      "workflow_name": "AI Completion Gate R1",
+      "branch": "qa/ai-completion-notify-r1",
+      "head_sha": "ecf69a11f87af523e736f1cce28a5def49ed932e",
+      "expected_conclusion": "success"
+    }
+  ],
+  "test_only": true
+}
