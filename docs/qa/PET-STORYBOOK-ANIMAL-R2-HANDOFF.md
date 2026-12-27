@@ -38,7 +38,7 @@
 | `prototype/pet-storybook-animal-r2/index.html` | 35846 | `a82911a75957339511e721afe975c64ef5f075aff902186024b26220d2b7ddbf` |
 | `prototype/pet-storybook-animal-r2/build_human_qa_standalone.py` | 3877 | `224c909ba54d68641dbbe5675aaf2e7d7300c2c334b8e300f1d281f8a77041b3` |
 | `prototype/pet-storybook-animal-r2/qa_storybook_r2.py` | 18814 | `abb8892a376b4efdc930f0df1e936c51e1caeb8be1ab7b4ddc4a36fa0d95f734` |
-| `prototype/pet-storybook-animal-r2/qa_report.json` | 5273 | `ca95cc5c9662a8717e2df3408c06e38f1d2ff5ad0be8515af30cdf3222a` |
+| `prototype/pet-storybook-animal-r2/qa_report.json` | 5273 | `ca95cc5c9662a8e908c06e30c219d37a88f9e5d2ff5ad0be8515af30cdf3222a` |
 
 ## Evidence PNGs (`prototype/pet-storybook-animal-r2/evidence/`)
 - `01_idle_front_bond30.png`: 37761 bytes, `fcaf9e4dd63b42ed072d3cf3c3aaa79db9ded650207a9da296ec1613cf43584d`
