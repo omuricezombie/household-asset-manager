@@ -1,0 +1,65 @@
+name: Storybook R2 Artifact Integrity
+
+on:
+  push:
+    branches:
+      - qa/pet-storybook-animal-r2
+
+jobs:
+  verify-r2-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout qa/pet-storybook-animal-r2
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify only QA workflow differs from R2 HEAD
+        run: |
+          diff_files=$(git diff --name-only 0846eeab972a7fbc67fca4b661d0703f7a5d329e HEAD)
+          echo "Diff files: $diff_files"
+          test "$diff_files" = ".github/workflows/storybook-r2-artifact-integrity.yml"
+
+      - name: Verify R2 prototype files, protected originals, and evidence PNGs
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+
+          expected_proto = {
+              "prototype/pet-storybook-animal-r2/index.html": (35846, "a82911a75957339511e721afe975c64ef5f075aff902186024b26220d2b7ddbf"),
+              "prototype/pet-storybook-animal-r2/build_human_qa_standalone.py": (3877, "224c909ba54d68641dbbe5675aaf2e7d7300c2c334b8e300f1d281f8a77041b3"),
+              "prototype/pet-storybook-animal-r2/qa_storybook_r2.py": (18814, "abb8892a376b4efdc930f0df1e936c51e1caeb8be1ab7b4ddc4a36fa0d95f734"),
+              "prototype/pet-storybook-animal-r2/qa_report.json": (5273, "ca95cc5c9662a8e908c06e30c219d37a88f9e5d2ff5ad0be8515af30cdf3222a"),
+          }
+          for rel, (exp_bytes, exp_sha) in expected_proto.items():
+              data = pathlib.Path(rel).read_bytes()
+              assert len(data) == exp_bytes, f"{rel} bytes {len(data)} != {exp_bytes}"
+              sha = hashlib.sha256(data).hexdigest()
+              assert sha == exp_sha, f"{rel} sha {sha} != {exp_sha}"
+
+          report = json.loads(pathlib.Path("prototype/pet-storybook-animal-r2/qa_report.json").read_text())
+          assert len(report["protected_files"]) == 12
+          for item in report["protected_files"]:
+              rel = item["file"]
+              data = pathlib.Path(rel).read_bytes()
+              orig = subprocess.check_output(["git", "show", f"edac0c551c68fc41b38678d7edef2ba375afc753:{rel}"])
+              assert data == orig, f"Protected mismatch vs edac0c55: {rel}"
+              assert len(data) == item["bytes"]
+              assert hashlib.sha256(data).hexdigest() == item["sha256"]
+
+          assert len(report["evidence_pngs"]) == 13
+          for item in report["evidence_pngs"]:
+              data = pathlib.Path(item["file"]).read_bytes()
+              assert len(data) == item["bytes"]
+              assert hashlib.sha256(data).hexdigest() == item["sha256"]
+          print("All R2 prototype, protected, and evidence checks passed.")
+          PY
+
+      - name: Verify standalone HTML build reproducibility
+        run: |
+          python3 prototype/pet-storybook-animal-r2/build_human_qa_standalone.py /tmp/storybook-r2.html
+          actual_bytes=$(wc -c < /tmp/storybook-r2.html)
+          actual_sha=$(sha256sum /tmp/storybook-r2.html | awk '{print $1}')
+          echo "Standalone bytes: $actual_bytes, sha256: $actual_sha"
+          test "$actual_bytes" -eq 23168553
+          test "$actual_sha" = "acb2a898c5f50fb3df67b119ad6dba79a8a395c23a47f086b37f2ff267cc6189"
