@@ -1,0 +1,54 @@
+name: Storybook R1 artifact integrity QA
+on:
+  push:
+    branches: ["qa/pet-storybook-animal-r1"]
+    paths: [".github/workflows/storybook-r1-artifact-integrity.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify protected originals and evidence
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          root = pathlib.Path('.')
+          base = 'edac0c551c68fc41b38678d7edef2ba375afc753'
+          proto = '632a4fbe76b4bf738d20e3ac27ab54cc6775e633'
+          prefix = 'prototype/pet-storybook-animal-r1/'
+          expected = {
+              'index.html': ('6aa471b172bd2b077b388de5b5a1682f527a96f66b1700c2dfd11e35f082dd34',37077),
+              'build_human_qa_standalone.py': ('5e8169d758547ea28f6e79f63f4725942b8753e4f4b1116c40ba6c7c86c9e98f',3877),
+              'qa_storybook_r1.py': ('236b862e26fb05a8cc62c0b88d8bf2e40a7a9b41ed14a050335732f1c7a4e473',14766),
+              'qa_report.json': ('a012754a50c1f9b1967be7190a587e22acde33e4c85f90de824b3cf622855369',4655)
+          }
+          def digest(data): return hashlib.sha256(data).hexdigest()
+          def check(path, sha, size):
+              data = (root / path).read_bytes()
+              assert len(data) == size and digest(data) == sha, path
+              return data
+          changed = subprocess.check_output(['git','diff','--name-only',proto,'HEAD'],text=True).splitlines()
+          assert changed == ['.github/workflows/storybook-r1-artifact-integrity.yml'], changed
+          for name,(sha,size) in expected.items(): check(prefix+name,sha,size)
+          report=json.loads((root/prefix/'qa_report.json').read_text())
+          assert len(report['protected_files'])==12 and len(report['evidence_pngs'])==10
+          for entry in report['protected_files']:
+              data=check(entry['file'],entry['sha256'],entry['bytes'])
+              assert data==subprocess.check_output(['git','show',base+':'+entry['file']]),entry['file']
+          for entry in report['evidence_pngs']:
+              check(entry['file'],entry['sha256'],entry['bytes'])
+          print('PASS: 4 prototype files, 12 protected originals, 10 evidence PNGs')
+          PY
+      - name: Verify standalone build reproducibility (not a new prototype)
+        run: |
+          python3 prototype/pet-storybook-animal-r1/build_human_qa_standalone.py /tmp/storybook-r1.html
+          echo 'c82b728ee33962b4162fd94e4eec24bc08488e56f096f114aa80a7b56815341c  /tmp/storybook-r1.html' | sha256sum -c -
+          test "$(wc -c < /tmp/storybook-r1.html)" -eq 23169784
