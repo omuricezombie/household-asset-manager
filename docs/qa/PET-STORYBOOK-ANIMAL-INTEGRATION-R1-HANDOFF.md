@@ -38,7 +38,7 @@
 | --- | ---: | --- | --- |
 | `scripts/qa_publish_allowlist.json` | 20406 | `5ec314196a1502da5f4bb8af12abf803c7c8553df9aeafd3c03c73edff034241` | `4c96d75b6060f763f5fd2f0bb73084b38834e38b` の実行資産 343件明示 allowlist（SW・manifest・版付き資産含む） |
 | `scripts/qa_fixture_template.html` | 6291 | `44dac30392b35f8f71eef9ddcef432e5424215ba89f9c123eec7ecb984417e3a` | 匿名 Human QA fixture 準備ページ（既存データ検出時は上書き拒否、実家計データなし） |
-| `scripts/build_qa_publish.py` | 4226 | `31609c528c759f3d2f35b2dc1a372032b5593b59012bd3de64112f66b952032b` | `git show <candidate_head>:<rel>` 直接コピー・全ファイル SHA256/bytes 照合・25MiB 上限・余計/不足 fail |
+| `scripts/build_qa_publish.py` | 4226 | `31609c528c759f3d2f35b2dc1a372032b5593b59012bd3de64112f66b93667f4` | `git show <candidate_head>:<rel>` 直接コピー・全ファイル SHA256/bytes 照合・25MiB 上限・余計/不足 fail |
 
 - **正確なビルドコマンド**:
   - `python3 scripts/build_qa_publish.py`
