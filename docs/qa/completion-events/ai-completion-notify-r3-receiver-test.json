@@ -1,0 +1,32 @@
+{
+  "event_id": "ai-completion-notify-r3-receiver-test-20261227",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "AI-COMPLETION-NOTIFY-R2",
+  "terminal_result": "DONE_SELF_QA",
+  "test_only": true,
+  "source_branch": "qa/ai-completion-notify-r1",
+  "source_head": "9512f92e6f5fabe2093f0e8c70f5ff056865361b",
+  "handoff_ref": {
+    "branch": "qa/ai-completion-notify-r1",
+    "sha": "9512f92e6f5fabe2093f0e8c70f5ff056865361b",
+    "path": "docs/qa/AI-COMPLETION-NOTIFY-R2-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    },
+    "tags": {
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3",
+      "v0.2.91": "edac0c551c68fc41b38678d7edef2ba375afc753"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52080539088,
+      "workflow_name": "AI Completion Gate R1",
+      "branch": "qa/ai-completion-notify-r1",
+      "head_sha": "ea33a7623fec8a183fc627fcc8bdad38c38e6002",
+      "expected_conclusion": "success"
+    }
+  ]
+}
