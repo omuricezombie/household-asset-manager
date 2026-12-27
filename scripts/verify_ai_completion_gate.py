@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Generic, read-only AI Completion Gate verifier.
+"""Generic, read-only AI Completion Gate verifier (R2).
 
-Validates a terminal completion event JSON against GitHub repository state
-(immutable main/tag invariants, fixed HANDOFF commit/file, and expected CI
-workflow run outcomes) using only read-only GitHub API calls.
+Supports push diff mode (--before / --after) so ONLY newly added completion
+event JSONs are verified against current invariants and CI runs, while old
+events are protected against modification/deletion/renaming and duplicate IDs.
+Distinguishes gate evidence PASS from terminal_result completeness.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -19,12 +21,15 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-TERMINAL_RESULTS = frozenset({"DONE_SELF_QA", "QA_READY", "DONE", "PARTIAL", "BLOCKED"})
+COMPLETE_RESULTS = frozenset({"DONE_SELF_QA", "QA_READY", "DONE"})
+INCOMPLETE_TERMINAL_RESULTS = frozenset({"PARTIAL", "BLOCKED"})
+TERMINAL_RESULTS = COMPLETE_RESULTS | INCOMPLETE_TERMINAL_RESULTS
+ZERO_SHA = "0" * 40
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 class VerificationError(Exception):
-    """Raised when any gate invariant, schema field, or CI check fails."""
+    """Raised when any gate invariant, schema field, diff rule, or CI check fails."""
 
 
 class GitHubApiClient:
@@ -51,7 +56,6 @@ class GitHubApiClient:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             if not self.token and exc.code in (401, 403):
-                # Local convenience fallback when gh CLI is authenticated
                 return self._gh_api_fallback(path)
             raise VerificationError(f"GitHub API HTTP {exc.code} for {path}") from exc
         except urllib.error.URLError as exc:
@@ -101,6 +105,69 @@ def check_duplicate_event_ids(events_dir: Path) -> None:
             seen[eid] = p
 
 
+def find_added_events_in_push(
+    repo_root: Path,
+    events_rel_dir: str,
+    before_sha: str,
+    after_sha: str,
+) -> list[Path]:
+    """Fail-closed push diff check: allows ONLY newly added *.json events."""
+    if not before_sha or not SHA_RE.match(before_sha) or before_sha == ZERO_SHA:
+        raise VerificationError(f"Invalid or unknown push before SHA (fail closed): {before_sha!r}")
+    if not after_sha or not SHA_RE.match(after_sha) or after_sha == ZERO_SHA:
+        raise VerificationError(f"Invalid or unknown push after SHA (fail closed): {after_sha!r}")
+    if before_sha == after_sha:
+        raise VerificationError("Push before and after SHAs are identical (no new commit)")
+
+    # Reject force pushes / non-fast-forward history rewrites
+    anc = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", before_sha, after_sha],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+    )
+    if anc.returncode != 0:
+        raise VerificationError(
+            f"Non-fast-forward or unknown push history ({before_sha} is not an ancestor of {after_sha})"
+        )
+
+    diff_out = subprocess.check_output(
+        [
+            "git",
+            "diff",
+            "--name-status",
+            "--no-renames",
+            before_sha,
+            after_sha,
+            "--",
+            events_rel_dir,
+        ],
+        cwd=repo_root,
+        text=True,
+    )
+    added: list[Path] = []
+    for line in diff_out.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split("\t", 1)
+        if len(parts) != 2:
+            raise VerificationError(f"Unexpected git diff status line: {line}")
+        status, rel_path = parts[0].strip(), parts[1].strip()
+        if not rel_path.endswith(".json"):
+            continue
+        if status != "A":
+            raise VerificationError(
+                f"Old completion event {rel_path} was {status} (only 'A' new events allowed)"
+            )
+        added.append(repo_root / rel_path)
+
+    if not added:
+        raise VerificationError(
+            f"No newly added *.json completion event found in {events_rel_dir} between {before_sha} and {after_sha}"
+        )
+    return sorted(added)
+
+
 def resolve_tag_peeled_sha(client: GitHubApiClient, repo: str, tag: str) -> str:
     ref = client.get_json(f"/repos/{repo}/git/ref/tags/{urllib.parse.quote(tag, safe='')}")
     obj = ref.get("object") or {}
@@ -126,6 +193,7 @@ def verify_event(
 ) -> dict[str, Any]:
     if run_attempt is None:
         run_attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1") or "1")
+    print(f"CI run_attempt={run_attempt}", flush=True)
     if run_attempt > 1:
         raise VerificationError(
             f"Re-run detected (run_attempt={run_attempt} > 1): blocking duplicate completion gate success"
@@ -160,7 +228,12 @@ def verify_event(
     if events_dir is not None:
         check_duplicate_event_ids(events_dir)
 
-    # Verify HANDOFF reference exists at exact SHA
+    # Verify source_head commit exists in repo
+    src_commit = client.get_json(f"/repos/{repo}/commits/{source_head}")
+    if src_commit.get("sha") != source_head:
+        raise VerificationError(f"source_head commit not found or mismatched: {source_head}")
+
+    # Verify HANDOFF reference exists at exact SHA and corresponds to task_id/source_branch/source_head
     handoff = event.get("handoff_ref")
     if not isinstance(handoff, dict):
         raise VerificationError("Missing handoff_ref object")
@@ -171,6 +244,18 @@ def verify_event(
     content_obj = client.get_json(f"/repos/{repo}/contents/{encoded_path}?ref={handoff_sha}")
     if not isinstance(content_obj, dict) or content_obj.get("type") != "file" or not content_obj.get("size"):
         raise VerificationError(f"HANDOFF file missing or empty: {handoff_path}@{handoff_sha}")
+
+    raw_b64 = content_obj.get("content", "")
+    if raw_b64:
+        handoff_text = base64.b64decode(raw_b64).decode("utf-8", errors="replace")
+        if task_id not in handoff_text:
+            raise VerificationError(f"HANDOFF {handoff_path}@{handoff_sha} does not reference task_id '{task_id}'")
+        if source_branch not in handoff_text:
+            raise VerificationError(f"HANDOFF {handoff_path}@{handoff_sha} does not reference source_branch '{source_branch}'")
+        if handoff_sha != source_head and source_head not in handoff_text and source_head[:7] not in handoff_text:
+            raise VerificationError(
+                f"HANDOFF {handoff_path}@{handoff_sha} does not reference source_head '{source_head}'"
+            )
 
     # Verify immutable branch/tag invariants
     invariants = event.get("invariants") or {}
@@ -245,12 +330,17 @@ def verify_event(
             }
         )
 
+    is_complete = terminal_result in COMPLETE_RESULTS
+    completion_status = "COMPLETE" if is_complete else "INCOMPLETE_TERMINAL"
+
     return {
         "gate_status": "PASS",
+        "terminal_result": terminal_result,
+        "is_complete": is_complete,
+        "completion_status": completion_status,
         "event_id": event_id,
         "repo": repo,
         "task_id": task_id,
-        "terminal_result": terminal_result,
         "source_branch": source_branch,
         "source_head": source_head,
         "handoff_ref": {"sha": handoff_sha, "path": handoff_path},
@@ -260,24 +350,52 @@ def verify_event(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Verify AI Completion Gate event JSON")
-    parser.add_argument("--event", required=True, help="Path to completion event JSON")
+    parser = argparse.ArgumentParser(description="Verify AI Completion Gate event JSON (R2)")
+    parser.add_argument("--event", default=None, help="Single event JSON path (direct mode)")
+    parser.add_argument("--before", default=None, help="Push before SHA (diff mode)")
+    parser.add_argument("--after", default=None, help="Push after SHA (diff mode)")
     parser.add_argument(
         "--events-dir",
         default="docs/qa/completion-events",
-        help="Directory scanned for duplicate event_id",
+        help="Directory scanned for duplicate event_id and push diffs",
     )
     parser.add_argument("--repo", default=None, help="Expected owner/repo")
     args = parser.parse_args()
 
     client = GitHubApiClient()
-    result = verify_event(
-        event_path=Path(args.event),
-        client=client,
-        events_dir=Path(args.events_dir) if args.events_dir else None,
-        expected_repo=args.repo,
-    )
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    events_dir = Path(args.events_dir)
+
+    if args.before is not None or args.after is not None:
+        if args.event is not None:
+            raise VerificationError("Specify either --event or --before/--after, not both")
+        repo_root = Path.cwd()
+        check_duplicate_event_ids(events_dir)
+        added_events = find_added_events_in_push(
+            repo_root=repo_root,
+            events_rel_dir=args.events_dir,
+            before_sha=args.before or "",
+            after_sha=args.after or "",
+        )
+        results = [
+            verify_event(
+                event_path=p,
+                client=client,
+                events_dir=events_dir,
+                expected_repo=args.repo,
+            )
+            for p in added_events
+        ]
+        print(json.dumps({"diff_mode": True, "before": args.before, "after": args.after, "verified_events": results}, indent=2, ensure_ascii=False))
+    elif args.event is not None:
+        result = verify_event(
+            event_path=Path(args.event),
+            client=client,
+            events_dir=events_dir,
+            expected_repo=args.repo,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        raise VerificationError("Must specify --event or --before/--after")
 
 
 if __name__ == "__main__":
