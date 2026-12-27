@@ -1,0 +1,6 @@
+{
+  "smokeId": "CLOUDFLARE-HUMAN-QA-SMOKE-R1",
+  "branch": "human-qa-cloudflare-smoke-r1",
+  "synthetic": true,
+  "purpose": "Verify Cloudflare Pages Preview Access protection on non-index static assets"
+}
