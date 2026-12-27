@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PET-STORYBOOK-ANIMAL-R2 | 動物風幼体・絵本独立試作 (r2)</title>
+<base href="../../">
+<link rel="stylesheet" href="pet-game.css?v=0280">
+<link rel="stylesheet" href="pet-hq.css?v=0280">
+<link rel="stylesheet" href="pet-brush.css?v=0280">
+<link rel="stylesheet" href="pet-ball.css?v=0280">
+<link rel="stylesheet" href="pet-sleep.css?v=0280">
+<link rel="stylesheet" href="pet-care-r12.css?v=0288">
+<link rel="stylesheet" href="pet-bond30.css?v=0290">
+<link rel="stylesheet" href="pet-snack.css?v=0291">
+<style>
+  :root {
+    --bg: #f6f8f5;
+    --card: #ffffff;
+    --ink: #24342d;
+    --muted: #5d6f67;
+    --line: #d7e2da;
+    --accent: #55896e;
+    --accent-soft: #e6f2eb;
+    --book-accent: #4c7c94;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .proto-shell {
+    max-width: 940px;
+    margin: 0 auto;
+    padding: 12px 12px 36px;
+  }
+  .proto-head {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .proto-head h1 {
+    margin: 0 0 4px;
+    font-size: 1.02rem;
+  }
+  .proto-sub {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .proto-badge {
+    display: inline-block;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #bfd7c8;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+  .proto-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  @media (max-width: 720px) {
+    .proto-grid { grid-template-columns: 1fr; }
+  }
+  .proto-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .proto-card h2 {
+    margin: 0 0 8px;
+    font-size: 0.92rem;
+  }
+  .pet-room {
+    position: relative;
+    min-height: 256px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background-color: #eef5ee;
+    background-position: center bottom;
+    background-size: cover;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 12px 10px 10px;
+  }
+  .pet-room.is-home-view {
+    background-color: #f8fbf8;
+    background-image: linear-gradient(180deg, #edf4ef 0%, #f9fbf9 100%) !important;
+  }
+  .pet-stage {
+    position: relative;
+    width: 100%;
+    height: 184px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .pet-stage .pet-character {
+    position: relative;
+    width: 160px;
+    height: 180px;
+    animation: none !important;
+  }
+  .pet-stage .pet-character.pet-small {
+    transform: scale(0.76);
+    transform-origin: 50% 90%;
+  }
+  .pet-speech {
+    margin: 8px 0 0;
+    padding: 6px 12px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.82rem;
+    text-align: center;
+    max-width: 100%;
+  }
+  .ctrl-group { margin-bottom: 10px; }
+  .ctrl-label {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  button.ctrl-btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: #f9fbf9;
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 38px;
+  }
+  button.ctrl-btn[aria-pressed="true"],
+  button.ctrl-btn.is-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.ctrl-btn.is-storybook {
+    background: var(--book-accent);
+    border-color: #3c697f;
+    color: #fff;
+  }
+  button.ctrl-btn:active { transform: translateY(1px); }
+  .status-box {
+    margin-top: 10px;
+    padding: 8px 10px;
+    background: #f7faf8;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 0.74rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .note-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #f5f9fc;
+    border: 1px solid #c9dce8;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    color: #2f4654;
+  }
+
+  /* =========================================================================
+     PET-STORYBOOK-ANIMAL-R2: Front-Only Storybook Layer (Unified with feed/snack)
+     - Starting storybook from left/back/right turns to front first (caringBaby rule)
+     - Book displays ONLY on .pet-art-front (never on left/back/right)
+     - Preserves R1 front assets, CSS, reading gaze, and 1150+1100+950=3200ms timing
+     ========================================================================= */
+  .pet-character .pet-care-storybook {
+    display: none;
+    pointer-events: none;
+    position: absolute;
+    left: 55px;
+    top: 138px;
+    width: 50px;
+    height: 34px;
+    z-index: 3;
+    perspective: 220px;
+    transform-origin: 50% 85%;
+  }
+  .pet-character .pet-care-storybook svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .pet-character .pet-storybook-page {
+    transform-box: fill-box;
+    transform-origin: 0% 50%;
+    opacity: 0;
+  }
+
+  /* Active storybook display: FRONT ONLY */
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-art-front .pet-care-storybook {
+    display: block;
+    animation: sb291-book-enter 0.55s ease-out both;
+  }
+  @keyframes sb291-book-enter {
+    0%   { opacity: 0; translate: 0 5px; scale: 0.88; }
+    100% { opacity: 1; translate: 0 0; scale: 1; }
+  }
+
+  /* Page turn phase (front only) */
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="page"] .pet-art-front .pet-care-storybook {
+    animation: none;
+    opacity: 1;
+  }
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="page"] .pet-art-front .pet-storybook-page {
+    opacity: 1;
+    animation: sb291-page-turn 0.95s ease-in-out both;
+  }
+  @keyframes sb291-page-turn {
+    0%   { opacity: 0.95; transform: rotateY(0deg) skewY(0deg); }
+    45%  { opacity: 1; transform: rotateY(-95deg) skewY(-8deg) scaleX(0.92); }
+    85%  { opacity: 0.88; transform: rotateY(-165deg) skewY(4deg); }
+    100% { opacity: 0; transform: rotateY(-178deg) skewY(0deg); }
+  }
+
+  /* Gentle react / fade-out phase (front only) */
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="react"] .pet-art-front .pet-care-storybook {
+    animation: sb291-book-exit 0.9s ease-in both;
+  }
+  @keyframes sb291-book-exit {
+    0%, 55% { opacity: 1; translate: 0 0; scale: 1; }
+    100%    { opacity: 0; translate: 0 4px; scale: 0.92; }
+  }
+
+  /* Body gaze & gentle nod */
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-illustration {
+    animation: sb291-gaze-settle 1.15s ease-in-out both !important;
+    transform-origin: 50% 85%;
+  }
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="page"] .pet-illustration {
+    animation: sb291-page-lean 1.1s ease-in-out both !important;
+  }
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="react"] .pet-illustration {
+    animation: sb291-calm-nod 0.95s ease-in-out both !important;
+  }
+  @keyframes sb291-gaze-settle {
+    0%   { translate: 0 0; rotate: 0deg; }
+    45%, 100% { translate: 0 3px; rotate: -1.5deg; }
+  }
+  @keyframes sb291-page-lean {
+    0%, 100% { translate: 0 3px; rotate: -1.5deg; }
+    50%      { translate: 0 2px; rotate: 1deg; }
+  }
+  @keyframes sb291-calm-nod {
+    0%   { translate: 0 2px; rotate: 0deg; }
+    45%  { translate: 0 -2px; rotate: 1.5deg; }
+    100% { translate: 0 0; rotate: 0deg; }
+  }
+
+  /* Front gaze eyes (reuses existing animal-face.webp 5-frame sprite) */
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+    background-image: var(--hq-face);
+    background-size: var(--hq-face-cols) 100%;
+    background-position: 25% 0%;
+    animation: sb291-eyes-read 2.25s steps(1, end) both !important;
+  }
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="react"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+    animation: sb291-eyes-react 0.95s steps(1, end) both !important;
+  }
+  @keyframes sb291-eyes-read {
+    0%, 70%  { background-position-x: 25%; }
+    74%, 82% { background-position-x: 50%; }
+    86%, 100%{ background-position-x: 25%; }
+  }
+  @keyframes sb291-eyes-react {
+    0%, 55%  { background-position-x: 50%; }
+    60%, 80% { background-position-x: 25%; }
+    85%, 100%{ background-position-x: 0%; }
+  }
+
+  /* Calm emote */
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-art-emote {
+    display: none;
+  }
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="react"] .pet-art-emote {
+    display: block;
+    color: #5689a3;
+    animation: sb291-emote-calm 0.9s ease-out both;
+  }
+  .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="react"] .pet-art-emote::before {
+    content: '♪';
+  }
+  @keyframes sb291-emote-calm {
+    0%   { opacity: 0; transform: translateY(5px) scale(0.7); }
+    35%  { opacity: 1; transform: translateY(-2px) scale(1.05); }
+    80%  { opacity: 1; transform: translateY(-5px) scale(1); }
+    100% { opacity: 0; transform: translateY(-8px) scale(0.92); }
+  }
+
+  /* Sleep & hungry overrides */
+  .pet-stage .pet-character[data-growth="baby"]:is([data-sleep-state],[data-care-face="hungry"]) .pet-care-storybook {
+    display: none !important;
+    animation: none !important;
+  }
+
+  /* Short-test speedup (0.2x duration) */
+  .is-fast-mode .pet-character[data-action="storybook"] .pet-care-storybook,
+  .is-fast-mode .pet-character[data-action="storybook"] .pet-storybook-page,
+  .is-fast-mode .pet-character[data-action="storybook"] .pet-illustration,
+  .is-fast-mode .pet-character[data-action="storybook"] .pet-art-image,
+  .is-fast-mode .pet-character[data-action="storybook"] .pet-art-emote {
+    animation-duration: 0.22s !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-art-front .pet-care-storybook,
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-art-front .pet-storybook-page,
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-illustration,
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-unified.pet-art-front > .pet-art-image:first-child,
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-art-emote {
+      animation: none !important;
+      transform: none !important;
+      translate: none !important;
+    }
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-art-front .pet-care-storybook {
+      opacity: 1 !important;
+    }
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-art-front .pet-storybook-page {
+      opacity: 0 !important;
+    }
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+      background-position-x: 25% !important;
+    }
+    .pet-stage .pet-character.pet-mood-calm[data-growth="baby"][data-type="animal"][data-action="storybook"][data-sb-phase="react"] .pet-art-emote {
+      opacity: 1 !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="proto-shell">
+  <header class="proto-head">
+    <h1><span class="proto-badge">独立試作 r2</span> PET-STORYBOOK-ANIMAL-R2：動物風幼体・絵本独立試作（正面転換統一）</h1>
+    <p class="proto-sub">基点: v0.2.91 (<code>edac0c55</code>) / R1 (<code>632a4fbe</code>) ／ 全身再生成なし・既存ごはん/おやつ同等の正面転換＋正面時のみ絵本表示</p>
+  </header>
+
+  <div class="proto-grid">
+    <section class="proto-card" aria-label="プレビュー舞台">
+      <h2>ステージ表示</h2>
+      <div class="pet-room" id="petRoom" data-room-type="animal">
+        <div class="pet-stage" id="petAvatar" aria-live="off"></div>
+        <p class="pet-speech" id="petSpeech" aria-live="polite">のんびり過ごしている。</p>
+      </div>
+      <div class="status-box" id="statusBox"></div>
+    </section>
+
+    <section class="proto-card" aria-label="操作・状態切替">
+      <h2>アクション・状態切替（スマホ一操作対応）</h2>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">アクション（絵本 vs 旧calm対照 vs おやつ/ごはん）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn is-storybook" id="btnStorybook">絵本遊び (storybook)</button>
+          <button type="button" class="ctrl-btn" id="btnRest">見守る (旧calm対照)</button>
+          <button type="button" class="ctrl-btn" id="btnSnack">おやつ (R2維持)</button>
+          <button type="button" class="ctrl-btn" id="btnFeed">ごはん (feed)</button>
+          <button type="button" class="ctrl-btn" id="btnIdle">待機へ戻す (idle)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">開始向き（左右/後ろからでも正面転換後に本表示）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-dir="front" aria-pressed="true">正面 (front)</button>
+          <button type="button" class="ctrl-btn" data-dir="left" aria-pressed="false">左 (left)</button>
+          <button type="button" class="ctrl-btn" data-dir="back" aria-pressed="false">後ろ (back)</button>
+          <button type="button" class="ctrl-btn" data-dir="right" aria-pressed="false">右 (right)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">種族（他種族フォールバック検証）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-species="animal" aria-pressed="true">動物風幼体 (animal・対応)</button>
+          <button type="button" class="ctrl-btn" data-species="yokai" aria-pressed="false">妖怪幼体 (yokai・旧calmフォールバック)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">表示モード・時間・装飾（30日リボン）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-view="room" aria-pressed="true">相棒の部屋</button>
+          <button type="button" class="ctrl-btn" data-view="home" aria-pressed="false">ホーム相当 (.pet-small)</button>
+          <button type="button" class="ctrl-btn" data-speed="normal" aria-pressed="true">通常時間 (3.2s)</button>
+          <button type="button" class="ctrl-btn" data-speed="fast" aria-pressed="false">短縮テスト (0.64s)</button>
+          <button type="button" class="ctrl-btn" data-bond30="on" aria-pressed="true">30日リボン ON</button>
+          <button type="button" class="ctrl-btn" data-bond30="off" aria-pressed="false">30日リボン OFF</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">強制状態（睡眠・起床・空腹）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-force-sleep="" aria-pressed="true">通常 (awake)</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="drowsy" aria-pressed="false">うとうと</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="sleep" aria-pressed="false">睡眠</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="wake" aria-pressed="false">起床</button>
+          <button type="button" class="ctrl-btn" id="btnHungry" aria-pressed="false">空腹顔</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">QA用 静止位相固定（正面比較キャプチャ用）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" id="btnFreezeRead">絵本: 読書中固定</button>
+          <button type="button" class="ctrl-btn" id="btnFreezePage">絵本: ページめくり</button>
+          <button type="button" class="ctrl-btn" id="btnFreezeReact">絵本: 穏やか反応</button>
+          <button type="button" class="ctrl-btn" id="btnFreezeOldCalm">旧calm固定</button>
+          <button type="button" class="ctrl-btn" id="btnUnfreeze">固定解除</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="note-box">
+    <strong>R2 仕様メモ:</strong>
+    既存ごはん/おやつ（<code>pet-game.js</code> <code>caringBaby</code>）と同じ方式で、左右/後ろ向きから開始した場合も<strong>本表示前に正面へ向き直ってから</strong>絵本表示（1150+1100+950=3200ms）を開始します。絵本は正面（<code>.pet-art-front</code>）時のみ表示され、途中方向変更・取消・睡眠/起床競合時も側面/背面に残留しません。
+  </aside>
+</div>
+
+<script src="pet-illustration.js?v=0291"></script>
+<script>
+(function(){
+  'use strict';
+
+  const STORYBOOK_REGISTRY = {
+    'animal:baby': {
+      supported: true,
+      readMs: 1150,
+      pageMs: 1100,
+      reactMs: 950,
+      reply: '物語に夢中になっている。'
+    }
+  };
+
+  const BOND30_BABY_SRC = {
+    animal: 'assets/bond30/baby-animal.svg?v=0290',
+    yokai: 'assets/bond30/baby-yokai.svg?v=0290'
+  };
+
+  const STORYBOOK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40" aria-hidden="true">' +
+    '<g stroke="#4b5e6b" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">' +
+    '<path fill="#6d9cb5" d="M4 11l26 4 26-4v22l-26 4-26-4z"/>' +
+    '<path fill="#fff8ea" d="M7 9c8-2 17 0 23 4v20c-6-3-15-4-23-2z"/>' +
+    '<path fill="#fffdf6" d="M53 9c-8-2-17 0-23 4v20c6-3 15-4 23-2z"/>' +
+    '<line x1="30" y1="13" x2="30" y2="33" stroke="#9aa8b2" stroke-width="1.2"/>' +
+    '<rect x="12" y="14" width="12" height="7" rx="1.4" fill="#a8d5ba" stroke="none"/>' +
+    '<circle cx="15" cy="17.5" r="1.8" fill="#f3a683" stroke="none"/>' +
+    '<path d="M12 25h12M12 28h9" stroke="#b9ad99" stroke-width="1.1"/>' +
+    '<rect x="36" y="14" width="12" height="7" rx="1.4" fill="#f7d694" stroke="none"/>' +
+    '<path d="M36 25h12M36 28h10" stroke="#b9ad99" stroke-width="1.1"/>' +
+    '</g>' +
+    '<path class="pet-storybook-page" fill="#fffdf6" stroke="#8596a3" stroke-width="1.1" stroke-linejoin="round" d="M30 13c7-3 15-4 22-2v19c-7-2-15-1-22 2z"/>' +
+    '</svg>';
+
+  const state = {
+    species: 'animal',
+    stage: 'baby',
+    direction: 'front',
+    mood: 'idle',
+    visualAction: '',
+    sbPhase: '',
+    snackPhase: '',
+    view: 'room',
+    fast: false,
+    bond30: true,
+    sleepState: '',
+    hungry: false,
+    paused: false,
+    frozen: false,
+    sequence: 0,
+    lastEvent: 'init'
+  };
+
+  let timer1 = null, timer2 = null, timer3 = null;
+  const $ = id => document.getElementById(id);
+
+  function clearTimers() {
+    clearTimeout(timer1); timer1 = null;
+    clearTimeout(timer2); timer2 = null;
+    clearTimeout(timer3); timer3 = null;
+  }
+
+  function scaleMs(ms) {
+    return state.fast ? Math.round(ms * 0.2) : ms;
+  }
+
+  function buildCharacterHtml() {
+    const artHtml = window.HAM.PetIllustration.draw({
+      type: state.species,
+      stage: state.stage,
+      direction: state.direction,
+      mood: state.mood,
+      affection: 80,
+      trait: 'calm'
+    });
+    const bondSrc = BOND30_BABY_SRC[state.species] || '';
+    const bondLayer = '<span class="bond30-layer" aria-hidden="true" data-bond30-species="' + state.species + '"' +
+      (state.bond30 && bondSrc ? ' style="background-image:url(\'' + bondSrc + '\')"' : ' hidden') + '></span>';
+    const sbLayer = '<span class="pet-care-storybook" aria-hidden="true">' + STORYBOOK_SVG + '</span>';
+    const withLayers = artHtml
+      .replace('<span class="pet-care-snack" aria-hidden="true"></span>', '<span class="pet-care-snack" aria-hidden="true"></span>' + sbLayer)
+      .replace(/<\/span>$/, bondLayer + '</span>');
+
+    const classes = ['pet-character', 'pet-mood-' + state.mood];
+    if (state.view === 'home') classes.push('pet-small');
+    let attrs = 'data-type="' + state.species + '" data-growth="' + state.stage + '" data-facing="' + state.direction + '" data-bond="bonded" data-trait="calm" data-bond30="' + (state.bond30 ? 'on' : 'off') + '"';
+    if (state.visualAction) attrs += ' data-action="' + state.visualAction + '"';
+    if (state.sbPhase) attrs += ' data-sb-phase="' + state.sbPhase + '"';
+    if (state.snackPhase) attrs += ' data-snack-phase="' + state.snackPhase + '"';
+    if (state.sleepState) attrs += ' data-sleep-state="' + state.sleepState + '"';
+    if (state.hungry && state.mood === 'idle' && !state.sleepState) attrs += ' data-care-face="hungry"';
+    if (state.paused) attrs += ' data-paused="true"';
+
+    return '<div class="' + classes.join(' ') + '" ' + attrs + '>' + withLayers +
+      '<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span></div>';
+  }
+
+  function restartAnimations() {
+    const ch = $('petAvatar').querySelector('.pet-character');
+    if (!ch || !ch.getAnimations) return;
+    for (const el of ch.querySelectorAll('span')) void getComputedStyle(el).animationName;
+    for (const anim of ch.getAnimations({ subtree: true })) {
+      const name = String(anim.animationName || '');
+      if (!/^(pet247-care-|sb291-|snack290-|pet-art-)/.test(name)) continue;
+      if (!state.frozen && !state.paused) {
+        anim.currentTime = 0;
+        anim.play();
+      }
+    }
+  }
+
+  function render() {
+    const room = $('petRoom');
+    room.dataset.roomType = state.species;
+    room.classList.toggle('is-home-view', state.view === 'home');
+    room.classList.toggle('is-fast-mode', state.fast);
+    $('petAvatar').innerHTML = buildCharacterHtml();
+    updateButtons();
+    updateStatusBox();
+  }
+
+  function syncAttributesOnly() {
+    const ch = $('petAvatar').querySelector('.pet-character');
+    if (!ch || ch.dataset.type !== state.species) { render(); return; }
+    $('petRoom').classList.toggle('is-home-view', state.view === 'home');
+    $('petRoom').classList.toggle('is-fast-mode', state.fast);
+    ch.classList.toggle('pet-small', state.view === 'home');
+    for (const k of ['idle', 'pet', 'food', 'play', 'calm']) {
+      ch.classList.toggle('pet-mood-' + k, k === state.mood);
+    }
+    ch.dataset.facing = state.direction;
+    ch.dataset.bond30 = state.bond30 ? 'on' : 'off';
+    if (state.visualAction) ch.dataset.action = state.visualAction; else delete ch.dataset.action;
+    if (state.sbPhase) ch.dataset.sbPhase = state.sbPhase; else delete ch.dataset.sbPhase;
+    if (state.snackPhase) ch.dataset.snackPhase = state.snackPhase; else delete ch.dataset.snackPhase;
+    if (state.sleepState) ch.dataset.sleepState = state.sleepState; else delete ch.dataset.sleepState;
+    if (state.hungry && state.mood === 'idle' && !state.sleepState) ch.dataset.careFace = 'hungry'; else delete ch.dataset.careFace;
+    if (state.paused) ch.dataset.paused = 'true'; else delete ch.dataset.paused;
+
+    const art = ch.querySelector('.pet-illustration');
+    if (art) {
+      for (const d of ['front', 'left', 'back', 'right']) art.classList.toggle('pet-art-' + d, d === state.direction);
+      art.dataset.artFacing = state.direction;
+    }
+    const bond = ch.querySelector('.bond30-layer');
+    if (bond) {
+      const src = BOND30_BABY_SRC[state.species] || '';
+      if (state.bond30 && src) { bond.hidden = false; bond.style.backgroundImage = "url('" + src + "')"; }
+      else { bond.hidden = true; }
+    }
+    updateButtons();
+    updateStatusBox();
+  }
+
+  function updateButtons() {
+    document.querySelectorAll('[data-species]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.species === state.species)));
+    document.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === state.direction)));
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
+    document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.speed === 'fast') === state.fast)));
+    document.querySelectorAll('[data-bond30]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.bond30 === 'on') === state.bond30)));
+    document.querySelectorAll('[data-force-sleep]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.forceSleep === state.sleepState)));
+    $('btnHungry').setAttribute('aria-pressed', String(state.hungry));
+  }
+
+  function updateStatusBox() {
+    const cfg = STORYBOOK_REGISTRY[state.species + ':' + state.stage];
+    $('statusBox').textContent = JSON.stringify({
+      version: 'r2',
+      species: state.species,
+      stage: state.stage,
+      direction: state.direction,
+      view: state.view,
+      fast: state.fast,
+      mood: state.mood,
+      visualAction: state.visualAction || '(none)',
+      sbPhase: state.sbPhase || '(none)',
+      snackPhase: state.snackPhase || '(none)',
+      storybookSupported: !!(cfg && cfg.supported),
+      bond30: state.bond30,
+      sleepState: state.sleepState || 'awake',
+      hungry: state.hungry,
+      paused: state.paused,
+      frozen: state.frozen,
+      sequence: state.sequence,
+      lastEvent: state.lastEvent
+    }, null, 2);
+  }
+
+  function returnToIdle(reason) {
+    clearTimers();
+    state.sequence++;
+    state.mood = 'idle';
+    state.visualAction = '';
+    state.sbPhase = '';
+    state.snackPhase = '';
+    state.sleepState = '';
+    state.frozen = false;
+    state.lastEvent = reason || 'return-idle';
+    $('petSpeech').textContent = 'のんびり過ごしている。';
+    syncAttributesOnly();
+  }
+
+  function triggerAction(actionId) {
+    clearTimers();
+    state.frozen = false;
+    state.sequence++;
+    const seq = state.sequence;
+
+    if (state.sleepState && state.sleepState !== 'wake') {
+      state.sleepState = 'wake';
+      state.mood = 'idle';
+      state.visualAction = '';
+      state.sbPhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'wake-before-' + actionId;
+      $('petSpeech').textContent = '目を覚ました！';
+      syncAttributesOnly();
+      timer1 = setTimeout(() => {
+        if (state.sequence !== seq) return;
+        state.sleepState = '';
+        triggerAction(actionId);
+      }, scaleMs(760));
+      return;
+    }
+
+    state.sleepState = '';
+    state.hungry = false;
+
+    // R2: Unified with feed/snack/rest caringBaby front-turn BEFORE action display (no extra turn animation)
+    if (['storybook', 'rest', 'feed', 'snack'].includes(actionId) && state.direction !== 'front') {
+      state.direction = 'front';
+    }
+
+    if (actionId === 'storybook') {
+      const cfg = STORYBOOK_REGISTRY[state.species + ':' + state.stage];
+      if (!cfg || !cfg.supported) {
+        state.mood = 'calm';
+        state.visualAction = '';
+        state.sbPhase = '';
+        state.snackPhase = '';
+        state.lastEvent = 'storybook-fallback-calm';
+        $('petSpeech').textContent = '物語に夢中になっている。（未対応種族のため既存calmへフォールバック）';
+        syncAttributesOnly();
+        restartAnimations();
+        timer1 = setTimeout(() => { if (state.sequence === seq) returnToIdle('storybook-fallback-done'); }, scaleMs(3200));
+        return;
+      }
+
+      state.mood = 'calm';
+      state.visualAction = 'storybook';
+      state.sbPhase = 'read';
+      state.snackPhase = '';
+      state.lastEvent = 'storybook-read';
+      $('petSpeech').textContent = cfg.reply;
+      syncAttributesOnly();
+      restartAnimations();
+
+      timer1 = setTimeout(() => {
+        if (state.sequence !== seq) return;
+        state.sbPhase = 'page';
+        state.lastEvent = 'storybook-page';
+        syncAttributesOnly();
+        restartAnimations();
+        timer2 = setTimeout(() => {
+          if (state.sequence !== seq) return;
+          state.sbPhase = 'react';
+          state.lastEvent = 'storybook-react';
+          syncAttributesOnly();
+          restartAnimations();
+          timer3 = setTimeout(() => {
+            if (state.sequence === seq) returnToIdle('storybook-done');
+          }, scaleMs(cfg.reactMs));
+        }, scaleMs(cfg.pageMs));
+      }, scaleMs(cfg.readMs));
+      return;
+    }
+
+    if (actionId === 'rest') {
+      state.mood = 'calm';
+      state.visualAction = '';
+      state.sbPhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'rest-old-calm';
+      $('petSpeech').textContent = '安心したように、のんびりしている。';
+      syncAttributesOnly();
+      restartAnimations();
+      timer1 = setTimeout(() => { if (state.sequence === seq) returnToIdle('rest-done'); }, scaleMs(3200));
+      return;
+    }
+
+    if (actionId === 'feed') {
+      state.mood = 'food';
+      state.visualAction = '';
+      state.sbPhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'feed';
+      $('petSpeech').textContent = 'おいしそうにもぐもぐしている。';
+      syncAttributesOnly();
+      restartAnimations();
+      timer1 = setTimeout(() => { if (state.sequence === seq) returnToIdle('feed-done'); }, scaleMs(1700));
+      return;
+    }
+
+    if (actionId === 'snack') {
+      state.mood = 'food';
+      state.visualAction = 'snack';
+      state.sbPhase = '';
+      state.snackPhase = 'chew';
+      state.lastEvent = 'snack-chew';
+      $('petSpeech').textContent = 'おやつに大喜び！';
+      syncAttributesOnly();
+      restartAnimations();
+      timer1 = setTimeout(() => {
+        if (state.sequence !== seq) return;
+        state.snackPhase = 'happy';
+        state.lastEvent = 'snack-happy';
+        syncAttributesOnly();
+        restartAnimations();
+        timer2 = setTimeout(() => {
+          if (state.sequence === seq) returnToIdle('snack-done');
+        }, scaleMs(1100));
+      }, scaleMs(1150));
+      return;
+    }
+
+    returnToIdle('manual-idle');
+  }
+
+  $('btnStorybook').addEventListener('click', () => triggerAction('storybook'));
+  $('btnRest').addEventListener('click', () => triggerAction('rest'));
+  $('btnSnack').addEventListener('click', () => triggerAction('snack'));
+  $('btnFeed').addEventListener('click', () => triggerAction('feed'));
+  $('btnIdle').addEventListener('click', () => returnToIdle('manual-idle'));
+
+  document.querySelectorAll('[data-species]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      clearTimers();
+      state.sequence++;
+      state.species = btn.dataset.species;
+      state.mood = 'idle'; state.visualAction = ''; state.sbPhase = ''; state.snackPhase = ''; state.sleepState = '';
+      state.lastEvent = 'species-' + state.species;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-dir]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      clearTimers();
+      state.sequence++;
+      state.direction = btn.dataset.dir;
+      if (state.mood !== 'idle' || state.sleepState === 'wake') {
+        state.mood = 'idle'; state.visualAction = ''; state.sbPhase = ''; state.snackPhase = ''; state.sleepState = '';
+        $('petSpeech').textContent = 'のんびり過ごしている。';
+      }
+      state.lastEvent = 'dir-' + state.direction;
+      syncAttributesOnly();
+    });
+  });
+
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.view = btn.dataset.view;
+      state.lastEvent = 'view-' + state.view;
+      syncAttributesOnly();
+    });
+  });
+
+  document.querySelectorAll('[data-speed]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.fast = btn.dataset.speed === 'fast';
+      state.lastEvent = 'speed-' + (state.fast ? 'fast' : 'normal');
+      syncAttributesOnly();
+    });
+  });
+
+  document.querySelectorAll('[data-bond30]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.bond30 = btn.dataset.bond30 === 'on';
+      state.lastEvent = 'bond30-' + (state.bond30 ? 'on' : 'off');
+      syncAttributesOnly();
+    });
+  });
+
+  document.querySelectorAll('[data-force-sleep]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      clearTimers();
+      state.sequence++;
+      state.sleepState = btn.dataset.forceSleep;
+      state.mood = 'idle'; state.visualAction = ''; state.sbPhase = ''; state.snackPhase = '';
+      if (state.sleepState) state.direction = 'front';
+      state.lastEvent = 'force-sleep-' + (state.sleepState || 'awake');
+      $('petSpeech').textContent = state.sleepState === 'sleep' ? 'すやすや眠っている。' : state.sleepState === 'drowsy' ? 'うとうとしている…' : 'のんびり過ごしている。';
+      syncAttributesOnly();
+    });
+  });
+
+  $('btnHungry').addEventListener('click', () => {
+    clearTimers();
+    state.sequence++;
+    state.hungry = !state.hungry;
+    state.sleepState = ''; state.mood = 'idle'; state.visualAction = ''; state.sbPhase = ''; state.snackPhase = '';
+    if (state.hungry) state.direction = 'front';
+    state.lastEvent = 'hungry-' + state.hungry;
+    syncAttributesOnly();
+  });
+
+  function freeze(mood, action, sbPhase, label) {
+    clearTimers();
+    state.sequence++;
+    state.sleepState = ''; state.hungry = false; state.direction = 'front';
+    state.mood = mood; state.visualAction = action; state.sbPhase = sbPhase; state.snackPhase = '';
+    state.frozen = true;
+    state.lastEvent = label;
+    syncAttributesOnly();
+  }
+  $('btnFreezeRead').addEventListener('click', () => freeze('calm', 'storybook', 'read', 'freeze-sb-read'));
+  $('btnFreezePage').addEventListener('click', () => freeze('calm', 'storybook', 'page', 'freeze-sb-page'));
+  $('btnFreezeReact').addEventListener('click', () => freeze('calm', 'storybook', 'react', 'freeze-sb-react'));
+  $('btnFreezeOldCalm').addEventListener('click', () => freeze('calm', '', '', 'freeze-old-calm'));
+  $('btnUnfreeze').addEventListener('click', () => returnToIdle('unfreeze'));
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      state.paused = true;
+      state.lastEvent = 'visibility-hidden';
+      syncAttributesOnly();
+    } else {
+      state.paused = false;
+      if ((state.mood !== 'idle' || state.sleepState === 'wake') && !state.frozen) {
+        returnToIdle('visibility-resume-idle');
+      } else {
+        state.lastEvent = 'visibility-visible';
+        syncAttributesOnly();
+      }
+    }
+  });
+
+  window.__PET_STORYBOOK_R2__ = {
+    getState: () => ({ ...state }),
+    triggerAction,
+    returnToIdle
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

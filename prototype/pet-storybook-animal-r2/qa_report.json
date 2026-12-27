@@ -1,0 +1,145 @@
+{
+  "url": "http://127.0.0.1:44079/prototype/pet-storybook-animal-r2/index.html",
+  "checks": {
+    "T0_protected_identity": "PASS (12 files identical to edac0c55; R1 untouched)",
+    "T2_old_calm_vs_storybook_diff": "PASS (diff_px=9308)",
+    "T1_4dir_front_turn_and_timing": "PASS (normal=3.25s, fast 4-dir front-turn verified)",
+    "T3_mid_dir_cancel_no_book_side_back": "PASS",
+    "T4_rapid_and_snack_preserved": "PASS",
+    "T5_sleep_wake_and_cancel": "PASS",
+    "T6_home_view_and_visibility": "PASS",
+    "T7_yokai_fallback": "PASS",
+    "T8_reduced_motion": "PASS",
+    "T9_standalone_file_uri": "PASS",
+    "zero_runtime_errors": "PASS"
+  },
+  "protected_files": [
+    {
+      "file": "pet-game.js",
+      "bytes": 109224,
+      "sha256": "4027c4fb8def5df07e5fd95bb9cdb2859d481076f3c49efd7c7c84d6d3171621"
+    },
+    {
+      "file": "pet-game.css",
+      "bytes": 84484,
+      "sha256": "f5f03091dfaaaa161c38243ddb664cfa174a09a8a6cd651042e620ae759504b6"
+    },
+    {
+      "file": "pet-snack.css",
+      "bytes": 6231,
+      "sha256": "9c18647f48acd0054f74b839648baaf9f207cb137fad7368a0e8287dca639c3c"
+    },
+    {
+      "file": "pet-illustration.js",
+      "bytes": 3411,
+      "sha256": "639c9fda63ae304068fbf31f54133b6132e3d60efeaee6d36b74f8872ea56ee8"
+    },
+    {
+      "file": "db.js",
+      "bytes": 35383,
+      "sha256": "53efe075410a7af4578626846a646602acd3a5aac91ba9ad5f410921652a4574"
+    },
+    {
+      "file": "index.html",
+      "bytes": 174443,
+      "sha256": "0968f6e19fe5df6cf13cd2bb988f1c1abc93505ef2b8d9d2d7a6402ecdd80543"
+    },
+    {
+      "file": "service-worker.js",
+      "bytes": 23970,
+      "sha256": "b6a0fda98cc7e8d0db9f0cc300338b617bfff54ae277bc5f70e0e3f1de5213ed"
+    },
+    {
+      "file": "assets/hq-baby/animal-base.webp",
+      "bytes": 895812,
+      "sha256": "517fe333a3e10cff0d43536774a9b26d29482ad925eaf2a6965fdec2506cb20f"
+    },
+    {
+      "file": "assets/hq-baby/animal-face.webp",
+      "bytes": 370356,
+      "sha256": "b8038068d0d6d6205d300452c05c9e5743a150e2a796852eeadbfc2d86064ef6"
+    },
+    {
+      "file": "assets/hq-baby/animal-motion.webp",
+      "bytes": 776612,
+      "sha256": "10878d5b30362a76f0d4bc1637e1cc60bb3cf7450509fe4c54f98423c3ac1381"
+    },
+    {
+      "file": "assets/hq-baby/animal-food.webp",
+      "bytes": 267780,
+      "sha256": "92d25d912654b14d47d1727d10991a5a8367d41ea1b44f268973ee7b212a03d3"
+    },
+    {
+      "file": "assets/bond30/baby-animal.svg",
+      "bytes": 1607,
+      "sha256": "e0380098e263e3e1d94ad3e744d4b399418bea1868a864db4d3ca089c33f6e1b"
+    }
+  ],
+  "evidence_pngs": [
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/01_idle_front_bond30.png",
+      "bytes": 37761,
+      "sha256": "fcaf9e4dd63b42ed072d3cf3c3aaa79db9ded650207a9da296ec1613cf43584d"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/02_old_calm_rest.png",
+      "bytes": 37656,
+      "sha256": "c522e591e4f47c8bf75f379500c8a71dc3c548324bfa73438b9ab2b1d3d2ff0f"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/03_storybook_front_read.png",
+      "bytes": 37105,
+      "sha256": "556b47cd1924fb7d7aa228085eb433d85512f13aa07204206a7261eefde7309b"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/04_storybook_front_page.png",
+      "bytes": 37070,
+      "sha256": "273403e13ddba8c7deb600983dbf7c246bc456e8169be991662e677dcc5cd98b"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/05_storybook_front_react.png",
+      "bytes": 37715,
+      "sha256": "a3447167b79bc31dd5022ebc9f727a50fdf20dda37151da7774dd10b4e4ee49e"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/06_start_left_turned_front_read.png",
+      "bytes": 37429,
+      "sha256": "c9f1c0b67610ebc777d60082fa318ca2c5d8502906bd732e8fc369e9400f8ae3"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/07_start_back_turned_front_read.png",
+      "bytes": 37429,
+      "sha256": "c9f1c0b67610ebc777d60082fa318ca2c5d8502906bd732e8fc369e9400f8ae3"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/08_start_right_turned_front_read.png",
+      "bytes": 37429,
+      "sha256": "c9f1c0b67610ebc777d60082fa318ca2c5d8502906bd732e8fc369e9400f8ae3"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/09_mid_dir_cancel_left_idle.png",
+      "bytes": 37975,
+      "sha256": "c57df9bc206fc1b3c8a1e8405769c27abaf65c47bba4ca9bb2a2a807a59bfedf"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/10_snack_preserved.png",
+      "bytes": 36932,
+      "sha256": "c02a4923a97b0a56fc10e35e8239d251f6803246edfb88742fc939b78065680f"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/11_home_view_storybook.png",
+      "bytes": 20494,
+      "sha256": "45ab366a483355dea4806e1e64428933311c02cc6b1661e92aaff11b084e0890"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/12_reduced_motion_read.png",
+      "bytes": 37526,
+      "sha256": "2afb0711fb96bdd6606449f93e59e04d1d4503aef29d90151352fdeeeddc5d5e"
+    },
+    {
+      "file": "prototype/pet-storybook-animal-r2/evidence/13_yokai_fallback_calm.png",
+      "bytes": 33022,
+      "sha256": "b9634f175fa5b371d0238077126cc6d6db65a84ff24636a4577aeb52b7e6e4ab"
+    }
+  ]
+}
