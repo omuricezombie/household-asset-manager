@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QA Fixture Setup — v0.2.92-candidate.1</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f7f4;
+      color: #1f2937;
+      line-height: 1.5;
+    }
+    main {
+      max-width: 560px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 14px;
+      padding: 18px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.12rem; }
+    p.note { margin: 0 0 12px; font-size: 0.88rem; color: #4b5563; }
+    dl {
+      margin: 0 0 14px;
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 6px 10px;
+      font-size: 0.85rem;
+      word-break: break-all;
+    }
+    dt { color: #6b7280; font-weight: 600; }
+    dd { margin: 0; font-family: ui-monospace, monospace; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    button, a.btn {
+      display: inline-block;
+      text-decoration: none;
+      border: 1px solid #2563eb;
+      background: #2563eb;
+      color: #fff;
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    a.btn.secondary { background: #fff; color: #2563eb; }
+    pre {
+      margin: 0;
+      padding: 10px;
+      background: #f9fafb;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>匿名 Human QA Fixture 準備</h1>
+    <p class="note">
+      Preview 専用オリジン上で、実家計データを含まない匿名テスト用データ（<code>animal:baby</code>・絵本解放・30日リボン）を投入します。既存データが存在する場合は上書きを拒否します。
+    </p>
+    <dl>
+      <dt>Candidate</dt><dd>v0.2.92-candidate.1</dd>
+      <dt>Candidate SHA</dt><dd>4c96d75b6060f763f5fd2f0bb73084b38834e38b</dd>
+      <dt>Origin</dt><dd id="valOrigin">-</dd>
+      <dt>DB Status</dt><dd id="valDbStatus">checking...</dd>
+    </dl>
+    <div class="actions">
+      <button type="button" id="btnSeed">匿名 Fixture 投入</button>
+      <a class="btn secondary" href="./index.html" id="linkApp">アプリを開く (./index.html)</a>
+    </div>
+    <pre id="fixtureLog">Checking IndexedDB state...</pre>
+  </main>
+
+  <script src="db.js?v=0291"></script>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      $('valOrigin').textContent = window.location.origin;
+
+      function log(obj) {
+        $('fixtureLog').textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+      }
+
+      async function hasExistingData() {
+        const DB = window.HAM.DB;
+        await DB.open();
+        const pet = await DB.get('settings', 'petGameStateV1');
+        const txs = await DB.getAll('transactions');
+        return Boolean((pet && pet.value && pet.value.activePet) || (Array.isArray(txs) && txs.length > 0));
+      }
+
+      async function inspect() {
+        const exists = await hasExistingData();
+        $('valDbStatus').textContent = exists ? 'EXISTING DATA DETECTED (overwrite blocked)' : 'EMPTY (ready to seed)';
+        log({ origin: window.location.origin, existingData: exists });
+        return exists;
+      }
+
+      async function seedAnonymousFixture() {
+        const DB = window.HAM.DB;
+        await DB.open();
+        if (await hasExistingData()) {
+          $('valDbStatus').textContent = 'REFUSED (existing data present)';
+          log({ status: 'REFUSED_EXISTING_DATA', message: '既存データ保護のため上書きしませんでした。' });
+          return { status: 'REFUSED_EXISTING_DATA' };
+        }
+        const today = DB.ymd();
+        const month = DB.currentMonth();
+        const cats = ['食費','日用品','衣料費','交通費','通信・光熱費','サブスク','美容費','娯楽費','趣味費','漫画・本'];
+        for (let i = 0; i < 30; i++) {
+          await DB.put('transactions', {
+            id: 'qa-cf-tx-' + i,
+            type: 'expense',
+            date: today,
+            month,
+            amount: 1000,
+            category: cats[i % cats.length],
+            memo: 'qa-anonymous',
+            accountId: 'qa-acc',
+            createdAt: DB.now(),
+            updatedAt: DB.now(),
+          });
+        }
+        const petId = 'qa-cf-animal-baby';
+        const pet = {
+          id: petId,
+          type: 'animal',
+          name: 'QAテスト',
+          affection: 80,
+          traits: { pet: 2, food: 2, play: 2, calm: 2 },
+          daily: { date: today, used: 0, traitsUsed: 0 },
+          startedMonth: month,
+          lastAction: DB.now(),
+        };
+        await DB.put('settings', {
+          key: 'petGameStateV1',
+          value: {
+            version: 2,
+            enabled: true,
+            activePet: pet,
+            collection: [],
+            awards: { [month]: { petId, points: 300, items: [{ category: '趣味費', points: 30 }] } },
+            categories: cats,
+            startedMonth: month,
+          },
+        });
+        await DB.put('settings', {
+          key: 'petGrowthStageV1:' + petId,
+          value: { version: 1, stage: 'baby', deferred: true, teenAt: null, adultAt: null },
+        });
+        await DB.put('settings', {
+          key: 'petBondJournalV1:' + petId,
+          value: { version: 1, days: 30, firstDay: '2026-08-01', lastDay: today, milestones: { '7': '2026-08-07', '30': '2026-08-30' } },
+        });
+        await DB.put('settings', {
+          key: 'petBond30V1:' + petId,
+          value: { version: 1, equipped: true },
+        });
+        $('valDbStatus').textContent = 'SEEDED (animal:baby, storybook unlocked, bond30=on)';
+        const res = { status: 'SEEDED', petId, species: 'animal', stage: 'baby', bond30: true, origin: window.location.origin };
+        log(res);
+        return res;
+      }
+
+      $('btnSeed').addEventListener('click', () => { void seedAnonymousFixture(); });
+      window.__QA_FIXTURE__ = { inspect, seedAnonymousFixture };
+      void inspect();
+    })();
+  </script>
+</body>
+</html>
