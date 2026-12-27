@@ -8,9 +8,9 @@ from playwright.sync_api import expect, sync_playwright
 
 from ocr_release_qa import VERSION_KEYS, boot, serve, switch
 
-CANDIDATE = '0.2.91'
+CANDIDATE = '0.2.92'
 STABLE = '0.2.85'
-VERSION_KEYS[CANDIDATE] = '0291'
+VERSION_KEYS[CANDIDATE] = '0292'
 MONTH = '2026-12'
 CLOCK = '2026-12-17T04:00:00Z'
 

@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 from ocr_release_qa import serve
 
-CANDIDATE = "0.2.91"
+CANDIDATE = "0.2.92"
 CACHE_NAME = f"household-asset-manager-v{CANDIDATE}"
 SPECIES = ["animal", "fantasy", "fairy", "yokai", "dino"]
 DIRS = ["front", "left", "back", "right"]

@@ -13,17 +13,17 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 OLD = '0.2.82'
-NEW = '0.2.91'
+NEW = '0.2.92'
 PREVIOUS_STABLE = '0.2.89'
 VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286',
-                PREVIOUS_STABLE: '0289', '0.2.90': '0290', NEW: '0291'}
+                PREVIOUS_STABLE: '0289', '0.2.90': '0290', '0.2.91': '0291', NEW: '0292'}
 # Per-version expectations for the *active* Service Worker cache (full asset list, versioned URLs).
 # app/db/styles query keys differ per release; counts are the exact number of cached requests.
-# v0.2.91: app.js stays 0289, styles.css stays 0288, db.js/pet-game.js/pet-illustration.js/pet-snack.css use 0291,
-# and 1 net new entry (pet-snack.css) brings 345 -> 346.
+# v0.2.92: app.js stays 0289, styles.css stays 0288, db.js/pet-game.js/pet-illustration.js/pet-storybook.css use 0292,
+# and 1 net new entry (pet-storybook.css) brings 346 -> 347.
 CACHE_EXPECT = {
     PREVIOUS_STABLE: {'app': '0289', 'db': '0289', 'styles': '0288', 'count': 316},
-    NEW: {'app': '0289', 'db': '0291', 'styles': '0288', 'count': 346},
+    NEW: {'app': '0289', 'db': '0292', 'styles': '0288', 'count': 347},
 }
 SCOPE = '/household-asset-manager/'
 CASH = '[data-input-panel="cash"]'
