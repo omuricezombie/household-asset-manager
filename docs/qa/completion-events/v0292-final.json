@@ -1,0 +1,58 @@
+{
+  "event_id": "pet-storybook-animal-release-0292-final-v1",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "PET-STORYBOOK-ANIMAL-RELEASE-0292-FINAL",
+  "terminal_result": "DONE",
+  "source_branch": "main",
+  "source_head": "ed58c91aa4de3101423d5fb4ef3825284fd612b3",
+  "handoff_ref": {
+    "branch": "qa/pet-storybook-animal-release-0292-final",
+    "sha": "ca943fb618ce65c4d3cb4d85b9dbfd1594f06282",
+    "path": "docs/qa/PET-STORYBOOK-ANIMAL-RELEASE-0292-FINAL-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    },
+    "tags": {
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52068875982,
+      "workflow_name": "Wallet transfer PWA QA",
+      "branch": "main",
+      "head_sha": "ed58c91aa4de3101423d5fb4ef3825284fd612b3",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52068876035,
+      "workflow_name": "Pet care r12 QA",
+      "branch": "main",
+      "head_sha": "ed58c91aa4de3101423d5fb4ef3825284fd612b3",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52068876070,
+      "workflow_name": "Teen integration and existing baby / HQ regression QA",
+      "branch": "main",
+      "head_sha": "ed58c91aa4de3101423d5fb4ef3825284fd612b3",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52068874930,
+      "workflow_name": "pages build and deployment",
+      "branch": "main",
+      "head_sha": "ed58c91aa4de3101423d5fb4ef3825284fd612b3",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52069854243,
+      "workflow_name": "Release observer QA v0.2.92",
+      "branch": "qa/release-observer-v0292",
+      "head_sha": "0e6c6136b1ed7ecece637e5e88696385153b3883",
+      "expected_conclusion": "success"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+name: AI Completion Gate R1
+
+on:
+  push:
+    branches:
+      - qa/ai-completion-notify-r1
+    paths:
+      - 'docs/qa/completion-events/*.json'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  completion-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout qa/ai-completion-notify-r1
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run anonymous fixture tests
+        run: python -m unittest -v tests/test_ai_completion_gate.py
+
+      - name: Verify completion gate event
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for f in docs/qa/completion-events/*.json; do
+            echo "=== Verifying $f ==="
+            python scripts/verify_ai_completion_gate.py --event "$f" --events-dir docs/qa/completion-events --repo "${{ github.repository }}"
+          done
