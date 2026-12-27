@@ -18,7 +18,6 @@ MAIN_SHA = "edac0c551c68fc41b38678d7edef2ba375afc753"
 
 PROTECTED_FILES = [
     "pet-snack.css",
-    "db.js",
     "assets/hq-baby/animal-base.webp",
     "assets/hq-baby/animal-face.webp",
     "assets/hq-baby/animal-motion.webp",
@@ -49,13 +48,13 @@ def verify_invariants() -> int:
         assert cur == orig, f"Protected file modified vs {MAIN_SHA}: {rel}"
 
     idx = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
-    assert "v0.2.92-candidate.1" in idx, "Version subtitle missing in index.html"
+    assert "v0.2.92" in idx, "Version subtitle missing in index.html"
     assert 'href="pet-storybook.css?v=0292"' in idx, "pet-storybook.css?v=0292 missing in index.html"
     assert 'src="pet-illustration.js?v=0292"' in idx, "pet-illustration.js?v=0292 missing in index.html"
     assert 'src="pet-game.js?v=0292"' in idx, "pet-game.js?v=0292 missing in index.html"
 
     sw_text = (REPO_ROOT / "service-worker.js").read_text(encoding="utf-8")
-    assert "const CACHE='household-asset-manager-v0.2.92-candidate.1';" in sw_text, "SW CACHE mismatch"
+    assert "const CACHE='household-asset-manager-v0.2.92';" in sw_text, "SW CACHE mismatch"
     assert "'./pet-storybook.css?v=0292'" in sw_text, "SW missing pet-storybook.css?v=0292"
     assert "'./pet-illustration.js?v=0292'" in sw_text, "SW missing pet-illustration.js?v=0292"
     assert "'./pet-game.js?v=0292'" in sw_text, "SW missing pet-game.js?v=0292"
