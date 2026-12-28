@@ -1,0 +1,30 @@
+{
+  "event_id": "cloudflare-pet-dance-animal-r1-delivery-20261228",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "CLOUDFLARE-PET-DANCE-ANIMAL-R1-DELIVERY",
+  "terminal_result": "DONE_SELF_QA",
+  "source_branch": "human-qa-pet-dance-animal-r1",
+  "source_head": "bd885e8ee93378e59a92b3305e330933769684c6",
+  "handoff_ref": {
+    "branch": "qa/cloudflare-pet-dance-animal-r1",
+    "sha": "50461d5eb268c3b2493ce0a0991e0e0358beaa51",
+    "path": "docs/qa/CLOUDFLARE-PET-DANCE-ANIMAL-R1-DELIVERY-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    },
+    "tags": {
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52230186812,
+      "workflow_name": "Cloudflare Dance R1 Delivery Verify",
+      "branch": "qa/cloudflare-pet-dance-animal-r1",
+      "head_sha": "b703062357e9fa023ed7e9fd18f4092fef7c5ebf",
+      "expected_conclusion": "success"
+    }
+  ]
+}
