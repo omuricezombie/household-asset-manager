@@ -1,7 +1,7 @@
 {
   "event_id": "pet-dance-animal-integration-r1-independent-20261228",
   "repo": "omuricezombie/household-asset-manager",
-  "task_id": "PET-DANCE-ANIMAL-INTEGRATION-R1-INDEPENDENT-QA",
+  "task_id": "PET-DANCE-ANIMAL-INTEGRATION-R1",
   "terminal_result": "QA_READY",
   "source_branch": "candidate-pet-dance-animal-r1",
   "source_head": "fd9ce4214fd2b594554a23fb3c38ef0c0f537c93",
