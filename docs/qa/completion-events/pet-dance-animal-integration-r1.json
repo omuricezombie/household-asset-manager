@@ -1,0 +1,30 @@
+{
+  "event_id": "pet-dance-animal-integration-r1-20261228",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "PET-DANCE-ANIMAL-INTEGRATION-R1",
+  "terminal_result": "DONE_SELF_QA",
+  "source_branch": "candidate-pet-dance-animal-r1",
+  "source_head": "fd9ce4214fd2b594554a23fb3c38ef0c0f537c93",
+  "handoff_ref": {
+    "branch": "candidate-pet-dance-animal-r1",
+    "sha": "fd9ce4214fd2b594554a23fb3c38ef0c0f537c93",
+    "path": "docs/qa/PET-DANCE-ANIMAL-INTEGRATION-R1-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    },
+    "tags": {
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52277032347,
+      "workflow_name": "Dance Integration Self-QA",
+      "branch": "qa/pet-dance-animal-integration-r1",
+      "head_sha": "6782ab58882447e0b185667e53f1970b26aebd6d",
+      "expected_conclusion": "success"
+    }
+  ]
+}
