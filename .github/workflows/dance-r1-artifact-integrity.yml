@@ -1,0 +1,65 @@
+name: Dance R1 Artifact Integrity
+
+on:
+  push:
+    branches:
+      - qa/pet-dance-animal-r1
+
+jobs:
+  verify-dance-r1-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout qa/pet-dance-animal-r1
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify only QA workflow differs from R1 HEAD
+        run: |
+          diff_files=$(git diff --name-only 553212452a7ec4203f599a609eca6025f5be2dde HEAD)
+          echo "Diff files: $diff_files"
+          test "$diff_files" = ".github/workflows/dance-r1-artifact-integrity.yml"
+
+      - name: Verify R1 prototype files, protected originals, and evidence PNGs
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+
+          expected_proto = {
+              "prototype/pet-dance-animal-r1/index.html": (33675, "76ed16593c12fe71faf096cc303cdd3a0d8cd60b4f0d22d8edad6d5609c9d5f3"),
+              "prototype/pet-dance-animal-r1/build_human_qa_standalone.py": (3870, "bec3692e83011ba54c3f92d1315301b1fb1fd0a0ad8e46bda41cb2dae5489b0e"),
+              "prototype/pet-dance-animal-r1/qa_dance_r1.py": (16927, "1c13729e00aec7e9631914d1617387bba698d02b914fae772115443c99d4691a"),
+              "prototype/pet-dance-animal-r1/qa_report.json": (5322, "ba1b65cced8d51a4d3933c2632e465c22b50653871349fc3a450c69200e155b2"),
+          }
+          for rel, (exp_bytes, exp_sha) in expected_proto.items():
+              data = pathlib.Path(rel).read_bytes()
+              assert len(data) == exp_bytes, f"{rel} bytes {len(data)} != {exp_bytes}"
+              sha = hashlib.sha256(data).hexdigest()
+              assert sha == exp_sha, f"{rel} sha {sha} != {exp_sha}"
+
+          report = json.loads(pathlib.Path("prototype/pet-dance-animal-r1/qa_report.json").read_text())
+          assert len(report["protected_files"]) == 13
+          for item in report["protected_files"]:
+              rel = item["file"]
+              data = pathlib.Path(rel).read_bytes()
+              orig = subprocess.check_output(["git", "show", f"ed58c91aa4de3101423d5fb4ef3825284fd612b3:{rel}"])
+              assert data == orig, f"Protected mismatch vs ed58c91a: {rel}"
+              assert len(data) == item["bytes"]
+              assert hashlib.sha256(data).hexdigest() == item["sha256"]
+
+          assert len(report["evidence_pngs"]) == 13
+          for item in report["evidence_pngs"]:
+              data = pathlib.Path(item["file"]).read_bytes()
+              assert len(data) == item["bytes"]
+              assert hashlib.sha256(data).hexdigest() == item["sha256"]
+          print("All Dance R1 prototype, protected, and evidence checks passed.")
+          PY
+
+      - name: Verify standalone HTML build reproducibility
+        run: |
+          python3 prototype/pet-dance-animal-r1/build_human_qa_standalone.py /tmp/dance-r1.html
+          actual_bytes=$(wc -c < /tmp/dance-r1.html)
+          actual_sha=$(sha256sum /tmp/dance-r1.html | awk '{print $1}')
+          echo "Standalone bytes: $actual_bytes, sha256: $actual_sha"
+          test "$actual_bytes" -eq 19940028
+          test "$actual_sha" = "e97ffd31a3ba35de450a698acc3ad3a56524c382c05c0e6945e9574bf6266116"
