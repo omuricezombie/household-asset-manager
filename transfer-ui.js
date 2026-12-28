@@ -17,7 +17,18 @@ function parkPanels(){for(const id of panels){const p=$(id);if(!homes.has(id)){c
 function visibleTop(){return (document.querySelector('.app-header')?.getBoundingClientRect().bottom||0)+10;}
 function reveal(target){const rect=target.getBoundingClientRect(),top=visibleTop(),bottom=(document.querySelector('.bottom-nav')?.getBoundingClientRect().top||innerHeight)-10;if(rect.top<top||rect.bottom>bottom){const delta=rect.top<top?rect.top-top:Math.min(rect.bottom-bottom,rect.top-top);g.scrollBy({top:delta,behavior:'instant'});}}
 function hideForms(restore=false){const anchor=editorAnchor;editorAnchor=null;draft=eventDraft=exceptionDraft=null;for(const id of panels)$(id).hidden=true;parkPanels();$('trFormError').textContent=$('trEventError').textContent=$('trExceptionError').textContent='';if(restore===true&&anchor?.isConnected){anchor.focus({preventScroll:true});reveal(anchor);}}
-function showEditor(id,anchor){const p=$(id);editorAnchor=anchor||null;if(anchor?.closest('.tr-detail'))anchor.closest('.tr-actions').after(p);p.hidden=false;const heading=p.querySelector('h2');heading.tabIndex=-1;heading.focus({preventScroll:true});reveal(heading);}
+function showEditor(id,anchor){
+  const panel=$(id);
+  editorAnchor=anchor||null;
+  const actionGroup=anchor?.closest('.tr-actions');
+  if(actionGroup)actionGroup.after(panel);
+  else if(anchor?.closest('#trHistory .tr-item'))anchor.after(panel);
+  panel.hidden=false;
+  const heading=panel.querySelector('h2');
+  heading.tabIndex=-1;
+  heading.focus({preventScroll:true});
+  reveal(heading);
+}
 
 function close(){active=false;clearTimeout(dayTimer);epoch++;monthEpoch++;walletEpoch++;hideForms();detailId=null;}
 async function open(mode=repair){active=true;repair=mode===true;$('trHeading').textContent=repair?'お金の移動の修正':'お金の移動';$('trListHeading').textContent=repair?'修正する移動を選択':'移動予定';$('trNew').hidden=repair;$('trRepairLink').hidden=repair;$('trHistoryPanel').parentElement.hidden=repair;$('trMonthPanel').parentElement.hidden=repair;detailId=null;const token=++epoch;ledger=null;hideForms();$('trWalletPanel').hidden=true;$('trWalletError').textContent='';$('trPending').textContent='読み込み中…';$('trHistory').replaceChildren();$('trError').textContent=$('trNotice').textContent='';$('trReload').hidden=true;setBusy(true);try{const [l,a]=await Promise.all([S.read(),db.getAll('accounts')]);if(!active||token!==epoch)return;ledger=l;accounts=a.filter(eligible);$('trMonth').max=today().slice(0,7);$('trMonth').value=today().slice(0,7);render();scheduleDay();}catch(e){if(active&&token===epoch){$('trPending').textContent='';$('trError').textContent='読み込めません：'+e.message;$('trReload').hidden=false;}}finally{if(active&&token===epoch){setBusy(false);$('trReload').disabled=false;}}}
