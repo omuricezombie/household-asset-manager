@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 from ocr_release_qa import serve, wait_for_async_condition, SCOPE
 
 STABLE='0.2.86'
-CANDIDATE='0.2.92'
+CANDIDATE='0.2.93'
 H=3600000
 
 def boot(page, v):
