@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PET-DANCE-ANIMAL-R1 独立試作</title>
+<base href="../../">
+<link rel="stylesheet" href="pet-game.css?v=0280">
+<link rel="stylesheet" href="pet-hq.css?v=0280">
+<link rel="stylesheet" href="pet-bond30.css?v=0290">
+<link rel="stylesheet" href="pet-snack.css?v=0291">
+<link rel="stylesheet" href="pet-storybook.css?v=0292">
+<link rel="stylesheet" href="pet-ball.css?v=0280">
+<link rel="stylesheet" href="pet-sleep.css?v=0280">
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --line: #d8e1e8;
+    --text: #1c2733;
+    --muted: #5a6a79;
+    --accent: #3d7d63;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .proto-shell {
+    max-width: 960px;
+    margin: 0 auto;
+    display: grid;
+    gap: 14px;
+  }
+  .proto-head {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 16px;
+  }
+  .proto-head h1 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .proto-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e6f5ee;
+    color: #215e46;
+  }
+  .proto-sub {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .proto-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 370px) 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 760px) {
+    .proto-grid { grid-template-columns: 1fr; }
+  }
+  .proto-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .proto-card h2 {
+    margin: 0 0 10px;
+    font-size: 14px;
+  }
+  .pet-room {
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto 10px;
+  }
+  .pet-room.is-home-preview {
+    max-width: 240px;
+    min-height: 150px;
+  }
+  .pet-room.is-home-preview .pet-stage {
+    min-height: 120px;
+  }
+  .ctrl-group {
+    margin-bottom: 12px;
+  }
+  .ctrl-group:last-child { margin-bottom: 0; }
+  .ctrl-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ctrl-btn {
+    border: 1px solid #cbd6e2;
+    background: #fff;
+    color: var(--text);
+    border-radius: 9px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 36px;
+  }
+  .ctrl-btn[aria-pressed="true"] {
+    background: #23475c;
+    color: #fff;
+    border-color: #23475c;
+  }
+  .ctrl-btn.is-dance {
+    background: #2d7a5e;
+    color: #fff;
+    border-color: #2d7a5e;
+  }
+  .status-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    background: #f1f5f8;
+    border: 1px solid #dbe4ec;
+    border-radius: 8px;
+    padding: 8px 10px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .note-box {
+    font-size: 12px;
+    color: var(--muted);
+    background: #fffdf7;
+    border: 1px solid #ebe2cc;
+    border-radius: 10px;
+    padding: 10px 12px;
+    line-height: 1.55;
+  }
+
+  /* =========================================================================
+     R1 Dance Presentation Layer (animal:baby, front-only after front-turn)
+     - Reuses animal-base.webp / animal-face.webp / bond30 ribbon
+     - Steps left -> steps right -> joyful center hop + lightweight SVG notes
+     - Duration: 900 + 900 + 800 = 2600ms (fast mode 0.2x = 520ms)
+     ========================================================================= */
+  .pet-character .pet-care-dance {
+    display: none;
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: visible;
+  }
+  .pet-character .pet-care-dance svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .pet-character .pet-dance-note {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+
+  /* Active dance display: FRONT ONLY */
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] {
+    animation-play-state: paused;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-front .pet-care-dance {
+    display: block;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="step-l"] .pet-art-front .pet-dance-note-a {
+    animation: dance292-note-a 0.9s ease-out both;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="step-r"] .pet-art-front .pet-dance-note-b {
+    animation: dance292-note-b 0.9s ease-out both;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-front .pet-dance-note-a,
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-front .pet-dance-note-c {
+    animation: dance292-note-c 0.8s ease-out both;
+  }
+
+  @keyframes dance292-note-a {
+    0%   { opacity: 0; translate: 6px 10px; scale: 0.7; rotate: -8deg; }
+    35%  { opacity: 1; translate: 0 0; scale: 1.05; rotate: 4deg; }
+    85%  { opacity: 0.92; translate: -4px -8px; scale: 1; rotate: -4deg; }
+    100% { opacity: 0; translate: -6px -12px; scale: 0.85; rotate: -8deg; }
+  }
+  @keyframes dance292-note-b {
+    0%   { opacity: 0; translate: -6px 10px; scale: 0.7; rotate: 8deg; }
+    35%  { opacity: 1; translate: 0 0; scale: 1.08; rotate: -4deg; }
+    85%  { opacity: 0.92; translate: 5px -8px; scale: 1; rotate: 5deg; }
+    100% { opacity: 0; translate: 7px -12px; scale: 0.85; rotate: 8deg; }
+  }
+  @keyframes dance292-note-c {
+    0%   { opacity: 0; translate: 0 8px; scale: 0.75; }
+    40%  { opacity: 1; translate: 0 -4px; scale: 1.08; }
+    85%  { opacity: 0.9; translate: 0 -9px; scale: 1; }
+    100% { opacity: 0; translate: 0 -13px; scale: 0.88; }
+  }
+
+  /* Body rhythmic step-l -> step-r -> hop */
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-illustration {
+    transform-origin: 50% 85%;
+    animation: dance292-step-l 0.9s ease-in-out both !important;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="step-r"] .pet-illustration {
+    animation: dance292-step-r 0.9s ease-in-out both !important;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-illustration {
+    animation: dance292-hop 0.8s ease-in-out both !important;
+  }
+
+  @keyframes dance292-step-l {
+    0%   { translate: 0 0; rotate: 0deg; scale: 1; }
+    30%  { translate: -5px -4px; rotate: -3deg; scale: 1.02; }
+    60%  { translate: -10px 0; rotate: -5deg; scale: 0.99; }
+    100% { translate: -6px -2px; rotate: -2deg; scale: 1; }
+  }
+  @keyframes dance292-step-r {
+    0%   { translate: -6px -2px; rotate: -2deg; scale: 1; }
+    35%  { translate: 4px -7px; rotate: 3deg; scale: 1.03; }
+    68%  { translate: 10px 0; rotate: 5deg; scale: 0.99; }
+    100% { translate: 4px -2px; rotate: 2deg; scale: 1; }
+  }
+  @keyframes dance292-hop {
+    0%   { translate: 4px -2px; rotate: 2deg; scale: 1; }
+    35%  { translate: 0 -11px; rotate: -1deg; scale: 1.04; }
+    72%  { translate: 0 1px; rotate: 0deg; scale: 0.98; }
+    100% { translate: 0 0; rotate: 0deg; scale: 1; }
+  }
+
+  /* Joyful face sprite switching (reuses existing animal-face.webp 5-frame sprite) */
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+    background-image: var(--hq-face);
+    background-size: var(--hq-face-cols) 100%;
+    background-position: 25% 0%;
+    animation: dance292-face-step 1.8s steps(1, end) both !important;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+    animation: dance292-face-hop 0.8s steps(1, end) both !important;
+  }
+  @keyframes dance292-face-step {
+    0%, 28%  { background-position-x: 25%; }
+    32%, 62% { background-position-x: 50%; }
+    66%, 100%{ background-position-x: 25%; }
+  }
+  @keyframes dance292-face-hop {
+    0%, 55%  { background-position-x: 50%; }
+    60%, 82% { background-position-x: 25%; }
+    85%, 100%{ background-position-x: 0%; }
+  }
+
+  /* Emote */
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-emote {
+    display: none;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-emote {
+    display: block;
+    color: #2d7a5e;
+    animation: dance292-emote 0.8s ease-out both;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-emote::before {
+    content: '♫';
+  }
+  @keyframes dance292-emote {
+    0%   { opacity: 0; transform: translateY(5px) scale(0.75); }
+    40%  { opacity: 1; transform: translateY(-3px) scale(1.06); }
+    85%  { opacity: 1; transform: translateY(-6px) scale(1); }
+    100% { opacity: 0; transform: translateY(-9px) scale(0.92); }
+  }
+
+  /* Sleep & hungry overrides */
+  .pet-stage .pet-character[data-growth="baby"]:is([data-sleep-state],[data-care-face="hungry"]) .pet-care-dance {
+    display: none !important;
+    animation: none !important;
+  }
+
+  /* Short-test speedup (0.2x duration) */
+  .is-fast-mode .pet-character[data-action="dance"] .pet-care-dance,
+  .is-fast-mode .pet-character[data-action="dance"] .pet-dance-note,
+  .is-fast-mode .pet-character[data-action="dance"] .pet-illustration,
+  .is-fast-mode .pet-character[data-action="dance"] .pet-art-image,
+  .is-fast-mode .pet-character[data-action="dance"] .pet-art-emote {
+    animation-duration: 0.18s !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-front .pet-care-dance,
+    .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-front .pet-dance-note,
+    .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-illustration,
+    .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-unified.pet-art-front > .pet-art-image:first-child,
+    .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-emote {
+      animation: none !important;
+      transform: none !important;
+      translate: none !important;
+      rotate: none !important;
+      scale: none !important;
+    }
+    .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-front .pet-dance-note {
+      opacity: 1 !important;
+    }
+    .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+      background-position-x: 25% !important;
+    }
+    .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-emote {
+      opacity: 1 !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="proto-shell">
+  <header class="proto-head">
+    <h1><span class="proto-badge">独立試作 r1</span> PET-DANCE-ANIMAL-R1：動物風幼体・ダンス独立試作</h1>
+    <p class="proto-sub">基点: v0.2.92 (<code>ed58c91a</code>) / 設計: <code>1fb76922</code> ／ 全身再生成なし・音声なし・開始時正面転換＋左右ステップ・小ジャンプ・視覚音符 (2.6s)</p>
+  </header>
+
+  <div class="proto-grid">
+    <section class="proto-card" aria-label="プレビュー舞台">
+      <h2>ステージ表示</h2>
+      <div class="pet-room" id="petRoom" data-room-type="animal">
+        <div class="pet-stage" id="petAvatar" aria-live="off"></div>
+        <p class="pet-speech" id="petSpeech" aria-live="polite">のんびり過ごしている。</p>
+      </div>
+      <div class="status-box" id="statusBox"></div>
+    </section>
+
+    <section class="proto-card" aria-label="操作・状態切替">
+      <h2>アクション・状態切替（スマホ一操作対応）</h2>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">アクション（ダンス vs 旧汎用play vs ボール/おやつ/絵本）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn is-dance" id="btnDance">ダンス (dance / Lv4)</button>
+          <button type="button" class="ctrl-btn" id="btnOldPlay">旧汎用play (pet-hop対照)</button>
+          <button type="button" class="ctrl-btn" id="btnBall">ボール (ball)</button>
+          <button type="button" class="ctrl-btn" id="btnSnack">おやつ (snack)</button>
+          <button type="button" class="ctrl-btn" id="btnStorybook">絵本 (storybook)</button>
+          <button type="button" class="ctrl-btn" id="btnRest">見守る (rest)</button>
+          <button type="button" class="ctrl-btn" id="btnIdle">待機へ戻す (idle)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">開始向き（左右/後ろからでも正面転換後にダンス開始）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-dir="front" aria-pressed="true">正面 (front)</button>
+          <button type="button" class="ctrl-btn" data-dir="left" aria-pressed="false">左 (left)</button>
+          <button type="button" class="ctrl-btn" data-dir="back" aria-pressed="false">後ろ (back)</button>
+          <button type="button" class="ctrl-btn" data-dir="right" aria-pressed="false">右 (right)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">種族（他種族フォールバック検証）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-species="animal" aria-pressed="true">動物風幼体 (animal・対応)</button>
+          <button type="button" class="ctrl-btn" data-species="yokai" aria-pressed="false">妖怪幼体 (yokai・汎用playフォールバック)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">表示モード・時間・装飾（30日リボン）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-view="room" aria-pressed="true">相棒の部屋</button>
+          <button type="button" class="ctrl-btn" data-view="home" aria-pressed="false">ホーム相当 (.pet-small)</button>
+          <button type="button" class="ctrl-btn" data-speed="normal" aria-pressed="true">通常時間 (2.6s)</button>
+          <button type="button" class="ctrl-btn" data-speed="fast" aria-pressed="false">短縮テスト (0.52s)</button>
+          <button type="button" class="ctrl-btn" data-bond30="on" aria-pressed="true">30日リボン ON</button>
+          <button type="button" class="ctrl-btn" data-bond30="off" aria-pressed="false">30日リボン OFF</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">強制状態（睡眠・起床・空腹）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" data-force-sleep="" aria-pressed="true">通常 (awake)</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="drowsy" aria-pressed="false">うとうと</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="sleep" aria-pressed="false">睡眠</button>
+          <button type="button" class="ctrl-btn" data-force-sleep="wake" aria-pressed="false">起床</button>
+          <button type="button" class="ctrl-btn" id="btnHungry" aria-pressed="false">空腹顔</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">QA用 静止位相固定（正面比較キャプチャ用）</span>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn" id="btnFreezeStepL">ダンス: 左ステップ</button>
+          <button type="button" class="ctrl-btn" id="btnFreezeStepR">ダンス: 右ステップ</button>
+          <button type="button" class="ctrl-btn" id="btnFreezeHop">ダンス: ジャンプ締め</button>
+          <button type="button" class="ctrl-btn" id="btnFreezeOldPlay">旧汎用play固定</button>
+          <button type="button" class="ctrl-btn" id="btnUnfreeze">固定解除</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="note-box">
+    <strong>R1 仕様メモ:</strong>
+    Lv4 / 450pt / <code>type: 'play'</code> / <code>gain: 3</code> のまま、<code>animal:baby</code> 限定で開始時に正面へ向き直ってから（追加転換アニメなし）左右ステップ (900ms) → 右ステップ (900ms) → 中央ジャンプ締め (800ms) の計 2600ms で自然に待機復帰します。音声は追加せず軽量 SVG 視覚音符のみを使用します。
+  </aside>
+</div>
+
+<script src="pet-illustration.js?v=0292"></script>
+<script>
+(function(){
+  'use strict';
+
+  const DANCE_REGISTRY = {
+    'animal:baby': {
+      supported: true,
+      stepLMs: 900,
+      stepRMs: 900,
+      hopMs: 800,
+      reply: 'くるくる踊ってみせてくれた！'
+    }
+  };
+
+  const BOND30_BABY_SRC = {
+    animal: 'assets/bond30/baby-animal.svg?v=0290',
+    yokai: 'assets/bond30/baby-yokai.svg?v=0290'
+  };
+
+  const DANCE_NOTES_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" aria-hidden="true">' +
+    '<g class="pet-dance-note pet-dance-note-a" fill="#2d7a5e" stroke="#ffffff" stroke-width="1.2">' +
+    '<path d="M36 46v-19l14-4v5l-10 3v15a5 5 0 1 1-4-4.8z"/>' +
+    '</g>' +
+    '<g class="pet-dance-note pet-dance-note-b" fill="#e06f55" stroke="#ffffff" stroke-width="1.2">' +
+    '<path d="M114 40v-18l16-4v18a4.5 4.5 0 1 1-3.5-4.3v-10l-9 2.3v16a4.5 4.5 0 1 1-3.5-4.3z"/>' +
+    '</g>' +
+    '<g class="pet-dance-note pet-dance-note-c" fill="#4f82b5" stroke="#ffffff" stroke-width="1.2">' +
+    '<path d="M76 26v-16l12-3v4.5l-8.5 2.2v12.3a4.2 4.2 0 1 1-3.5-4.1z"/>' +
+    '</g>' +
+    '</svg>';
+
+  const state = {
+    species: 'animal',
+    stage: 'baby',
+    direction: 'front',
+    mood: 'idle',
+    visualAction: '',
+    dancePhase: '',
+    snackPhase: '',
+    view: 'room',
+    fast: false,
+    bond30: true,
+    sleepState: '',
+    hungry: false,
+    paused: false,
+    frozen: false,
+    sequence: 0,
+    lastEvent: 'init'
+  };
+
+  let timers = [];
+  const room = document.getElementById('petRoom');
+  const avatar = document.getElementById('petAvatar');
+  const speech = document.getElementById('petSpeech');
+  const statusBox = document.getElementById('statusBox');
+
+  function clearAllTimers() {
+    while (timers.length) clearTimeout(timers.pop());
+  }
+
+  function scaleMs(ms) {
+    return state.fast ? Math.round(ms * 0.2) : ms;
+  }
+
+  function buildCharacterHtml() {
+    const artHtml = window.HAM.PetIllustration.draw({
+      type: state.species,
+      stage: state.stage,
+      direction: state.direction,
+      mood: state.mood,
+      affection: 80,
+      trait: 'playful'
+    });
+    const bondSrc = BOND30_BABY_SRC[state.species] || '';
+    const bondLayer = '<span class="bond30-layer" aria-hidden="true" data-bond30-species="' + state.species + '"' +
+      (state.bond30 && bondSrc ? ' style="background-image:url(\'' + bondSrc + '\')"' : ' hidden') + '></span>';
+    const danceLayer = state.species === 'animal' && state.stage === 'baby' && state.direction === 'front'
+      ? '<span class="pet-care-dance" aria-hidden="true">' + DANCE_NOTES_SVG + '</span>'
+      : '';
+    let withLayers = artHtml;
+    if (danceLayer) {
+      if (withLayers.includes('<span class="pet-care-storybook"')) {
+        withLayers = withLayers.replace('<span class="pet-care-brush"', danceLayer + '<span class="pet-care-brush"');
+      } else {
+        withLayers = withLayers.replace('<span class="pet-care-snack" aria-hidden="true"></span>', '<span class="pet-care-snack" aria-hidden="true"></span>' + danceLayer);
+      }
+    }
+    withLayers = withLayers.replace(/<\/span>$/, bondLayer + '</span>');
+
+    const classes = ['pet-character', 'pet-mood-' + state.mood];
+    if (state.view === 'home') classes.push('pet-small');
+    let attrs = 'data-type="' + state.species + '" data-growth="' + state.stage + '" data-facing="' + state.direction + '" data-bond="bonded" data-trait="playful" data-bond30="' + (state.bond30 ? 'on' : 'off') + '"';
+    if (state.visualAction) attrs += ' data-action="' + state.visualAction + '"';
+    if (state.dancePhase) attrs += ' data-dance-phase="' + state.dancePhase + '"';
+    if (state.snackPhase) attrs += ' data-snack-phase="' + state.snackPhase + '"';
+    if (state.sleepState) attrs += ' data-sleep-state="' + state.sleepState + '" data-paused="' + String(state.paused) + '"';
+    if (state.hungry && !state.sleepState) attrs += ' data-care-face="hungry"';
+
+    const extra = state.species === 'animal'
+      ? '<span class="pet-play-ball-shadow" aria-hidden="true"></span><span class="pet-play-ball" aria-hidden="true"></span><span class="pet-sleep-zzz" aria-hidden="true">Zzz</span>'
+      : '<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span>';
+
+    return '<span class="' + classes.join(' ') + '" ' + attrs + ' role="img" aria-label="テスト相棒">' + withLayers + extra + '</span>';
+  }
+
+  function renderStatus() {
+    statusBox.textContent =
+      'species=' + state.species + ':' + state.stage +
+      ' | dir=' + state.direction +
+      ' | mood=' + state.mood +
+      ' | action=' + (state.visualAction || 'none') +
+      ' | dancePhase=' + (state.dancePhase || 'none') +
+      ' | sleep=' + (state.sleepState || 'awake') +
+      ' | bond30=' + (state.bond30 ? 'on' : 'off') +
+      ' | view=' + state.view +
+      ' | seq=' + state.sequence +
+      ' | timers=' + timers.length +
+      ' | event=' + state.lastEvent;
+  }
+
+  function render() {
+    room.dataset.roomType = state.species;
+    room.classList.toggle('is-home-preview', state.view === 'home');
+    document.body.classList.toggle('is-fast-mode', state.fast);
+    avatar.innerHTML = buildCharacterHtml();
+    renderStatus();
+  }
+
+  function updatePressed(selector, activeVal, attr) {
+    document.querySelectorAll(selector).forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute(attr) === activeVal));
+    });
+  }
+
+  function returnToIdle(reason) {
+    clearAllTimers();
+    state.sequence++;
+    state.frozen = false;
+    state.mood = 'idle';
+    state.visualAction = '';
+    state.dancePhase = '';
+    state.snackPhase = '';
+    state.paused = false;
+    state.lastEvent = reason || 'idle';
+    speech.textContent = 'のんびり過ごしている。';
+    render();
+  }
+
+  function triggerAction(actionId) {
+    clearAllTimers();
+    state.frozen = false;
+    state.paused = false;
+    state.sequence++;
+    const seq = state.sequence;
+
+    if (state.sleepState === 'sleep' || state.sleepState === 'drowsy') {
+      state.sleepState = 'wake';
+      state.mood = 'idle';
+      state.visualAction = '';
+      state.dancePhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'wake-before-' + actionId;
+      speech.textContent = '目を覚ましたみたい。';
+      render();
+      timers.push(setTimeout(() => {
+        if (state.sequence !== seq) return;
+        state.sleepState = '';
+        triggerAction(actionId);
+      }, scaleMs(160)));
+      return;
+    }
+
+    if (actionId === 'dance') {
+      const cfg = DANCE_REGISTRY[state.species + ':' + state.stage];
+      if (!cfg || !cfg.supported) {
+        state.mood = 'play';
+        state.visualAction = '';
+        state.dancePhase = '';
+        state.snackPhase = '';
+        state.lastEvent = 'dance-fallback-play';
+        speech.textContent = '楽しそうに跳ねている！（未対応種族フォールバック）';
+        render();
+        timers.push(setTimeout(() => {
+          if (state.sequence === seq) returnToIdle('dance-fallback-done');
+        }, scaleMs(1700)));
+        return;
+      }
+
+      // caringBaby front-turn BEFORE starting dance
+      state.direction = 'front';
+      updatePressed('[data-dir]', 'front', 'data-dir');
+      state.mood = 'play';
+      state.visualAction = 'dance';
+      state.dancePhase = 'step-l';
+      state.snackPhase = '';
+      state.lastEvent = 'dance-step-l';
+      speech.textContent = cfg.reply;
+      render();
+
+      timers.push(setTimeout(() => {
+        if (state.sequence !== seq) return;
+        state.dancePhase = 'step-r';
+        state.lastEvent = 'dance-step-r';
+        render();
+      }, scaleMs(cfg.stepLMs)));
+
+      timers.push(setTimeout(() => {
+        if (state.sequence !== seq) return;
+        state.dancePhase = 'hop';
+        state.lastEvent = 'dance-hop';
+        render();
+      }, scaleMs(cfg.stepLMs + cfg.stepRMs)));
+
+      timers.push(setTimeout(() => {
+        if (state.sequence === seq) returnToIdle('dance-done');
+      }, scaleMs(cfg.stepLMs + cfg.stepRMs + cfg.hopMs)));
+      return;
+    }
+
+    if (actionId === 'old-play') {
+      state.mood = 'play';
+      state.visualAction = '';
+      state.dancePhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'old-play';
+      speech.textContent = '楽しそうに跳ねている！（旧汎用play対照）';
+      render();
+      timers.push(setTimeout(() => {
+        if (state.sequence === seq) returnToIdle('old-play-done');
+      }, scaleMs(1700)));
+      return;
+    }
+
+    if (actionId === 'ball') {
+      state.direction = 'front';
+      updatePressed('[data-dir]', 'front', 'data-dir');
+      state.mood = 'play';
+      state.visualAction = 'ball';
+      state.dancePhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'ball';
+      speech.textContent = 'ボールを追いかけて跳ね回った！';
+      render();
+      timers.push(setTimeout(() => {
+        if (state.sequence === seq) returnToIdle('ball-done');
+      }, scaleMs(4100)));
+      return;
+    }
+
+    if (actionId === 'snack') {
+      state.direction = 'front';
+      updatePressed('[data-dir]', 'front', 'data-dir');
+      state.mood = 'food';
+      state.visualAction = state.species === 'animal' ? 'snack' : '';
+      state.dancePhase = '';
+      state.snackPhase = state.species === 'animal' ? 'chew' : '';
+      state.lastEvent = 'snack-chew';
+      speech.textContent = 'おやつに大喜び！';
+      render();
+      timers.push(setTimeout(() => {
+        if (state.sequence !== seq) return;
+        if (state.species === 'animal') state.snackPhase = 'happy';
+        state.lastEvent = 'snack-happy';
+        render();
+      }, scaleMs(1150)));
+      timers.push(setTimeout(() => {
+        if (state.sequence === seq) returnToIdle('snack-done');
+      }, scaleMs(2250)));
+      return;
+    }
+
+    if (actionId === 'storybook') {
+      state.direction = 'front';
+      updatePressed('[data-dir]', 'front', 'data-dir');
+      state.mood = 'calm';
+      state.visualAction = state.species === 'animal' ? 'storybook' : '';
+      state.dancePhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'storybook';
+      speech.textContent = '物語に夢中になっている。';
+      render();
+      timers.push(setTimeout(() => {
+        if (state.sequence === seq) returnToIdle('storybook-done');
+      }, scaleMs(3200)));
+      return;
+    }
+
+    if (actionId === 'rest') {
+      state.mood = 'calm';
+      state.visualAction = '';
+      state.dancePhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'rest';
+      speech.textContent = '安心したように、のんびりしている。';
+      render();
+      timers.push(setTimeout(() => {
+        if (state.sequence === seq) returnToIdle('rest-done');
+      }, scaleMs(3200)));
+    }
+  }
+
+  // Event bindings
+  document.getElementById('btnDance').addEventListener('click', () => triggerAction('dance'));
+  document.getElementById('btnOldPlay').addEventListener('click', () => triggerAction('old-play'));
+  document.getElementById('btnBall').addEventListener('click', () => triggerAction('ball'));
+  document.getElementById('btnSnack').addEventListener('click', () => triggerAction('snack'));
+  document.getElementById('btnStorybook').addEventListener('click', () => triggerAction('storybook'));
+  document.getElementById('btnRest').addEventListener('click', () => triggerAction('rest'));
+  document.getElementById('btnIdle').addEventListener('click', () => returnToIdle('manual-idle'));
+
+  document.querySelectorAll('[data-dir]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const dir = btn.getAttribute('data-dir');
+      clearAllTimers();
+      state.sequence++;
+      state.frozen = false;
+      state.direction = dir;
+      if (state.visualAction || state.dancePhase || state.mood !== 'idle' || state.sleepState === 'wake') {
+        state.mood = 'idle';
+        state.visualAction = '';
+        state.dancePhase = '';
+        state.snackPhase = '';
+        if (state.sleepState === 'wake') state.sleepState = '';
+      }
+      state.lastEvent = 'dir-' + dir;
+      updatePressed('[data-dir]', dir, 'data-dir');
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-species]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sp = btn.getAttribute('data-species');
+      state.species = sp;
+      updatePressed('[data-species]', sp, 'data-species');
+      returnToIdle('species-' + sp);
+    });
+  });
+
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.view = btn.getAttribute('data-view');
+      updatePressed('[data-view]', state.view, 'data-view');
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-speed]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.fast = btn.getAttribute('data-speed') === 'fast';
+      updatePressed('[data-speed]', btn.getAttribute('data-speed'), 'data-speed');
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-bond30]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.bond30 = btn.getAttribute('data-bond30') === 'on';
+      updatePressed('[data-bond30]', btn.getAttribute('data-bond30'), 'data-bond30');
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-force-sleep]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const s = btn.getAttribute('data-force-sleep');
+      clearAllTimers();
+      state.sequence++;
+      state.frozen = false;
+      state.sleepState = s;
+      state.mood = 'idle';
+      state.visualAction = '';
+      state.dancePhase = '';
+      state.snackPhase = '';
+      state.lastEvent = 'force-sleep-' + (s || 'awake');
+      updatePressed('[data-force-sleep]', s, 'data-force-sleep');
+      render();
+    });
+  });
+
+  document.getElementById('btnHungry').addEventListener('click', (e) => {
+    state.hungry = !state.hungry;
+    e.currentTarget.setAttribute('aria-pressed', String(state.hungry));
+    render();
+  });
+
+  function freezePhase(mode, phase) {
+    clearAllTimers();
+    state.sequence++;
+    state.frozen = true;
+    state.sleepState = '';
+    state.direction = 'front';
+    updatePressed('[data-dir]', 'front', 'data-dir');
+    if (mode === 'old-play') {
+      state.mood = 'play';
+      state.visualAction = '';
+      state.dancePhase = '';
+      speech.textContent = '楽しそうに跳ねている！（旧汎用play固定）';
+    } else {
+      state.mood = 'play';
+      state.visualAction = 'dance';
+      state.dancePhase = phase;
+      speech.textContent = 'くるくる踊ってみせてくれた！';
+    }
+    state.lastEvent = 'freeze-' + (phase || mode);
+    render();
+  }
+
+  document.getElementById('btnFreezeStepL').addEventListener('click', () => freezePhase('dance', 'step-l'));
+  document.getElementById('btnFreezeStepR').addEventListener('click', () => freezePhase('dance', 'step-r'));
+  document.getElementById('btnFreezeHop').addEventListener('click', () => freezePhase('dance', 'hop'));
+  document.getElementById('btnFreezeOldPlay').addEventListener('click', () => freezePhase('old-play', ''));
+  document.getElementById('btnUnfreeze').addEventListener('click', () => returnToIdle('unfreeze'));
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !state.frozen && state.visualAction === 'dance') {
+      clearAllTimers();
+      state.sequence++;
+      state.mood = 'idle';
+      state.visualAction = '';
+      state.dancePhase = '';
+      state.paused = true;
+      state.lastEvent = 'visibility-hidden';
+      speech.textContent = 'のんびり過ごしている。';
+      render();
+    } else if (!document.hidden && state.paused) {
+      state.paused = false;
+      state.lastEvent = 'visibility-visible-idle';
+      render();
+    }
+  });
+
+  window.__PET_DANCE_R1__ = {
+    getState: () => ({ ...state, pendingTimers: timers.length }),
+    triggerAction,
+    returnToIdle
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

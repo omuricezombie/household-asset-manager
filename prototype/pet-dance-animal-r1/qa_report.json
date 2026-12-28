@@ -1,0 +1,150 @@
+{
+  "url": "http://127.0.0.1:36599/prototype/pet-dance-animal-r1/index.html",
+  "checks": {
+    "T0_protected_identity": "PASS (13 files identical to ed58c91a)",
+    "T2_old_play_vs_dance_diff": "PASS (diff_px=15386)",
+    "T1_4dir_front_turn_and_timing": "PASS (normal=2.66s, fast 4-dir front-turn verified)",
+    "T3_mid_dir_cancel_no_notes": "PASS",
+    "T4_rapid_and_competing_actions": "PASS",
+    "T5_sleep_wake_and_cancel": "PASS",
+    "T6_home_visibility_bond30_mobile": "PASS",
+    "T7_yokai_fallback": "PASS",
+    "T8_reduced_motion": "PASS",
+    "T9_standalone_file_uri": "PASS",
+    "zero_runtime_errors": "PASS"
+  },
+  "protected_files": [
+    {
+      "file": "pet-game.js",
+      "bytes": 110786,
+      "sha256": "172af12ef912d046802d9ded0686ee32273e59c1bf1d109d02b160c0eee36f84"
+    },
+    {
+      "file": "pet-game.css",
+      "bytes": 84484,
+      "sha256": "f5f03091dfaaaa161c38243ddb664cfa174a09a8a6cd651042e620ae759504b6"
+    },
+    {
+      "file": "pet-snack.css",
+      "bytes": 6231,
+      "sha256": "9c18647f48acd0054f74b839648baaf9f207cb137fad7368a0e8287dca639c3c"
+    },
+    {
+      "file": "pet-storybook.css",
+      "bytes": 6824,
+      "sha256": "dcaaa61ab5ca7441c320d66c1a3bc40cfe755f987d5f244998695202b8e51f77"
+    },
+    {
+      "file": "pet-illustration.js",
+      "bytes": 4542,
+      "sha256": "2248fb4269be247bd2ab79d141b2459332a2f642dd1a68d37ed1c4d5077aedd3"
+    },
+    {
+      "file": "db.js",
+      "bytes": 35383,
+      "sha256": "5b4e4d9d3bd74bab230a3f53de2aed23b45bcce44a4d7389f50ff2fc63bc27b2"
+    },
+    {
+      "file": "index.html",
+      "bytes": 174499,
+      "sha256": "4335e3de5470a8085faca9a9902cc64470482f6ec60b14d6170bf1bf0417d860"
+    },
+    {
+      "file": "service-worker.js",
+      "bytes": 24002,
+      "sha256": "9f6552865b0f7de52056a183cc987205b73759596d9395722869e3a8b67a55a8"
+    },
+    {
+      "file": "assets/hq-baby/animal-base.webp",
+      "bytes": 895812,
+      "sha256": "517fe333a3e10cff0d43536774a9b26d29482ad925eaf2a6965fdec2506cb20f"
+    },
+    {
+      "file": "assets/hq-baby/animal-face.webp",
+      "bytes": 370356,
+      "sha256": "b8038068d0d6d6205d300452c05c9e5743a150e2a796852eeadbfc2d86064ef6"
+    },
+    {
+      "file": "assets/hq-baby/animal-motion.webp",
+      "bytes": 776612,
+      "sha256": "10878d5b30362a76f0d4bc1637e1cc60bb3cf7450509fe4c54f98423c3ac1381"
+    },
+    {
+      "file": "assets/hq-baby/animal-food.webp",
+      "bytes": 267780,
+      "sha256": "92d25d912654b14d47d1727d10991a5a8367d41ea1b44f268973ee7b212a03d3"
+    },
+    {
+      "file": "assets/bond30/baby-animal.svg",
+      "bytes": 1607,
+      "sha256": "e0380098e263e3e1d94ad3e744d4b399418bea1868a864db4d3ca089c33f6e1b"
+    }
+  ],
+  "evidence_pngs": [
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/01_idle_front_bond30.png",
+      "bytes": 35851,
+      "sha256": "d220662aebacb2c29e87ce1c5e71c2b6db15a2f7b976728b625eb44a6c8c23f1"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/02_old_play_hop.png",
+      "bytes": 38505,
+      "sha256": "9d6081a09f755ba4ca1dad64768dea66158ff504b0082bc843db90171b84e700"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/03_dance_step_l.png",
+      "bytes": 36141,
+      "sha256": "dfe7b7b88fea05c0d3cf01df2c2aa1b223b93972e30e9b992bb61a4b6fda509e"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/04_dance_step_r.png",
+      "bytes": 36085,
+      "sha256": "05aa24dfddb8191b8d6c2429fc04c5549a77d82b3ea8bb969cab9aa5edf10cef"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/05_dance_hop.png",
+      "bytes": 37733,
+      "sha256": "fd12b5d2d0c834f00593d2e0f83e2f2f7f48b4ac13533a16846128385258c721"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/06_start_left_turned_front_dance.png",
+      "bytes": 35596,
+      "sha256": "671b0e32387ad92988b34f0095f916169e4d71007fd9f080b9e2472903544897"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/07_start_back_turned_front_dance.png",
+      "bytes": 35489,
+      "sha256": "a56fc47401762ac8acae4315f2e637c9e319e80f1888d5cd8cb20ecff9dc5b17"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/08_start_right_turned_front_dance.png",
+      "bytes": 35484,
+      "sha256": "9c12814295a936fded36683f14de7726bdc6cde83786766cc22eb9758a121c0c"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/09_mid_dir_cancel_left_idle.png",
+      "bytes": 35622,
+      "sha256": "02833927f1c8b0180754e6e4e70dbaadcaa79e82183b4d69d8665e571a773600"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/10_home_view_dance.png",
+      "bytes": 32036,
+      "sha256": "58162ab0e9a38c2a2a97db57881df46bf5cd046602a6417fd2a8140d8a806731"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/11_bond30_off_dance.png",
+      "bytes": 35528,
+      "sha256": "303ca6f83769735235b25d83274b6b62e60a320dc096a3e0e281fd9a9f6284e7"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/12_reduced_motion_dance.png",
+      "bytes": 36347,
+      "sha256": "ab8bf5348c935aa96114174c00f276af6b0a4e798c4a0b61daeb1112c811c03e"
+    },
+    {
+      "file": "prototype/pet-dance-animal-r1/evidence/13_yokai_fallback_play.png",
+      "bytes": 29274,
+      "sha256": "c77e6080801c6c742d668ef706a0b1b1c38b61fde5459464a7ce7a274587ccfe"
+    }
+  ]
+}
