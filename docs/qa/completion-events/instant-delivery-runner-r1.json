@@ -1,0 +1,30 @@
+{
+  "event_id": "instant-delivery-runner-r1-20261229",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "INSTANT-DELIVERY-RUNNER-R1",
+  "terminal_result": "DONE_SELF_QA",
+  "source_branch": "qa/instant-delivery-runner-r1",
+  "source_head": "18926a1bdd3db0d5777f7efc4531ae55451b0979",
+  "handoff_ref": {
+    "branch": "qa/instant-delivery-runner-r1",
+    "sha": "18926a1bdd3db0d5777f7efc4531ae55451b0979",
+    "path": "docs/qa/INSTANT-DELIVERY-RUNNER-R1-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a"
+    },
+    "tags": {
+      "v0.2.93": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52399554673,
+      "workflow_name": "Instant Delivery Runner",
+      "branch": "qa/instant-delivery-runner-r1",
+      "head_sha": "427db5abe08be94d6e5d28771bf779ce89e211a2",
+      "expected_conclusion": "success"
+    }
+  ]
+}
