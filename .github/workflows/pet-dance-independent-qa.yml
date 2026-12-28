@@ -1,0 +1,29 @@
+name: Pet dance independent QA
+on:
+  push:
+    branches:
+      - qa/pet-dance-animal-integration-r1-independent
+    paths-ignore:
+      - 'docs/qa/**'
+permissions:
+  contents: read
+jobs:
+  independent-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Run independent dance + growth-hold + offline SW QA
+        run: python tests/pet_dance_independent_qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet-dance-independent-qa
+          path: artifacts/pet_dance_independent_qa.json
