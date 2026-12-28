@@ -1,0 +1,20 @@
+{
+  "repo": "omuricezombie/household-asset-manager",
+  "branch": "qa/instant-delivery-runner-r1",
+  "request_dir": "docs/qa/delivery-requests",
+  "allowed_operations": [
+    "package-preview"
+  ],
+  "max_file_bytes": 26214400,
+  "artifact_retention_days": 14,
+  "approved_candidates": {
+    "4f34b373eaa82bf9db1e2d6ded42358f9350b687": {
+      "version": "v0.2.94-candidate.1",
+      "candidate_branch": "candidate-wallet-history-rebase-r1",
+      "independent_qa_run_id": 52394771526,
+      "independent_qa_receipt_run_id": 52395071275,
+      "sw_cache": "household-asset-manager-v0.2.94-candidate.1",
+      "sw_files_count": 348
+    }
+  }
+}

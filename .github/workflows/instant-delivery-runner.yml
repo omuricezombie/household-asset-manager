@@ -1,0 +1,78 @@
+name: Instant Delivery Runner
+on:
+  push:
+    branches:
+      - qa/instant-delivery-runner-r1
+    paths-ignore:
+      - 'docs/qa/INSTANT-DELIVERY-RUNNER-R1-HANDOFF.md'
+permissions:
+  contents: read
+jobs:
+  runner-self-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch pinned approved candidate commit if absent
+        run: |
+          git cat-file -e 4f34b373eaa82bf9db1e2d6ded42358f9350b687^{commit} 2>/dev/null || git fetch --no-tags origin 4f34b373eaa82bf9db1e2d6ded42358f9350b687
+      - name: Run unit, failure-case, and package-preview dry-run tests
+        run: |
+          python -m unittest tests/test_instant_delivery_runner.py -v
+
+  package-preview-request:
+    needs: runner-self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Detect delivery request push
+        id: detect
+        run: |
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.sha }}"
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "has_request=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only "$BEFORE" "$AFTER" || true)
+          if echo "$CHANGED" | grep -q '^docs/qa/delivery-requests/'; then
+            echo "has_request=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_request=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch pinned approved candidate commit if absent
+        if: steps.detect.outputs.has_request == 'true'
+        run: |
+          git cat-file -e 4f34b373eaa82bf9db1e2d6ded42358f9350b687^{commit} 2>/dev/null || git fetch --no-tags origin 4f34b373eaa82bf9db1e2d6ded42358f9350b687
+      - name: Validate push request and build qa-publish artifact
+        if: steps.detect.outputs.has_request == 'true'
+        run: |
+          python scripts/instant_delivery_runner.py run \
+            --repo "${{ github.repository }}" \
+            --branch "${{ github.ref_name }}" \
+            --before "${{ github.event.before }}" \
+            --after "${{ github.sha }}" \
+            --run-attempt "${{ github.run_attempt }}" \
+            --out-dir "$RUNNER_TEMP/instant-delivery"
+      - uses: actions/upload-artifact@v4
+        if: steps.detect.outputs.has_request == 'true'
+        with:
+          name: instant-delivery-qa-publish
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/instant-delivery/qa-publish.zip
+            ${{ runner.temp }}/instant-delivery/qa-publish-manifest.json
+            ${{ runner.temp }}/instant-delivery/package_summary.json
