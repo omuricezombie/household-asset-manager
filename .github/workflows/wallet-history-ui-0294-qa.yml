@@ -1,0 +1,38 @@
+name: Wallet History UI 0294 Self-QA
+on:
+  push:
+    branches:
+      - qa/wallet-history-ui-0294-r1
+permissions:
+  contents: read
+jobs:
+  wallet-history-ui-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JS syntax and SW manifest
+        run: |
+          node --check db.js
+          node --check transfer-ui.js
+          node --check service-worker.js
+      - name: Install Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip playwright
+          python -m playwright install chromium --with-deps
+      - name: Run wallet transfer regression QA (31 checks)
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ham-v0285-stable" f7b4c17b025b436c5b5ced307beb869a1608093e
+          python tests/wallet_transfer_browser_qa.py "$RUNNER_TEMP/ham-v0285-stable" .
+      - name: Run mobile 360/390px ATM history UI QA
+        run: |
+          python tests/wallet_history_ui_0294_qa.py
