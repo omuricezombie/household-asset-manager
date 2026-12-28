@@ -1,0 +1,52 @@
+{
+  "event_id": "pet-dance-animal-release-0293-final-20261229",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "PET-DANCE-ANIMAL-RELEASE-0293-FINAL",
+  "terminal_result": "DONE",
+  "source_branch": "main",
+  "source_head": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a",
+  "handoff_ref": {
+    "branch": "qa/pet-dance-animal-release-0293-final",
+    "sha": "ce3663b369f5718a67e32e10c1604f6172c15f81",
+    "path": "docs/qa/PET-DANCE-ANIMAL-RELEASE-0293-FINAL-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a"
+    },
+    "tags": {
+      "v0.2.93": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a",
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52297569401,
+      "workflow_name": "Wallet transfer PWA QA",
+      "branch": "main",
+      "head_sha": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52297569500,
+      "workflow_name": "Pet care r12 QA",
+      "branch": "main",
+      "head_sha": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52297569319,
+      "workflow_name": "Teen integration and existing baby / HQ regression QA",
+      "branch": "main",
+      "head_sha": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52331042418,
+      "workflow_name": "Release observer QA v0.2.93",
+      "branch": "qa/release-observer-v0293",
+      "head_sha": "97ff19b00f0931865008dc8170c7cddd225ce4c6",
+      "expected_conclusion": "success"
+    }
+  ]
+}
