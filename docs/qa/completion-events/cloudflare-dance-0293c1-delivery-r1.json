@@ -1,0 +1,31 @@
+{
+  "event_id": "cloudflare-dance-0293c1-delivery-r1-20261228",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "CLOUDFLARE-DANCE-0293C1-DELIVERY-R1",
+  "terminal_result": "DONE",
+  "source_branch": "human-qa-pet-dance-0293c1",
+  "source_head": "4bfc88c2a27c8e89caf99b3daa87a3e2db79ef39",
+  "handoff_ref": {
+    "branch": "qa/cloudflare-dance-0293c1-delivery-r1",
+    "sha": "08e0036bbf1d9f3e8af004ad44cbef76fc104114",
+    "path": "docs/qa/CLOUDFLARE-DANCE-0293C1-DELIVERY-R1-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "ed58c91aa4de3101423d5fb4ef3825284fd612b3",
+      "candidate-pet-dance-animal-r1": "fd9ce4214fd2b594554a23fb3c38ef0c0f537c93"
+    },
+    "tags": {
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52283465890,
+      "workflow_name": "Cloudflare Dance 0293c1 Delivery Verify",
+      "branch": "qa/cloudflare-dance-0293c1-delivery-r1",
+      "head_sha": "fc9bcaba158b77c178f93eff20a5c7885a92bcc6",
+      "expected_conclusion": "success"
+    }
+  ]
+}
