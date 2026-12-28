@@ -307,7 +307,14 @@
   function renderGrowth(){
     const panel=$('petGrowthPanel'),p=active();if(!panel)return;
     const next=growthNext(),eligible=!!p&&!!next&&points()>=growthThreshold(next);
-    const show=!!p&&(!!growthError||(growthReady&&eligible));panel.classList.toggle('hidden',!show);if(!show){growthSignature='';return;}
+    const show=!!p&&(!!growthError||(growthReady&&eligible));panel.classList.toggle('hidden',!show);if(!show){panel.classList.remove('pet-growth-deferred');growthSignature='';return;}
+    const isDeferred=growthReady&&eligible&&!growthError&&!!growthRecord.deferred;
+    panel.classList.toggle('pet-growth-deferred',isDeferred);
+    const zone=panel.parentElement;
+    if(zone){
+      const anchor=isDeferred?$('petBondJournal'):zone.querySelector('.pet-fullness-row');
+      if(anchor&&anchor.parentElement===zone&&panel.previousElementSibling!==anchor)anchor.after(panel);
+    }
     const error=$('petGrowthError'),choices=$('petGrowthChoices'),reopen=$('petGrowthReopen');
     error.textContent=growthError;$('petGrowthRetry').classList.toggle('hidden',!growthError);
     const expanded=growthReady&&eligible&&(!growthRecord.deferred||growthOpen);
