@@ -1,0 +1,30 @@
+{
+  "event_id": "pet-dance-animal-r1-20261228",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "PET-DANCE-ANIMAL-R1",
+  "terminal_result": "DONE_SELF_QA",
+  "source_branch": "prototype-pet-dance-animal-r1",
+  "source_head": "553212452a7ec4203f599a609eca6025f5be2dde",
+  "handoff_ref": {
+    "branch": "prototype-pet-dance-animal-r1",
+    "sha": "553212452a7ec4203f599a609eca6025f5be2dde",
+    "path": "docs/qa/PET-DANCE-ANIMAL-R1-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    },
+    "tags": {
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52224042270,
+      "workflow_name": "Dance R1 Artifact Integrity",
+      "branch": "qa/pet-dance-animal-r1",
+      "head_sha": "c76cdeb7a39dec1cb52b010a809ba2f84f53bf85",
+      "expected_conclusion": "success"
+    }
+  ]
+}
