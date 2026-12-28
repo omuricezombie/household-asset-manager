@@ -1,7 +1,7 @@
-name: Release observer QA v0.2.92
+name: Release observer QA v0.2.93
 on:
   push:
-    branches: [qa/release-observer-v0292]
+    branches: [qa/release-observer-v0293]
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: ed58c91aa4de3101423d5fb4ef3825284fd612b3
+          ref: b8bedbdccebd61bdb5ebede3a9b76be6d378755a
           path: release-source
           persist-credentials: false
       - name: Negative and positive byte gate unit test
@@ -29,6 +29,6 @@ jobs:
           else:
               raise AssertionError("Mismatch falsely passed")
           PY
-      - name: Check actual released production bytes (v0.2.92)
+      - name: Check actual released production bytes (v0.2.93)
         run: |
-          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha ed58c91aa4de3101423d5fb4ef3825284fd612b3 --tag v0.2.92 --source release-source --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js pet-illustration.js pet-game.js pet-storybook.css service-worker.js
+          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha b8bedbdccebd61bdb5ebede3a9b76be6d378755a --tag v0.2.93 --source release-source --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js service-worker.js manifest.webmanifest pet-game.js pet-game.css pet-illustration.js pet-dance.css
