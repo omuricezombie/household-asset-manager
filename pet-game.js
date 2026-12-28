@@ -35,6 +35,9 @@
   let sbPhase='', sbTimer=null, sbPageTimer=null; // transient animal:baby storybook rendering only; never persisted
   function clearStorybookPhase(){clearTimeout(sbTimer);clearTimeout(sbPageTimer);sbTimer=null;sbPageTimer=null;sbPhase='';}
   function storybookSupportedFor(id,pet=active(),stage=pet?petStage(pet):null){return id==='storybook'&&pet?.type==='animal'&&stage==='baby';}
+  let dancePhase='', danceTimer=null, danceHopTimer=null; // transient animal:baby dance rendering only; never persisted
+  function clearDancePhase(){clearTimeout(danceTimer);clearTimeout(danceHopTimer);danceTimer=null;danceHopTimer=null;dancePhase='';}
+  function danceSupportedFor(id,pet=active(),stage=pet?petStage(pet):null){return id==='dance'&&pet?.type==='animal'&&stage==='baby';}
   let homePosition=null, adultReturn=null;
   function rememberAdultFacing(){if(!adultLive()||adultReturn?.owner===active()?.id)return;const host=current==='home'?$('petVisitor'):$('petAvatar');adultReturn={owner:active()?.id,direction:host?.querySelector('.pet-character')?.dataset.facing||facing()};}
   function restoreAdultFacing(){const saved=adultReturn;adultReturn=null;if(!saved||!adultLive()||saved.owner!==active()?.id)return;const d=saved.direction;faceStep=Math.max(0,FACING.indexOf(d));for(const host of [$('petAvatar'),$('petVisitor')]){const ch=host?.querySelector('.pet-character'),art=ch?.querySelector('.pet-illustration');if(ch?.dataset.type===active()?.type&&ch.dataset.growth==='adult'&&art){changeTeenFacing(art,d);ch.dataset.facing=d;}}}
@@ -291,7 +294,7 @@
       saveChain=job;await job;
       if(dataReplacing||epoch!==dataEpoch||active()?.id!==p.id)return;
       growthRecord=value;growthReady=true;growthError='';growthOpen=false;
-      if(advance){clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';teenAction='';actionSequence++;faceStep=0;paintCharacter();syncSleep();setFacingTimer();}
+      if(advance){clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';teenAction='';actionSequence++;faceStep=0;paintCharacter();syncSleep();setFacingTimer();}
     }catch(err){
       if(epoch===dataEpoch&&active()?.id===p.id){growthReady=false;growthOpen=false;growthError='成長設定を保存できませんでした。再確認してください。';console.error('Growth save failed',err);}
       // Do not leave the general save queue permanently rejected by a growth-only failure.
@@ -649,7 +652,7 @@
   async function replaceStoredData(task){
     if(dataReplacing)throw new Error('育成データ更新中です。');
     dataReplacing=true;dataEpoch++;resetCare();journalSerial++;journalErrorOwner=null;bond30Serial++;resetBond30Memory();if($('petBond30')){delete $('petBond30').dataset.owner;delete $('petBond30').dataset.unlocked;$('petBond30').open=false;}if($('petBond30Status'))$('petBond30Status').textContent='';applyGiftColor(null,'normal');if($('petBondGift')){delete $('petBondGift').dataset.owner;delete $('petBondGift').dataset.unlocked;$('petBondGift').open=false;}if($('petGiftStatus'))$('petGiftStatus').textContent='';mealSleepOwner=null;closeRename();clearAlbum();renderChallenge(null);HAM.PetRoom?.suspend();
-    clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';teenAction='';actionSequence++;
+    clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();hideVisitor();stopFacing();clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';teenAction='';actionSequence++;
     try{
       await flushPendingSave();
       await task();
@@ -683,7 +686,7 @@
     if(dataReplacing)return;
     const epoch=dataEpoch;
     state.enabled=!!flag;
-    if(!flag){resetCare();resetBond30Memory();bond30Serial++;closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';teenAction='';actionSequence++;}
+    if(!flag){resetCare();resetBond30Memory();bond30Serial++;closeRename();clearAlbum();clearSleep();adultReturn=null;HAM.PetTeen?.stop();HAM.PetAdultAnimal?.stop();HAM.PetAdultFour?.stop();clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';teenAction='';actionSequence++;}
     // No companion is created just by switching the optional game ON.
     setVisible();
     await persist();
@@ -721,7 +724,7 @@
       '" data-trait="'+safeText(trait)+'" data-bond="'+tier+
       '" data-type="'+safeText(type)+'" data-growth="'+stage+
       '" data-bond30="'+(bond30ActiveFor(pet,stage,previewStage)?'on':'off')+
-      '" data-action="'+(pet===active()?safeText(visualAction):'')+'"'+(pet===active()&&snackPhase?' data-snack-phase="'+safeText(snackPhase)+'"':'')+(pet===active()&&sbPhase?' data-sb-phase="'+safeText(sbPhase)+'"':'')+' data-facing="'+safeText(direction)+'" role="img" aria-label="'+safeText(pet.name)+'">'+
+      '" data-action="'+(pet===active()?safeText(visualAction):'')+'"'+(pet===active()&&snackPhase?' data-snack-phase="'+safeText(snackPhase)+'"':'')+(pet===active()&&sbPhase?' data-sb-phase="'+safeText(sbPhase)+'"':'')+(pet===active()&&dancePhase?' data-dance-phase="'+safeText(dancePhase)+'"':'')+' data-facing="'+safeText(direction)+'" role="img" aria-label="'+safeText(pet.name)+'">'+
       art+(stage==='baby'?'<span class="pet-play-ball-shadow" aria-hidden="true"></span><span class="pet-play-ball" aria-hidden="true"></span>':'')+(animatedStage(stage,pet)&&pet===active()&&(!small||current==='home')?'<span class="pet-sleep-zzz" aria-hidden="true">Zzz</span>':'')+'</span>';
   }
   function moodMessage(){
@@ -745,7 +748,7 @@
     if(container&&pet){
       const existing=container.querySelector('.pet-character');
       const stage=petStage(pet);
-      const caringBaby=animatedStage(stage)&&(['pet','food','calm'].includes(mood)||visualAction==='ball'||!!sleepState||!!careArrival||(stage==='baby'&&careHungry()&&mood==='idle'));
+      const caringBaby=animatedStage(stage)&&(['pet','food','calm'].includes(mood)||['ball','dance'].includes(visualAction)||!!sleepState||!!careArrival||(stage==='baby'&&careHungry()&&mood==='idle'));
       if(caringBaby)faceStep=0;
       // Keep the node (and its running wander animation) when an action changes mood.
       // Replacing innerHTML restarts the 15s wander at the center on every tap.
@@ -756,6 +759,7 @@
         existing.dataset.action=visualAction;
         if(snackPhase)existing.dataset.snackPhase=snackPhase;else delete existing.dataset.snackPhase;
         if(sbPhase)existing.dataset.sbPhase=sbPhase;else delete existing.dataset.sbPhase;
+        if(dancePhase)existing.dataset.dancePhase=dancePhase;else delete existing.dataset.dancePhase;
         existing.dataset.bond=bond;
         existing.dataset.trait=trait;
         let art=existing.querySelector('.pet-illustration');
@@ -815,7 +819,7 @@
     for(const el of ch.querySelectorAll('span'))void getComputedStyle(el).animationName;
     for(const animation of ch.getAnimations({subtree:true})){
       const name=String(animation.animationName||'');
-      if(!/^(pet247-care-|brush250-|ball250-|pet24-play|snack290-)/.test(name))continue;
+      if(!/^(pet247-care-|brush250-|ball250-|pet24-play|snack290-|dance292-)/.test(name))continue;
       const names=getComputedStyle(animation.effect.target).animationName.split(',').map(n=>n.trim());
       if(!names.includes(name)){animation.cancel();continue;}
       if(!prefersReducedMotion()){animation.currentTime=0;animation.play();}
@@ -850,12 +854,14 @@
       p.traits[item.type]+=1;
       p.daily.traitsUsed++;
     }
-    p.lastAction=DB.now();clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood=item.type;
+    p.lastAction=DB.now();clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood=item.type;
     const isAnimalBabySnack=snackSupportedFor(id,p,petStage(p))&&animatedStage();
     const isAnimalBabyStorybook=storybookSupportedFor(id,p,petStage(p))&&animatedStage();
-    visualAction=(['brush','ball'].includes(id)&&animatedStage())||isAnimalBabySnack||isAnimalBabyStorybook?id:'';
+    const isAnimalBabyDance=danceSupportedFor(id,p,petStage(p))&&animatedStage();
+    visualAction=(['brush','ball'].includes(id)&&animatedStage())||isAnimalBabySnack||isAnimalBabyStorybook||isAnimalBabyDance?id:'';
     if(isAnimalBabySnack)snackPhase='chew';
     if(isAnimalBabyStorybook)sbPhase='read';
+    if(isAnimalBabyDance)dancePhase='step-l';
     const sequence=++actionSequence;
     await persistInteraction(p.id,p.daily.date);
     if(item.type==='food'&&epoch===dataEpoch&&active()?.id===p.id&&!dataReplacing){
@@ -869,7 +875,7 @@
     const reply=visualAction==='brush'?HAM.PetIllustration.careReply(p.type):visualAction==='ball'?HAM.PetIllustration.ballReply(p.type):item.reply;
     speak(bondReply(p,id,reply)+(gained?' 愛情度 +'+gained:''));
     renderStats();void renderJournal();if($('petAlbum')?.open)void renderAlbum();
-    clearTimeout(actionTimer);clearTimeout(snackTimer);clearTimeout(sbTimer);clearTimeout(sbPageTimer);
+    clearTimeout(actionTimer);clearTimeout(snackTimer);clearTimeout(sbTimer);clearTimeout(sbPageTimer);clearTimeout(danceTimer);clearTimeout(danceHopTimer);
     if(isAnimalBabySnack){
       snackTimer=setTimeout(()=>{
         if(epoch!==dataEpoch||sequence!==actionSequence||dataReplacing||!isEnabled()||active()?.id!==p.id||petStage(p)!=='baby'||p.type!=='animal')return;
@@ -891,8 +897,21 @@
         paintCharacter();
       },2250);
     }
-    const duration=isAnimalBabySnack?2250:isAnimalBabyStorybook?3200:visualAction==='ball'?4100:visualAction==='brush'?2700:mood==='calm'&&(petStage()==='baby'||teenAction==='rest')?3200:1700;
-    actionTimer=setTimeout(()=>{clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();if(item.type==='food'&&active()?.id===p.id)mealSleepOwner=p.id;paintCharacter();speak(moodMessage());syncSleep();},duration);
+    if(isAnimalBabyDance){
+      const danceGuard=()=>epoch===dataEpoch&&sequence===actionSequence&&!dataReplacing&&isEnabled()&&active()?.id===p.id&&petStage(p)==='baby'&&p.type==='animal';
+      danceTimer=setTimeout(()=>{
+        if(!danceGuard())return;
+        dancePhase='step-r';
+        paintCharacter();
+      },900);
+      danceHopTimer=setTimeout(()=>{
+        if(!danceGuard())return;
+        dancePhase='hop';
+        paintCharacter();
+      },1800);
+    }
+    const duration=isAnimalBabySnack?2250:isAnimalBabyStorybook?3200:isAnimalBabyDance?2600:visualAction==='ball'?4100:visualAction==='brush'?2700:mood==='calm'&&(petStage()==='baby'||teenAction==='rest')?3200:1700;
+    actionTimer=setTimeout(()=>{clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();if(item.type==='food'&&active()?.id===p.id)mealSleepOwner=p.id;paintCharacter();speak(moodMessage());syncSleep();},duration);
   }
   // Pointer events cover a tap or a sliding finger gesture on the character.
   // One gesture triggers exactly one "pet" action; dragging does not farm affection.
@@ -1105,7 +1124,7 @@
     state.activePet=p;resetGrowth();
     if($('petNameInput'))$('petNameInput').value='';
     if(!state.startedMonth)state.startedMonth=p.startedMonth;
-    faceStep=0;clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';teenAction='';actionSequence++;
+    faceStep=0;clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';teenAction='';actionSequence++;
     await persist();
     await loadGrowth();
     setFacingTimer();
@@ -1114,7 +1133,7 @@
   async function restartPet(){
     if(dataReplacing||growthBusy||renamePending||!active())return;
     if(!confirm('育成中の相棒とお別れして、最初から育て直しますか？ この子の愛情度・個性は保存されません。過去の月次報酬や図鑑は残り、同じ月の報酬は再取得できません。'))return;
-    resetCare();clearSleep();state.activePet=null;resetGrowth();faceStep=0;clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';teenAction='';actionSequence++;
+    resetCare();clearSleep();state.activePet=null;resetGrowth();faceStep=0;clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';teenAction='';actionSequence++;
     hideVisitor();stopFacing();
     await persist();await render();
   }
@@ -1124,7 +1143,7 @@
     if(!confirm('成長した相棒を図鑑に保存して、新しい相棒を迎えられる状態にしますか？ 保存後はこの子との育成を続けられません。'))return;
     state.collection.push({...JSON.parse(JSON.stringify(p)),earnedPoints:petPoints(),
       finalLevel:level(),completedAt:DB.now(),finalPersonality:personality().name});
-    resetCare();clearSleep();state.activePet=null;resetGrowth();faceStep=0;clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';teenAction='';actionSequence++;
+    resetCare();clearSleep();state.activePet=null;resetGrowth();faceStep=0;clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';teenAction='';actionSequence++;
     hideVisitor();stopFacing();
     await persist();await render();
   }
@@ -1465,7 +1484,7 @@
     if(!homeCompanion)visitTimer=setTimeout(hideVisitor,6500);
   }
   function onScreen(name){
-    if(name!==current&&(visualAction==='ball'||visualAction==='snack'||visualAction==='storybook'||(liveStage()&&teenAction))){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();}
+    if(name!==current&&(visualAction==='ball'||visualAction==='snack'||visualAction==='storybook'||visualAction==='dance'||(liveStage()&&teenAction))){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();}
     // Navigation is not a touch. Preserve the same controller and remaining time.
     if(name!==current&&current==='pet'){sleepQueued=null;closeRename();}
     current=name;
@@ -1519,9 +1538,9 @@
     if($('petGrowthHold'))$('petGrowthHold').onclick=()=>void changeGrowth(false);
     if($('petGrowthReopen'))$('petGrowthReopen').onclick=()=>{growthOpen=true;renderGrowth();};
     if($('petGrowthRetry'))$('petGrowthRetry').onclick=async()=>{if(growthBusy)return;growthBusy=true;renderGrowth();try{await loadGrowth();}finally{growthBusy=false;}await render();};
-    document.addEventListener('visibilitychange',()=>{if(document.hidden&&(visualAction==='snack'||visualAction==='storybook')){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}setFacingTimer();syncSleep();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&(visualAction==='snack'||visualAction==='storybook'||visualAction==='dance')){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}setFacingTimer();syncSleep();});
     // The existing app lock toggles body class without navigating away.
-    if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{if(document.body.classList.contains('app-locked')&&(visualAction==='snack'||visualAction==='storybook')){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}syncSleep();}).observe(document.body,{attributes:true,attributeFilter:['class']});
+    if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{if(document.body.classList.contains('app-locked')&&(visualAction==='snack'||visualAction==='storybook'||visualAction==='dance')){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}syncSleep();}).observe(document.body,{attributes:true,attributeFilter:['class']});
     global.addEventListener('pagehide',()=>{if(carePresent){carePresent=false;stopCareTimer();void writeCare('leave');}});
     global.addEventListener('pageshow',()=>syncSleep());
     global.addEventListener('resize',restoreHomePosition);
