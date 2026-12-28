@@ -1,0 +1,9 @@
+{
+  "request_id": "req-wallet-0294c1-r1",
+  "repo": "omuricezombie/household-asset-manager",
+  "target_branch": "qa/instant-delivery-runner-r1",
+  "operation": "package-preview",
+  "source_sha": "4f34b373eaa82bf9db1e2d6ded42358f9350b687",
+  "candidate_version": "v0.2.94-candidate.1",
+  "delivery_branch": "human-qa-wallet-0294c1"
+}
