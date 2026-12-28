@@ -133,7 +133,7 @@ def main():
                     schemaVersion: HAM.DB.SCHEMA_VERSION
                 };
             }""")
-            assert meta["appVersion"] == "0.2.92", meta
+            assert meta["appVersion"] == "0.2.93", meta
             assert meta["dbName"] == "householdAssetManagerDB_v2", meta
             assert meta["dbVersion"] == 2 and meta["schemaVersion"] == 3, meta
             report["checks"]["T1_version_and_db_invariants"] = f"PASS (sw_files={sw_count})"
