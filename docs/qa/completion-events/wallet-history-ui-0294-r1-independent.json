@@ -1,0 +1,31 @@
+{
+  "event_id": "wallet-history-ui-0294-r1-independent-20261228",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "WALLET-HISTORY-UI-0294-R1-INDEPENDENT",
+  "terminal_result": "QA_READY",
+  "source_branch": "candidate-wallet-history-rebase-r1",
+  "source_head": "4f34b373eaa82bf9db1e2d6ded42358f9350b687",
+  "handoff_ref": {
+    "branch": "qa/wallet-history-ui-0294-r1-independent",
+    "sha": "4688580c0cbfad0518b0b11b1ef043845d6e419d",
+    "path": "docs/qa/WALLET-HISTORY-UI-0294-R1-INDEPENDENT-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a",
+      "candidate-wallet-history-rebase-r1": "4f34b373eaa82bf9db1e2d6ded42358f9350b687"
+    },
+    "tags": {
+      "v0.2.93": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52394771526,
+      "workflow_name": "Wallet History UI 0294 Independent QA",
+      "branch": "qa/wallet-history-ui-0294-r1-independent",
+      "head_sha": "5e1128bfd082b4d58286e0acdd54bc682f5e71e1",
+      "expected_conclusion": "success"
+    }
+  ]
+}
