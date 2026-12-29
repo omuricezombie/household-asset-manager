@@ -1,0 +1,162 @@
+/* ==========================================================================
+   PET-DANCE-ANIMAL-R1: animal:baby dedicated dance (Lv4 / 450pt / play / gain 3)
+   - Reuses animal-base.webp / animal-face.webp / bond30 ribbon
+   - Steps left -> steps right -> joyful center hop + lightweight SVG notes
+   - Duration: 900 + 900 + 800 = 2600ms
+   ========================================================================== */
+.pet-character .pet-care-dance {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: visible;
+}
+.pet-character .pet-care-dance svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pet-character .pet-dance-note {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+/* Active dance display: FRONT ONLY */
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] {
+  animation-play-state: paused;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-front .pet-care-dance {
+  display: block;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="step-l"] .pet-art-front .pet-dance-note-a {
+  animation: dance292-note-a 0.9s ease-out both;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="step-r"] .pet-art-front .pet-dance-note-b {
+  animation: dance292-note-b 0.9s ease-out both;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-front .pet-dance-note-a,
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-front .pet-dance-note-c {
+  animation: dance292-note-c 0.8s ease-out both;
+}
+
+@keyframes dance292-note-a {
+  0%   { opacity: 0; translate: 6px 10px; scale: 0.7; rotate: -8deg; }
+  35%  { opacity: 1; translate: 0 0; scale: 1.05; rotate: 4deg; }
+  85%  { opacity: 0.92; translate: -4px -8px; scale: 1; rotate: -4deg; }
+  100% { opacity: 0; translate: -6px -12px; scale: 0.85; rotate: -8deg; }
+}
+@keyframes dance292-note-b {
+  0%   { opacity: 0; translate: -6px 10px; scale: 0.7; rotate: 8deg; }
+  35%  { opacity: 1; translate: 0 0; scale: 1.08; rotate: -4deg; }
+  85%  { opacity: 0.92; translate: 5px -8px; scale: 1; rotate: 5deg; }
+  100% { opacity: 0; translate: 7px -12px; scale: 0.85; rotate: 8deg; }
+}
+@keyframes dance292-note-c {
+  0%   { opacity: 0; translate: 0 8px; scale: 0.75; }
+  40%  { opacity: 1; translate: 0 -4px; scale: 1.08; }
+  85%  { opacity: 0.9; translate: 0 -9px; scale: 1; }
+  100% { opacity: 0; translate: 0 -13px; scale: 0.88; }
+}
+
+/* Body rhythmic step-l -> step-r -> hop */
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-illustration {
+  transform-origin: 50% 85%;
+  animation: dance292-step-l 0.9s ease-in-out both !important;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="step-r"] .pet-illustration {
+  animation: dance292-step-r 0.9s ease-in-out both !important;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-illustration {
+  animation: dance292-hop 0.8s ease-in-out both !important;
+}
+
+@keyframes dance292-step-l {
+  0%   { translate: 0 0; rotate: 0deg; scale: 1; }
+  30%  { translate: -5px -4px; rotate: -3deg; scale: 1.02; }
+  60%  { translate: -10px 0; rotate: -5deg; scale: 0.99; }
+  100% { translate: -6px -2px; rotate: -2deg; scale: 1; }
+}
+@keyframes dance292-step-r {
+  0%   { translate: -6px -2px; rotate: -2deg; scale: 1; }
+  35%  { translate: 4px -7px; rotate: 3deg; scale: 1.03; }
+  68%  { translate: 10px 0; rotate: 5deg; scale: 0.99; }
+  100% { translate: 4px -2px; rotate: 2deg; scale: 1; }
+}
+@keyframes dance292-hop {
+  0%   { translate: 4px -2px; rotate: 2deg; scale: 1; }
+  35%  { translate: 0 -11px; rotate: -1deg; scale: 1.04; }
+  72%  { translate: 0 1px; rotate: 0deg; scale: 0.98; }
+  100% { translate: 0 0; rotate: 0deg; scale: 1; }
+}
+
+/* Joyful face sprite switching (reuses existing animal-face.webp 5-frame sprite) */
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+  background-image: var(--hq-face);
+  background-size: var(--hq-face-cols) 100%;
+  background-position: 25% 0%;
+  animation: dance292-face-step 1.8s steps(1, end) both !important;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+  animation: dance292-face-hop 0.8s steps(1, end) both !important;
+}
+@keyframes dance292-face-step {
+  0%, 28%  { background-position-x: 25%; }
+  32%, 62% { background-position-x: 50%; }
+  66%, 100%{ background-position-x: 25%; }
+}
+@keyframes dance292-face-hop {
+  0%, 55%  { background-position-x: 50%; }
+  60%, 82% { background-position-x: 25%; }
+  85%, 100%{ background-position-x: 0%; }
+}
+
+/* Emote */
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-emote {
+  display: none;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-emote {
+  display: block;
+  color: #2d7a5e;
+  animation: dance292-emote 0.8s ease-out both;
+}
+.pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-emote::before {
+  content: '♫';
+}
+@keyframes dance292-emote {
+  0%   { opacity: 0; transform: translateY(5px) scale(0.75); }
+  40%  { opacity: 1; transform: translateY(-3px) scale(1.06); }
+  85%  { opacity: 1; transform: translateY(-6px) scale(1); }
+  100% { opacity: 0; transform: translateY(-9px) scale(0.92); }
+}
+
+/* Sleep & hungry overrides */
+.pet-stage .pet-character[data-growth="baby"]:is([data-sleep-state],[data-care-face="hungry"]) .pet-care-dance {
+  display: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-front .pet-care-dance,
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-front .pet-dance-note,
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-illustration,
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-unified.pet-art-front > .pet-art-image:first-child,
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-emote {
+    animation: none !important;
+    transform: none !important;
+    translate: none !important;
+    rotate: none !important;
+    scale: none !important;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-art-front .pet-dance-note {
+    opacity: 1 !important;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"] .pet-unified.pet-art-front > .pet-art-image:first-child {
+    background-position-x: 25% !important;
+  }
+  .pet-stage .pet-character.pet-mood-play[data-growth="baby"][data-type="animal"][data-action="dance"][data-dance-phase="hop"] .pet-art-emote {
+    opacity: 1 !important;
+  }
+}

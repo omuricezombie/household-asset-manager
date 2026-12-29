@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QA Fixture Setup — v0.2.94-candidate.1</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f7f4;
+      color: #1f2937;
+      line-height: 1.5;
+    }
+    main {
+      max-width: 560px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 14px;
+      padding: 18px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.12rem; }
+    p.note { margin: 0 0 12px; font-size: 0.88rem; color: #4b5563; }
+    dl {
+      margin: 0 0 14px;
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 6px 10px;
+      font-size: 0.85rem;
+      word-break: break-all;
+    }
+    dt { color: #6b7280; font-weight: 600; }
+    dd { margin: 0; font-family: ui-monospace, monospace; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    button, a.btn {
+      display: inline-block;
+      text-decoration: none;
+      border: 1px solid #2563eb;
+      background: #2563eb;
+      color: #fff;
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    a.btn.secondary { background: #fff; color: #2563eb; }
+    pre {
+      margin: 0;
+      padding: 10px;
+      background: #f9fafb;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>匿名 QA Fixture 準備 (v0.2.94-candidate.1)</h1>
+    <p class="note">Cloudflare Pages Preview 専用の匿名テストデータ投入ページです。実家計データは含まれません。既存データが検出された場合は上書きを拒否します。</p>
+    <dl>
+      <dt>candidate</dt><dd>v0.2.94-candidate.1</dd>
+      <dt>source_sha</dt><dd>4f34b373eaa82bf9db1e2d6ded42358f9350b687</dd>
+      <dt>origin</dt><dd id="originOut">-</dd>
+    </dl>
+    <div class="actions">
+      <button type="button" id="btnSeedWallet">匿名財布・ATM履歴 Fixture 投入</button>
+      <a class="btn secondary" href="./index.html">アプリを開く (./index.html)</a>
+    </div>
+    <pre id="statusOut">待機中（ボタンを押すと既存データの有無を確認します）</pre>
+  </main>
+  <script>
+    const DB_NAME = 'householdAssetManagerDB_v2';
+    const DB_VERSION = 2;
+    const STORES = ['meta','settings','accounts','assetSnapshots','transactions','cardImports','paymentPlans','pointAccounts','pointSnapshots','categoryRules','monthStatus'];
+    document.getElementById('originOut').textContent = location.origin;
+
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          for (const name of STORES) {
+            if (!db.objectStoreNames.contains(name)) {
+              const keyPath = (name === 'meta' || name === 'settings' || name === 'monthStatus') ? 'key' : (name === 'categoryRules' ? 'pattern' : 'id');
+              db.createObjectStore(name, { keyPath });
+            }
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function countAll(db) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORES, 'readonly');
+        let total = 0;
+        for (const s of STORES) {
+          const req = tx.objectStore(s).count();
+          req.onsuccess = () => { total += req.result; };
+        }
+        tx.oncomplete = () => resolve(total);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    document.getElementById('btnSeedWallet').addEventListener('click', async () => {
+      const out = document.getElementById('statusOut');
+      try {
+        const db = await openDb();
+        const existingCount = await countAll(db);
+        if (existingCount > 0) {
+          out.textContent = 'REFUSED_EXISTING_DATA: 既存レコードが ' + existingCount + ' 件あるため上書きしません。';
+          db.close();
+          return;
+        }
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const month = y + '-' + m;
+        const d1 = month + '-01';
+        const d2 = month + '-02';
+        const tx = db.transaction(['accounts', 'assetSnapshots', 'settings'], 'readwrite');
+        tx.objectStore('accounts').put({ id: 'bank-a', name: '架空銀行A', category: 'bank', active: true, sortOrder: 1 });
+        tx.objectStore('accounts').put({ id: 'cash-wallet', name: '財布', category: 'cash', active: true, sortOrder: 2 });
+        tx.objectStore('assetSnapshots').put({ id: 'snap-bank', accountId: 'bank-a', date: d1, month, value: 30000, actual: true });
+        tx.objectStore('assetSnapshots').put({ id: 'snap-wallet', accountId: 'cash-wallet', date: d1, month, value: 5000, actual: true });
+        tx.objectStore('settings').put({
+          key: 'internalTransferV1',
+          value: {
+            version: 2,
+            revision: 1,
+            rows: [
+              { id: 'hist-atm-1', kind: 'plan', from: 'bank-a', fromLabel: '架空銀行A', to: 'cash-wallet', toLabel: '財布', amount: 2500, sent: d1, memo: 'qa-atm-1', events: [] },
+              { id: 'hist-atm-2', kind: 'plan', from: 'bank-a', fromLabel: '架空銀行A', to: 'cash-wallet', toLabel: '財布', amount: 1500, sent: d2, memo: 'qa-atm-2', events: [] }
+            ],
+            walletAnswers: {}
+          }
+        });
+        await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+        db.close();
+        out.textContent = 'SEEDED_ANONYMOUS_WALLET_FIXTURE: hist-atm-1 (2,500円), hist-atm-2 (1,500円) を投入しました。「アプリを開く」へ進んでください。';
+      } catch (err) {
+        out.textContent = 'ERROR: ' + (err && err.message ? err.message : String(err));
+      }
+    });
+  </script>
+</body>
+</html>
