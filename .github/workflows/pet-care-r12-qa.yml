@@ -1,7 +1,7 @@
 name: Pet care r12 QA
 on:
   push:
-    branches: [release-pet-care-v0288, candidate-bond30-phase1-r1, release-bond30-v0290, release-v0291-pet-snack-animal-r1, release-v0292-pet-storybook-animal-r1, release-v0293-pet-dance-animal-r1, main]
+    branches: [release-pet-care-v0288, candidate-bond30-phase1-r1, release-bond30-v0290, release-v0291-pet-snack-animal-r1, release-v0292-pet-storybook-animal-r1, release-v0293-pet-dance-animal-r1, release-v0.2.94, main]
 permissions:
   contents: read
 jobs:
