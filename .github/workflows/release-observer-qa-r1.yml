@@ -1,7 +1,7 @@
-name: Release observer QA v0.2.93
+name: Release observer QA v0.2.94
 on:
   push:
-    branches: [qa/release-observer-v0293]
+    branches: [qa/release-observer-v0294]
 permissions:
   contents: read
 jobs:
@@ -10,9 +10,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: b8bedbdccebd61bdb5ebede3a9b76be6d378755a
+          ref: a72284ed4f357b1514f773449c99c68805b14a8c
           path: release-source
           persist-credentials: false
       - name: Negative and positive byte gate unit test
@@ -29,6 +31,18 @@ jobs:
           else:
               raise AssertionError("Mismatch falsely passed")
           PY
-      - name: Check actual released production bytes (v0.2.93)
+      - name: Check actual released production bytes (v0.2.94)
         run: |
-          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha b8bedbdccebd61bdb5ebede3a9b76be6d378755a --tag v0.2.93 --source release-source --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js service-worker.js manifest.webmanifest pet-game.js pet-game.css pet-illustration.js pet-dance.css
+          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha a72284ed4f357b1514f773449c99c68805b14a8c --tag v0.2.94 --source release-source --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js service-worker.js manifest.webmanifest transfer-ui.js pet-game.js pet-game.css pet-illustration.js pet-dance.css
+      - name: Verify versioned asset URLs
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "tests")
+          from release_observer_r1 import get, compare_bytes
+          import json
+          origin = "https://omuricezombie.github.io/household-asset-manager/"
+          for path in ("db.js", "transfer-ui.js"):
+              print(json.dumps(compare_bytes(path+"?v=0294", (Path("release-source") / path).read_bytes(), get(origin + path + "?v=0294"))))
+          PY
