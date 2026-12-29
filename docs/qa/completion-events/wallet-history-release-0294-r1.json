@@ -1,0 +1,46 @@
+{
+  "event_id": "wallet-history-release-0294-r1-20261229",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "WALLET-HISTORY-RELEASE-0294-R1",
+  "terminal_result": "DONE_SELF_QA",
+  "source_branch": "release-v0.2.94",
+  "source_head": "ade71be1efc4211d91a670ba19e13e6a771fdfce",
+  "handoff_ref": {
+    "branch": "release-v0.2.94",
+    "sha": "d36f8d410dec96e901966f2a36a607bf03a6c579",
+    "path": "docs/qa/WALLET-HISTORY-RELEASE-0294-R1-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a",
+      "candidate-wallet-history-rebase-r1": "4f34b373eaa82bf9db1e2d6ded42358f9350b687"
+    },
+    "tags": {
+      "v0.2.93": "b8bedbdccebd61bdb5ebede3a9b76be6d378755a",
+      "v0.2.92": "ed58c91aa4de3101423d5fb4ef3825284fd612b3"
+    }
+  },
+  "expected_runs": [
+    {
+      "run_id": 52528546631,
+      "workflow_name": "Wallet transfer PWA QA",
+      "branch": "release-v0.2.94",
+      "head_sha": "ade71be1efc4211d91a670ba19e13e6a771fdfce",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52528546779,
+      "workflow_name": "Pet care r12 QA",
+      "branch": "release-v0.2.94",
+      "head_sha": "ade71be1efc4211d91a670ba19e13e6a771fdfce",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52528546784,
+      "workflow_name": "Teen integration and existing baby / HQ regression QA",
+      "branch": "release-v0.2.94",
+      "head_sha": "ade71be1efc4211d91a670ba19e13e6a771fdfce",
+      "expected_conclusion": "success"
+    }
+  ]
+}
