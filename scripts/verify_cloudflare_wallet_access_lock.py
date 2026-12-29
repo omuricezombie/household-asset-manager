@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Cloudflare Access blocks unauthenticated GET requests to Dance 0293c1 Preview URLs.
+"""Verify Cloudflare Access blocks unauthenticated GET requests to Wallet 0294c1 fixture R2 Preview URLs.
 
 Does NOT follow redirects and does NOT store any tokens or cookies.
 Requires 301/302/303/307/308 with Location pointing to *.cloudflareaccess.com or explicit 401/403.
@@ -16,8 +16,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-HASH_ORIGIN = "https://3c199877.household-asset-manager.pages.dev"
-ALIAS_ORIGIN = "https://human-qa-wallet-0294c1.household-asset-manager.pages.dev"
+HASH_ORIGIN = "https://e6dcdd38.household-asset-manager.pages.dev"
+ALIAS_ORIGIN = "https://human-qa-wallet-0294c1-r2.household-asset-manager.pages.dev"
 
 KEY_PATHS = [
     "/",
