@@ -74,82 +74,30 @@
     </div>
     <pre id="statusOut">待機中（ボタンを押すと既存データの有無を確認します）</pre>
   </main>
-  <script>
-    const DB_NAME = 'householdAssetManagerDB_v2';
-    const DB_VERSION = 2;
-    const STORES = ['meta','settings','accounts','assetSnapshots','transactions','cardImports','paymentPlans','pointAccounts','pointSnapshots','categoryRules','monthStatus'];
-    document.getElementById('originOut').textContent = location.origin;
-
-    function openDb() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          for (const name of STORES) {
-            if (!db.objectStoreNames.contains(name)) {
-              const keyPath = (name === 'meta' || name === 'settings' || name === 'monthStatus') ? 'key' : (name === 'categoryRules' ? 'pattern' : 'id');
-              db.createObjectStore(name, { keyPath });
-            }
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function countAll(db) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORES, 'readonly');
-        let total = 0;
-        for (const s of STORES) {
-          const req = tx.objectStore(s).count();
-          req.onsuccess = () => { total += req.result; };
-        }
-        tx.oncomplete = () => resolve(total);
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    document.getElementById('btnSeedWallet').addEventListener('click', async () => {
-      const out = document.getElementById('statusOut');
-      try {
-        const db = await openDb();
-        const existingCount = await countAll(db);
-        if (existingCount > 0) {
-          out.textContent = 'REFUSED_EXISTING_DATA: 既存レコードが ' + existingCount + ' 件あるため上書きしません。';
-          db.close();
-          return;
-        }
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const month = y + '-' + m;
-        const d1 = month + '-01';
-        const d2 = month + '-02';
-        const tx = db.transaction(['accounts', 'assetSnapshots', 'settings'], 'readwrite');
-        tx.objectStore('accounts').put({ id: 'bank-a', name: '架空銀行A', category: 'bank', active: true, sortOrder: 1 });
-        tx.objectStore('accounts').put({ id: 'cash-wallet', name: '財布', category: 'cash', active: true, sortOrder: 2 });
-        tx.objectStore('assetSnapshots').put({ id: 'snap-bank', accountId: 'bank-a', date: d1, month, value: 30000, actual: true });
-        tx.objectStore('assetSnapshots').put({ id: 'snap-wallet', accountId: 'cash-wallet', date: d1, month, value: 5000, actual: true });
-        tx.objectStore('settings').put({
-          key: 'internalTransferV1',
-          value: {
-            version: 2,
-            revision: 1,
-            rows: [
-              { id: 'hist-atm-1', kind: 'plan', from: 'bank-a', fromLabel: '架空銀行A', to: 'cash-wallet', toLabel: '財布', amount: 2500, sent: d1, memo: 'qa-atm-1', events: [] },
-              { id: 'hist-atm-2', kind: 'plan', from: 'bank-a', fromLabel: '架空銀行A', to: 'cash-wallet', toLabel: '財布', amount: 1500, sent: d2, memo: 'qa-atm-2', events: [] }
-            ],
-            walletAnswers: {}
-          }
-        });
-        await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
-        db.close();
-        out.textContent = 'SEEDED_ANONYMOUS_WALLET_FIXTURE: hist-atm-1 (2,500円), hist-atm-2 (1,500円) を投入しました。「アプリを開く」へ進んでください。';
-      } catch (err) {
-        out.textContent = 'ERROR: ' + (err && err.message ? err.message : String(err));
-      }
-    });
-  </script>
+  <script src="./db.js?v=0294c1"></script>
+<script>
+const out=document.getElementById('statusOut'), btn=document.getElementById('btnSeedWallet');
+document.getElementById('originOut').textContent=location.origin;
+btn.addEventListener('click',async()=>{
+ btn.disabled=true;
+ let db;
+ try{
+  if(location.hostname!=='localhost' && !/^[a-z0-9-]+\.household-asset-manager\.pages\.dev$/.test(location.hostname)) throw Error('QA origin required');
+  const D=window.HAM.DB; db=await D.open();
+  const tx=db.transaction(D.STORES,'readwrite');
+  const done=new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('aborted'));tx.onerror=()=>reject(tx.error);});
+  const counts=await Promise.all(D.STORES.map(s=>new Promise((resolve,reject)=>{const r=tx.objectStore(s).count();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);})));
+  if(counts.some(Boolean)){await done;out.textContent='REFUSED_EXISTING_DATA';return;}
+  const month=D.currentMonth(), day=D.ymd(), at=D.now();
+  const accounts=tx.objectStore('accounts'), snaps=tx.objectStore('assetSnapshots');
+  for(const [id,name,category,value] of [['bank-a','架空銀行A','bank',30000],['cash-wallet','財布','cash',5000]]){
+   accounts.put({id,name,category,active:true,createdAt:at});
+   snaps.put({accountId:id,month,value,confirmed:true,confirmedAt:day+'T00:00:00Z',updatedAt:day+'T00:00:00Z'});
+  }
+  tx.objectStore('settings').put({key:'internalTransferV1',value:{version:2,revision:1,rows:[2500,1500].map((amount,i)=>({id:'hist-atm-'+(i+1),from:'bank-a',fromLabel:'架空銀行A',to:'cash-wallet',toLabel:'財布',amount,sent:day,memo:'qa-atm-'+(i+1),events:[{id:'scheduled-receipt-v1',type:'receipt',date:day,amount}]}))}});
+  await done;out.textContent='SEEDED_ANONYMOUS_WALLET_FIXTURE';
+ }catch(e){out.textContent='ERROR: '+e.message;}finally{db?.close();btn.disabled=false;}
+});
+</script>
 </body>
 </html>
