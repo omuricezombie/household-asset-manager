@@ -1,0 +1,28 @@
+name: Fruit R1 preview access verify
+on:
+  push:
+    branches: [qa/cloudflare-fruit-r1-delivery]
+    paths: ['.github/workflows/cloudflare-fruit-r1-delivery.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, urllib.parse
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args): return None
+          opener=urllib.request.build_opener(NoRedirect)
+          for path in ['/', '/index.html', '/index.html?v=fruit-r1']:
+              url='https://human-qa-fruit-r1.household-asset-manager.pages.dev'+path
+              try:
+                  with opener.open(url,timeout=20) as r: status,loc=r.status,r.headers.get('Location','')
+              except urllib.error.HTTPError as e: status,loc=e.code,e.headers.get('Location','')
+              host=urllib.parse.urlparse(loc).hostname or ''
+              print(path,status,host)
+              assert status in (401,403) or (status in (301,302,303,307,308) and host.endswith('.cloudflareaccess.com'))
+          print('PASS alias anonymous denial only; deployment and immutable URL not established')
+          PY
