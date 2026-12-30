@@ -1,0 +1,30 @@
+{
+  "event_id": "parent-resume-smoke-0001",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "PARENT-RESUME-R1",
+  "test_only": true,
+  "terminal_result": "DONE",
+  "source_branch": "candidate-pet-meal-animal-r2",
+  "source_head": "2a16ad1713cbfa388c774b8cf459f21bf1cf8b10",
+  "handoff_ref": {
+    "branch": "candidate-pet-meal-animal-r2",
+    "sha": "5622737593fbf65ef318be77081e18ff284c2c84",
+    "path": "docs/qa/PARENT-RESUME-R1-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "a72284ed4f357b1514f773449c99c68805b14a8c",
+      "candidate-pet-meal-animal-r2": "5622737593fbf65ef318be77081e18ff284c2c84"
+    },
+    "tags": {}
+  },
+  "expected_runs": [
+    {
+      "run_id": 52675086587,
+      "workflow_name": "Meal comparison R2 browser QA",
+      "branch": "qa/pet-meal-compare-r2",
+      "head_sha": "2a104ac9b679eb5504d94fcbfe830a16df4b4a39",
+      "expected_conclusion": "success"
+    }
+  ]
+}
