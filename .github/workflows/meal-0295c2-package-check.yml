@@ -1,0 +1,35 @@
+name: Meal candidate package integrity
+on:
+  push:
+    branches: [qa/meal-0295c2-package-check]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify fixed package blobs
+        run: |
+          git fetch origin 1887962719d637c9a5153405416bfe6f5623f27d
+          python - <<'PY'
+          import subprocess, re, json
+          source='fa02f5189d3bc8f9bbd6eec69a5dfd8375a630e7'
+          pkg='1887962719d637c9a5153405416bfe6f5623f27d'
+          def git(*args): return subprocess.check_output(['git',*args]).decode().strip()
+          def tree(ref): return dict((p.split('\t',1)[1],p.split('\t',1)[0].split()[2]) for p in git('ls-tree','-r',ref).splitlines())
+          src=tree(source)
+          out=tree(pkg+':qa-publish')
+          sw=git('show',source+':service-worker.js')
+          files=set(re.findall(r"""['"]\./([^'"?]+)(?:\?[^'"]*)?['"]""",sw.split('const FILES=')[1].split('];')[0]))
+          files.discard('')
+          files.add('index.html')
+          files.add('service-worker.js')
+          missing=sorted(files-set(out))
+          mismatch=sorted(p for p in out if src.get(p)!=out[p])
+          print(json.dumps(dict(source_tree=git('rev-parse',source+'^{tree}'),publish_tree=git('rev-parse',pkg+':qa-publish'),count=len(out),missing=missing,mismatch=mismatch)))
+          assert not missing and not mismatch
+          PY
