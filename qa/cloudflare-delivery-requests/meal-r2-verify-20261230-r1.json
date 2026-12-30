@@ -1,0 +1,7 @@
+{
+  "request_id": "meal-r2-verify-20261230-r1",
+  "source_sha": "2a104ac9b679eb5504d94fcbfe830a16df4b4a39",
+  "source_path": "qa/pet-meal-compare-r2.html",
+  "delivery_sha": "23f4ffedd9a8c934871c9821b025d91c941ff7e1",
+  "delivery_branch": "human-qa-meal-r2"
+}
