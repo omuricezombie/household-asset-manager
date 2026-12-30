@@ -1,0 +1,18 @@
+name: Fruit R1 deployment check read
+on:
+  push:
+    branches: [qa/cloudflare-fruit-r1-delivery]
+    paths: ['.github/workflows/cloudflare-fruit-r1-check-read.yml']
+permissions:
+  checks: read
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read fixed commit check runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/omuricezombie/household-asset-manager/commits/0041101d2eccddfea2b9c64bb9a0f9908f08c863/check-runs --jq '.check_runs[] | {id,name,status,conclusion,head_sha,details_url,app:.app.slug,summary:.output.summary}'
