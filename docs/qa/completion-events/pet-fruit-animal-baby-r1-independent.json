@@ -1,0 +1,36 @@
+{
+  "event_id": "pet-fruit-animal-baby-r1-independent-20261230",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "PET-FRUIT-ANIMAL-BABY-R1-INDEPENDENT",
+  "terminal_result": "QA_READY",
+  "source_branch": "qa/pet-fruit-animal-baby-r1",
+  "source_head": "3a813ae90ff167bc859c77b3e54c6934780c2810",
+  "handoff_ref": {
+    "branch": "qa/pet-fruit-animal-baby-r1-independent",
+    "sha": "d426c57ae1f3a19af72cce82f4b9dcab97cdf869",
+    "path": "docs/qa/PET-FRUIT-ANIMAL-BABY-R1-INDEPENDENT-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "a72284ed4f357b1514f773449c99c68805b14a8c",
+      "qa/pet-fruit-animal-baby-r1": "3a813ae90ff167bc859c77b3e54c6934780c2810"
+    },
+    "tags": {}
+  },
+  "expected_runs": [
+    {
+      "run_id": 52649886949,
+      "workflow_name": "Fruit R1 browser QA",
+      "branch": "qa/pet-fruit-animal-baby-r1",
+      "head_sha": "af91afc916b32640152b7af16f7501c6870a4e0e",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52651354064,
+      "workflow_name": "Fruit R1 extra QA",
+      "branch": "qa/pet-fruit-animal-baby-r1",
+      "head_sha": "3a813ae90ff167bc859c77b3e54c6934780c2810",
+      "expected_conclusion": "success"
+    }
+  ]
+}
