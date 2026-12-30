@@ -1,0 +1,74 @@
+name: Cloudflare delivery check R1
+on:
+  push:
+    branches: [qa/cloudflare-delivery-check-r1]
+    paths: ['qa/cloudflare-delivery-requests/*.json']
+permissions:
+  contents: read
+  checks: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify fixed source, deployment, anonymous access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, urllib.parse, urllib.request, urllib.error, base64
+          repo='omuricezombie/household-asset-manager'
+          domain='household-asset-manager.pages.dev'
+          def die(msg): raise SystemExit(msg)
+          def api(path, *args):
+              return json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/'+path,*args],text=True))
+          def sha(s): return isinstance(s,str) and re.fullmatch(r'[0-9a-f]{40}',s)
+          before,after=os.environ['BEFORE'],os.environ['AFTER']
+          if not sha(before) or not sha(after) or before=='0'*40: die('INVALID_PUSH')
+          files=api('compare/'+before+'...'+after).get('files',[])
+          if len(files)!=1 or files[0].get('status')!='added': die('REQUEST_ONLY_PUSH_REQUIRED')
+          path=files[0]['filename']
+          match=re.fullmatch(r'qa/cloudflare-delivery-requests/([a-z0-9-]{1,80})\.json',path)
+          if not match: die('INVALID_REQUEST_PATH')
+          def getfile(path,ref):
+              return api('contents/'+urllib.parse.quote(path,safe='/')+'?ref='+ref,'-H','Accept: application/vnd.github.object+json')
+          q=json.loads(base64.b64decode(getfile(path,after)['content']))
+          if set(q)!=set(('request_id','source_sha','source_path','delivery_sha','delivery_branch')): die('INVALID_FIELDS')
+          if q['request_id']!=match[1] or not sha(q['source_sha']) or not sha(q['delivery_sha']): die('INVALID_ID_SHA')
+          branch=q['delivery_branch']
+          if not isinstance(branch,str) or not re.fullmatch(r'human-qa-[a-z0-9-]{1,45}',branch): die('INVALID_BRANCH')
+          source=q['source_path']
+          if not isinstance(source,str) or not re.fullmatch(r'qa/[a-zA-Z0-9_-]{1,100}\.html',source): die('INVALID_SOURCE_PATH')
+          original=getfile(source,q['source_sha'])
+          delivery=getfile('qa-publish/index.html',q['delivery_sha'])
+          if original['type']!='file' or delivery['type']!='file' or original['sha']!=delivery['sha'] or original['size']!=delivery['size']: die('BLOB_MISMATCH')
+          if api('git/ref/heads/'+branch)['object']['sha']!=q['delivery_sha']: die('DELIVERY_HEAD_MISMATCH')
+          checks=api('commits/'+q['delivery_sha']+'/check-runs?per_page=100')
+          if checks['total_count']>100: die('CHECK_PAGINATION_REQUIRED')
+          c=[x for x in checks['check_runs'] if x.get('app',{}).get('slug')=='cloudflare-workers-and-pages' and x.get('name')=='Cloudflare Pages' and x.get('head_sha')==q['delivery_sha']]
+          if not c: die('WAIT_CHECK_NOT_FOUND; DO NOT REDEPLOY')
+          c=max(c,key=lambda x:x['id'])
+          if c['status']!='completed' or c['conclusion']!='success': die('CHECK_NOT_SUCCESS; DO NOT REDEPLOY')
+          summary=c.get('output',{}).get('summary') or ''
+          fixed=set(re.findall(r'https://([a-f0-9]{8})\.'+re.escape(domain)+r'(?![\w.-])',summary))
+          alias='https://'+branch+'.'+domain
+          if len(fixed)!=1 or alias not in summary: die('PREVIEW_IDENTITY_UNCONFIRMED')
+          fixed_url='https://'+next(iter(fixed))+'.'+domain
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args): return None
+          opener=urllib.request.build_opener(NoRedirect)
+          results=[]
+          for origin in (fixed_url,alias):
+              for part in ('/','/index.html','/index.html?qa=access-check-r1'):
+                  try:
+                      with opener.open(origin+part,timeout=15) as r: status=r.status; host=''
+                  except urllib.error.HTTPError as e:
+                      status=e.code; host=urllib.parse.urlparse(e.headers.get('Location','')).hostname or ''
+                  except Exception as e: die('ACCESS_UNCONFIRMED '+type(e).__name__)
+                  passed=status in (401,403) or (status in (301,302,303,307,308) and host.endswith('.cloudflareaccess.com'))
+                  results.append({'origin':origin,'path':part,'status':status,'pass':passed})
+          print('DELIVERY_RECEIPT '+json.dumps(dict(request_id=q['request_id'],source_sha=q['source_sha'],delivery_sha=q['delivery_sha'],delivery_branch=branch,blob_sha=original['sha'],bytes=original['size'],check_id=c['id'],fixed_url=fixed_url,alias=alias,access=results,policy_receipt_required=True,authenticated_body_verified=False,status='PASS' if all(x['pass'] for x in results) else 'FAIL'),separators=(',',':')))
+          if not all(x['pass'] for x in results): die('ANONYMOUS_ACCESS_GATE_FAILED')
+          PY
