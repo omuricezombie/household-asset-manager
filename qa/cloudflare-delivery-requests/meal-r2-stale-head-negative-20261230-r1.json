@@ -1,0 +1,7 @@
+{
+  "request_id": "meal-r2-stale-head-negative-20261230-r1",
+  "source_sha": "2a104ac9b679eb5504d94fcbfe830a16df4b4a39",
+  "source_path": "qa/pet-meal-compare-r2.html",
+  "delivery_sha": "57a576be601dd40aeb174852435a7fb910772b29",
+  "delivery_branch": "human-qa-meal-r2"
+}
