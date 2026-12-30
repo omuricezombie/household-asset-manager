@@ -1,0 +1,21 @@
+name: Meal R2 deployment check read
+on:
+  push:
+    branches: [qa/pet-meal-compare-r2-visual]
+    paths: ['.github/workflows/cloudflare-meal-r2-check-read.yml']
+permissions:
+  checks: read
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read fixed commit check runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for sha in 57a576be601dd40aeb174852435a7fb910772b29 23f4ffedd9a8c934871c9821b025d91c941ff7e1; do
+            echo "TARGET $sha"
+            gh api "repos/omuricezombie/household-asset-manager/commits/$sha/check-runs" --jq '{total_count,checks:[.check_runs[] | {id,name,status,conclusion,head_sha,details_url,app:.app.slug,summary:.output.summary}]}'
+          done
