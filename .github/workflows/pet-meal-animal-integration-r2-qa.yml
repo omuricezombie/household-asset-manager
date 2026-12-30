@@ -1,0 +1,27 @@
+name: Pet meal animal integration R2 QA
+on:
+  push:
+    branches: [qa/pet-meal-animal-integration-r2]
+permissions:
+  contents: read
+jobs:
+  meal-integration-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Syntax and model/sleep regressions
+        run: |
+          node --check db.js pet-illustration.js pet-game.js service-worker.js
+          node tests/pet_care_model_qa.cjs
+          node tests/sleep_controller_qa.cjs
+          node tests/sleep_integration_qa.cjs
+      - name: Meal animal integration Playwright + real IDB + SW QA
+        run: python tests/pet_meal_animal_integration_qa.py
