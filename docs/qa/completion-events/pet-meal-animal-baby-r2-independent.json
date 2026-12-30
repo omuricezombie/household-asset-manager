@@ -1,0 +1,36 @@
+{
+  "event_id": "pet-meal-animal-baby-r2-independent-20261230",
+  "repo": "omuricezombie/household-asset-manager",
+  "task_id": "PET-MEAL-ANIMAL-BABY-R2-INDEPENDENT",
+  "terminal_result": "QA_READY",
+  "source_branch": "qa/pet-meal-compare-r2",
+  "source_head": "2a104ac9b679eb5504d94fcbfe830a16df4b4a39",
+  "handoff_ref": {
+    "branch": "qa/pet-meal-animal-baby-r2-independent",
+    "sha": "53fd69daf60ae802fc2612b89471593500e19648",
+    "path": "docs/qa/PET-MEAL-ANIMAL-BABY-R2-INDEPENDENT-HANDOFF.md"
+  },
+  "invariants": {
+    "branches": {
+      "main": "a72284ed4f357b1514f773449c99c68805b14a8c",
+      "qa/pet-meal-compare-r2": "2a104ac9b679eb5504d94fcbfe830a16df4b4a39"
+    },
+    "tags": {}
+  },
+  "expected_runs": [
+    {
+      "run_id": 52675086587,
+      "workflow_name": "Meal comparison R2 browser QA",
+      "branch": "qa/pet-meal-compare-r2",
+      "head_sha": "2a104ac9b679eb5504d94fcbfe830a16df4b4a39",
+      "expected_conclusion": "success"
+    },
+    {
+      "run_id": 52691289691,
+      "workflow_name": "Meal R2 visual sampling",
+      "branch": "qa/pet-meal-compare-r2-visual",
+      "head_sha": "90b2b1d31ff8dd5d93718ef99bd29d2138814a2c",
+      "expected_conclusion": "success"
+    }
+  ]
+}
