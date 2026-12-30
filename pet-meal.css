@@ -1,0 +1,128 @@
+/* PET-MEAL-ANIMAL-INTEGRATION-R2: animal:baby meal/snack/fruit presentation.
+   - Reuses exact R2 SVG props, 700ms preview, 3-bite meal (bone retained),
+     2-bite snack (flower/hop/face from pet-snack.css), 3-bite fruit.
+   - Other species/stages and feast remain unchanged. */
+.pet-character .pet-care-meal {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  left: calc(var(--food-x, 69px) - 4px);
+  top: calc(var(--food-y, 88px) - 4px);
+  width: 30px;
+  height: 30px;
+  z-index: 3;
+}
+.pet-character .pet-care-meal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Hide legacy meal/chew/snack props while R2 meal phase is active */
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase] .pet-unified.pet-art-baby.pet-art-front :is(.pet-care-food, .pet-care-chew, .pet-care-snack) {
+  display: none !important;
+  animation: none !important;
+}
+
+/* Show R2 SVG prop during offer and bite phases */
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"]:is([data-meal-phase="offer"],[data-meal-phase^="bite-"]) .pet-unified.pet-art-baby.pet-art-front .pet-care-meal {
+  display: block;
+  opacity: 1;
+}
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="offer"] .pet-unified.pet-art-baby.pet-art-front .pet-care-meal svg {
+  animation: meal295-preview 0.7s ease-in-out both;
+}
+@keyframes meal295-preview {
+  0%, 60% { transform: translateY(22px); }
+  100%    { transform: translateY(0); }
+}
+
+/* Character food-sprite frames during offer (frame 0) and bite phases (chew) */
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="offer"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+  background-image: var(--hq-food);
+  background-size: 300% 100%;
+  background-position: 0% 0%;
+  animation: none !important;
+}
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase^="bite-"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+  background-image: var(--hq-food);
+  background-size: 300% 100%;
+  background-position: 0% 0%;
+  animation: meal295-chew 1.2s steps(1, end) both !important;
+}
+@keyframes meal295-chew {
+  0%, 40%, 80% { background-position-x: 50%; }
+  20%, 60%     { background-position-x: 100%; }
+}
+
+/* Happy phase */
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="happy"] .pet-unified.pet-art-baby.pet-art-front .pet-care-meal {
+  display: none;
+  animation: none;
+}
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="happy"]:not([data-action="snack"]) .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+  background-image: var(--hq-face);
+  background-size: var(--hq-face-cols) 100%;
+  background-position: 50% 0%;
+  animation: none !important;
+}
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="happy"]:not([data-action="snack"]) .pet-art-emote {
+  display: block;
+  color: #c58332;
+}
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="happy"]:not([data-action="snack"]) .pet-art-emote::before {
+  content: '✦';
+}
+
+/* Snack happy phase reuses snack290-happy-face, snack290-happy-hop, snack290-emote-pop from pet-snack.css */
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-meal-phase="happy"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+  background-image: var(--hq-face);
+  background-size: var(--hq-face-cols) 100%;
+  background-position: 50% 0%;
+  animation: snack290-happy-face 1.05s steps(1, end) both !important;
+}
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-meal-phase="happy"] .pet-illustration {
+  animation: snack290-happy-hop 0.95s ease-in-out both !important;
+}
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-meal-phase="happy"] .pet-art-emote {
+  display: block;
+  color: #e26d97;
+  animation: snack290-emote-pop 0.95s ease-out both;
+}
+.pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-meal-phase="happy"] .pet-art-emote::before {
+  content: '✿';
+}
+
+/* Sleep, hungry, album, and preview overrides */
+.pet-stage .pet-character[data-growth="baby"]:is([data-sleep-state],[data-care-face="hungry"]) .pet-care-meal,
+#petAlbum .pet-care-meal,
+.pet-growth-preview .pet-care-meal,
+#petStarterGallery .pet-care-meal {
+  display: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase] .pet-care-meal svg,
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase] .pet-illustration,
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child,
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="happy"] .pet-art-emote {
+    animation: none !important;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="offer"] .pet-unified.pet-art-baby.pet-art-front .pet-care-meal svg {
+    transform: translateY(12px);
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase^="bite-"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+    background-position-x: 50% !important;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-meal-phase="happy"] .pet-illustration {
+    transform: none !important;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-meal-phase="happy"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+    background-position-x: 50% !important;
+  }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase="happy"] .pet-art-emote {
+    opacity: 1 !important;
+  }
+}
