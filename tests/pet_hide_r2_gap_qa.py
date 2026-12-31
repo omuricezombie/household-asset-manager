@@ -29,6 +29,7 @@ class SwitchableHTTPServer(http.server.ThreadingHTTPServer):
 
     def __init__(self, server_address, handler_cls, initial_root: Path):
         self.doc_root = str(initial_root)
+        self.req_log = []
         super().__init__(server_address, handler_cls)
 
 
@@ -37,6 +38,11 @@ class SwitchableHandler(http.server.SimpleHTTPRequestHandler):
         super().__init__(
             request, client_address, server, directory=server.doc_root, **kwargs
         )
+
+    def do_GET(self):
+        if self.path.split('?')[0] in ('/', '/index.html', '/service-worker.js'):
+            self.server.req_log.append((Path(self.directory).name, self.path))
+        super().do_GET()
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
@@ -438,6 +444,21 @@ def test_same_origin_roundtrip_compat(
     print("HIDE_R2_GAP_PASS same_origin_roundtrip_compat", flush=True)
 
 
+def sw_snapshot(page, server, label):
+    print("SW_DIAG snapshot", label, page.evaluate("""async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const worker = w => w ? {url:w.scriptURL,state:w.state} : null;
+        const entries = [];
+        for(const name of await caches.keys()){
+            const c = await caches.open(name);
+            const urls = (await c.keys()).map(r=>r.url);
+            entries.push({name,count:urls.length,first:urls.slice(0,5),hide:urls.some(u=>u.includes('pet-hide.css?v=0296c1')),game:urls.some(u=>u.includes('pet-game.js?v=0296c1'))});
+        }
+        return {entries,controller:worker(navigator.serviceWorker.controller),active:worker(reg?.active),waiting:worker(reg?.waiting),installing:worker(reg?.installing),scopes:(await navigator.serviceWorker.getRegistrations()).map(r=>r.scope),css:!!document.querySelector('link[href*="pet-hide.css?v=0296c1"]')};
+    }"""), flush=True)
+    print("SW_DIAG server history", label, list(server.req_log), flush=True)
+
+
 def test_sw_upgrade_and_offline_reload(
     browser, server: SwitchableHTTPServer, port: int, base_dir: Path
 ):
@@ -490,6 +511,7 @@ def test_sw_upgrade_and_offline_reload(
             timeout=30000,
         )
         print("SW_DIAG candidate cache ready", flush=True)
+        sw_snapshot(page, server, "before-close")
         # skipWaiting の有無に依存せず新 SW を確実に activate させるため既存タブを閉じる
         page.close()
 
@@ -513,6 +535,7 @@ def test_sw_upgrade_and_offline_reload(
         assert page.evaluate(
             has_candidate_css_js
         ), "Candidate index.html was not served after SW upgrade"
+        sw_snapshot(page, server, "new-tab")
         cache_keys = page.evaluate("async () => await caches.keys()")
         assert (
             EXPECTED_CACHE in cache_keys and not any(k.startswith('household-asset-manager-') and k != EXPECTED_CACHE for k in cache_keys)

@@ -18,6 +18,7 @@ jobs:
       - run: node --check pet-game.js
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
+      - run: git grep -n 'caches\.open' -- '*.js' '*.html' || test $? -eq 1
       - run: python tests/pet_hide_r2_gap_qa.py
         env:
           HAM_SW_ONLY: '1'
