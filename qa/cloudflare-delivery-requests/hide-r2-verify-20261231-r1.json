@@ -1,0 +1,7 @@
+{
+  "request_id": "hide-r2-verify-20261231-r1",
+  "source_sha": "0f9d88d9616c7695cc9d58a70996991252bdd687",
+  "source_path": "qa/pet-hide-r2-single.html",
+  "delivery_sha": "ace7e462d8c40e551889b9229b5329cb53e22de1",
+  "delivery_branch": "human-qa-hide-r2"
+}
