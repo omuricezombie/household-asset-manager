@@ -1,0 +1,41 @@
+name: Hide R2 short phase observation
+on:
+  push:
+    branches: [qa/pet-hide-animal-baby-r2]
+    paths: ['.github/workflows/pet-hide-r2-short-observe.yml']
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          from playwright.sync_api import sync_playwright
+          f=Path('qa/pet-hide-r2-single.html')
+          assert hashlib.sha256(f.read_bytes()).hexdigest()=='96a0e4712042bc07d06396ef253d21fa9cac2c500c9def08c32a0c98425f34ff'
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              for motion in ['reduce','no-preference']:
+                  page=b.new_page(reduced_motion=motion,viewport={'width':320,'height':844},offline=True)
+                  page.goto(f.resolve().as_uri())
+                  page.check('#fast')
+                  result=page.evaluate("""async () => {
+                    const s=document.querySelector('#stage'), a=[];
+                    const observer=new MutationObserver(rs=>{for(const r of rs)a.push(r.oldValue)});
+                    observer.observe(s,{attributes:true,attributeFilter:['data-phase'],attributeOldValue:true});
+                    document.querySelector('#play').click();
+                    await new Promise(r=>setTimeout(r,1100));
+                    observer.disconnect();
+                    return {phases:a,final:s.dataset.phase,timers:timers.length};
+                  }""")
+                  assert result['phases']==['idle','idle','hide','peek','exit','happy'],result
+                  assert result['final']=='idle' and result['timers']==0,result
+                  print('SHORT_OBSERVE_PASS',motion,result)
+                  page.close()
+              b.close()
+          PY
