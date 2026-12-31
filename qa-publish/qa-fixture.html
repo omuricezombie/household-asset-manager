@@ -1,18 +1,20 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>食事R2 QA初期化</title><body style="font:18px system-ui;padding:20px"><h1>食事R2 匿名QA</h1><p>v0.2.95-candidate.2 専用。既存データがある場合は投入しません。</p><button id="seed">匿名データを準備</button><p id="status"></p><a href="./index.html">アプリを開く</a><script src="./db.js"></script><script>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>かくれんぼR2 QA初期化</title><body style="font:18px system-ui;padding:20px"><h1>かくれんぼR2 匿名QA</h1><p>v0.2.96-candidate.1 専用。既存データがある場合は投入しません。</p><button id="seed">匿名データを準備</button><p id="status"></p><a href="./index.html">アプリを開く</a><script src="./db.js"></script><script>
 const out=document.querySelector('#status');
 document.querySelector('#seed').onclick=async function(){
 this.disabled=true;
 try{
-if(!/^[a-f0-9]{8}\.household-asset-manager\.pages\.dev$/.test(location.hostname)&&location.hostname!=='human-qa-meal-0295c2-fixture.household-asset-manager.pages.dev'&&location.hostname!=='127.0.0.1')throw Error('QA専用origin以外では実行不可');
-const DB=window.HAM.DB;if(DB.APP_VERSION!=='0.2.95-candidate.2')throw Error('版不一致');
+if(!/^[a-f0-9]{8}\.household-asset-manager\.pages\.dev$/.test(location.hostname)&&location.hostname!=='human-qa-hide-0296c1-fixture.household-asset-manager.pages.dev'&&location.hostname!=='127.0.0.1')throw Error('QA専用origin以外では実行不可');
+const DB=window.HAM.DB;if(DB.APP_VERSION!=='0.2.95'||!(await (await fetch('./index.html',{cache:'no-store'})).text()).includes('pet-hide.css?v=0296c1'))throw Error('版不一致');
 await DB.open();
 for(const s of DB.STORES)if((await DB.getAll(s)).length)throw Error('既存データあり：上書き拒否');
 await DB.seed();
-const today=DB.ymd(),month=DB.currentMonth(),petId='qa-ml-animal-baby';
+const today=DB.ymd(),month=DB.currentMonth(),petId='qa-hide-animal-baby';
 const cats=['食費','日用品','衣料費','交通費','通信・光熱費','サブスク','美容費','娯楽費','趣味費','漫画・本'];
-for(let i=0;i<40;i++)await DB.put('transactions',{id:'qa-ml-tx-'+i,kind:'expense',date:today,month,amount:1000,category:cats[i%cats.length],memo:'qa-anon',accountId:'qa-acc',createdAt:DB.now(),updatedAt:DB.now()});
-await DB.put('settings',{key:'petGameStateV1',value:{version:2,enabled:true,activePet:{id:petId,type:'animal',name:'テスト相棒',startedMonth:month,bornAt:DB.now(),affection:10,traits:{pet:0,food:0,play:0,calm:0},daily:{date:today,used:0,traitsUsed:0},lastAction:null},collection:[],awards:{[month]:{petId,points:1500,items:[{category:'食費',points:30},{category:'趣味費',points:30}]}},categories:cats,startedMonth:month}});
+for(let i=0;i<40;i++)await DB.put('transactions',{id:'qa-hide-tx-'+i,kind:'expense',date:today,month,amount:1000,category:cats[i%cats.length],memo:'qa-anon',accountId:'qa-acc',createdAt:DB.now(),updatedAt:DB.now()});
+await DB.put('settings',{key:'petGameStateV1',value:{version:2,enabled:true,activePet:{id:petId,type:'animal',name:'テスト相棒',startedMonth:month,bornAt:DB.now(),affection:40,traits:{pet:0,food:0,play:0,calm:0},daily:{date:today,used:0,traitsUsed:0},lastAction:null},collection:[],awards:{[month]:{petId,points:1500,items:[{category:'食費',points:30},{category:'趣味費',points:30}]}},categories:cats,startedMonth:month}});
 await DB.put('settings',{key:'petGrowthStageV1:'+petId,value:{version:1,stage:'baby',deferred:true,teenAt:null,adultAt:null}});
+await DB.put('settings',{key:'petBondJournalV1:'+petId,value:{version:1,days:30,firstDay:'2026-08-01',lastDay:today,milestones:{'7':'2026-08-07','30':'2026-08-30'}}});
+await DB.put('settings',{key:'petBond30V1:'+petId,value:{version:1,equipped:true}});
 out.textContent='準備完了。アプリを開き、相棒を選択してください。';
 }catch(e){out.textContent=e.message;this.disabled=false;}
 };
