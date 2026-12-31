@@ -448,13 +448,14 @@ def test_sw_upgrade_and_offline_reload(
     )
 
     try:
+        print("SW_DIAG base boot", flush=True)
         # Step 1: 旧版 (v0.2.95) で SW を有効化・制御開始させる
         server.doc_root = str(base_dir)
         page = context.new_page()
         page_errors, req_failures, http_errors = attach_error_collectors(page, origin)
 
         boot_and_open_pet(page, port)
-        page.evaluate("async () => { await navigator.serviceWorker.ready; }")
+        page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration())?.active", timeout=90000)
         if not page.evaluate("() => !!navigator.serviceWorker.controller"):
             page.reload(wait_until="domcontentloaded")
             page.wait_for_function(
@@ -465,12 +466,13 @@ def test_sw_upgrade_and_offline_reload(
             )
         page.evaluate(seed_pet_js("animal", affection=40))
 
+        print("SW_DIAG base active; updating", flush=True)
         # Step 2: 候補版へ切替 → SW 更新 → インストール完了（350件キャッシュ完了）を待機
         server.doc_root = str(REPO_ROOT)
         page.evaluate(
             """async () => {
                 const reg = await navigator.serviceWorker.getRegistration();
-                if (reg) await reg.update();
+                if (reg) await Promise.race([reg.update(), new Promise((_,reject)=>setTimeout(()=>reject(new Error("SW update timeout")),60000))]);
             }"""
         )
         page.wait_for_function(
@@ -486,6 +488,7 @@ def test_sw_upgrade_and_offline_reload(
             arg=EXPECTED_CACHE,
             timeout=30000,
         )
+        print("SW_DIAG candidate cache ready", flush=True)
         # skipWaiting の有無に依存せず新 SW を確実に activate させるため既存タブを閉じる
         page.close()
 
@@ -495,7 +498,7 @@ def test_sw_upgrade_and_offline_reload(
             page, origin
         )
         boot_and_open_pet(page, port)
-        page.evaluate("async () => { await navigator.serviceWorker.ready; }")
+        page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration())?.active", timeout=90000)
         page.wait_for_function(
             "() => !!navigator.serviceWorker.controller", timeout=15000
         )
@@ -514,6 +517,7 @@ def test_sw_upgrade_and_offline_reload(
         ), f"Expected cache {EXPECTED_CACHE}, got {cache_keys}"
 
         # Step 3: オフライン切替 → リロード → 404/失敗ゼロで起動＆かくれんぼR2完走を確認
+        print("SW_DIAG candidate controlled; offline reload", flush=True)
         context.set_offline(True)
         page.reload(wait_until="domcontentloaded")
         page.wait_for_function(
@@ -554,10 +558,14 @@ def run_gap_qa():
             with sync_playwright() as p:
                 browser = p.chromium.launch()
                 try:
-                    test_rapid_click_and_caps(browser, port)
-                    test_stale_timer_no_overwrite(browser, port)
-                    test_app_locked_and_home_isolation(browser, port)
-                    test_same_origin_roundtrip_compat(browser, server, port, base_dir)
+                    if os.environ.get('HAM_SW_ONLY') != '1':
+                        test_rapid_click_and_caps(browser, port)
+                    if os.environ.get('HAM_SW_ONLY') != '1':
+                        test_stale_timer_no_overwrite(browser, port)
+                    if os.environ.get('HAM_SW_ONLY') != '1':
+                        test_app_locked_and_home_isolation(browser, port)
+                    if os.environ.get('HAM_SW_ONLY') != '1':
+                        test_same_origin_roundtrip_compat(browser, server, port, base_dir)
                     test_sw_upgrade_and_offline_reload(browser, server, port, base_dir)
                 finally:
                     browser.close()
