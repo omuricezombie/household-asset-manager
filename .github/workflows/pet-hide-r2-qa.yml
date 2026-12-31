@@ -1,0 +1,66 @@
+name: Pet hide R2 QA
+on:
+  push:
+    branches: [qa/pet-hide-animal-baby-r2]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Browser QA
+        run: |
+          python -m http.server 8765 > /tmp/hide-server.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import hashlib
+          Path('hide-evidence').mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':390,'height':844})
+              errors=[]
+              page.on('pageerror',lambda e: errors.append(str(e)))
+              page.goto('http://localhost:8765/qa/pet-hide-r2.html')
+              for name in ['animal-base','animal-face']:
+                  assert page.evaluate("(name)=>fetch('../assets/hq-baby/'+name+'.webp').then(r=>r.ok)",name)
+              for direction in ['0','1','2','3']:
+                  page.select_option('#dir',direction)
+                  page.click('#play')
+                  assert page.locator('#stage').get_attribute('data-phase')=='hide'
+                  page.wait_for_timeout(750)
+                  page.screenshot(path=f'hide-evidence/hide-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=peek]')
+                  page.wait_for_timeout(500)
+                  page.screenshot(path=f'hide-evidence/peek-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=happy]')
+                  page.screenshot(path=f'hide-evidence/happy-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=idle]')
+              page.click('#play')
+              page.click('#play')
+              page.click('#stop')
+              page.wait_for_timeout(3700)
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.click('#play')
+              page.select_option('#dir','2')
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.click('#play')
+              page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.emulate_media(reduced_motion='reduce')
+              page.click('#play')
+              assert page.locator('#pet').evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
+              assert not errors,errors
+              browser.close()
+          print('HIDE_R2_BROWSER_PASS',hashlib.sha256(Path('qa/pet-hide-r2.html').read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hide-r2-evidence
+          path: hide-evidence/
