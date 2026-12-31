@@ -521,11 +521,26 @@ def test_sw_upgrade_and_offline_reload(
         # Step 3: オフライン切替 → リロード → 404/失敗ゼロで起動＆かくれんぼR2完走を確認
         print("SW_DIAG candidate controlled; offline reload", flush=True)
         context.set_offline(True)
-        page.reload(wait_until="domcontentloaded")
-        page.wait_for_function(
-            "() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')",
-            timeout=15000,
-        )
+        try:
+            response = page.reload(wait_until="domcontentloaded")
+            print("SW_DIAG offline navigation", response.status if response else None, flush=True)
+            page.wait_for_function(
+                "() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')",
+                timeout=15000,
+            )
+        except Exception:
+            print("SW_DIAG page errors", page_errors2, flush=True)
+            print("SW_DIAG request failures", req_failures2, flush=True)
+            print("SW_DIAG HTTP errors", http_errors2, flush=True)
+            print("SW_DIAG page state", page.evaluate("""async () => ({
+                url: location.href, title: document.title, bodyClass: document.body?.className,
+                db: !!window.HAM?.DB, pet: !!window.HAM?.PetGame,
+                controller: navigator.serviceWorker.controller?.scriptURL,
+                caches: await caches.keys(),
+                scripts: Array.from(document.scripts).map(s=>s.src).filter(Boolean),
+                resources: performance.getEntriesByType('resource').map(r=>({name:r.name,status:r.responseStatus}))
+            })"""), flush=True)
+            raise
         go_pet_room(page)
 
         page.click('[data-pet-action="hide"]')
