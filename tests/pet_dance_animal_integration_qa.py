@@ -277,7 +277,7 @@ def run_qa():
             page.click('[data-pet-action="snack"]')
             page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.action === 'snack'")
             assert page.get_attribute("#petAvatar .pet-character", "data-dance-phase") is None
-            assert page.get_attribute("#petAvatar .pet-character", "data-snack-phase") == "chew"
+            assert page.get_attribute("#petAvatar .pet-character", "data-meal-phase") == "offer"
             page.wait_for_function("() => (document.querySelector('#petAvatar .pet-character')?.dataset.action || '') === ''", timeout=3500)
 
             # Storybook regression check
