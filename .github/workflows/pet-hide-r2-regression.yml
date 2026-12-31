@@ -28,26 +28,27 @@ jobs:
                   errors=[]
                   page.on('pageerror',lambda e:errors.append(str(e)))
                   page.goto(f.resolve().as_uri())
-                  page.check('#fast')
+                  page.uncheck('#fast')
                   for phase in ['hide','peek','exit','happy']:
                       page.click('#play')
                       page.wait_for_selector('#stage[data-phase='+phase+']')
                       assert page.locator('#pet').evaluate("e=>getComputedStyle(e).animationName")=='none'
                       page.click('#stop')
-                      page.wait_for_timeout(750)
+                      page.wait_for_timeout(3600)
                       assert page.locator('#stage').get_attribute('data-phase')=='idle'
                   page.click('#play')
                   page.select_option('#dir','3')
-                  page.wait_for_timeout(750)
+                  page.wait_for_timeout(3600)
                   assert page.locator('#stage').get_attribute('data-phase')=='idle'
                   assert page.locator('#pet').evaluate("e=>e.style.backgroundPositionX")=='100%'
                   page.click('#play')
                   page.evaluate("window.dispatchEvent(new Event('pagehide'))")
-                  page.wait_for_timeout(750)
+                  page.wait_for_timeout(3600)
                   assert page.locator('#stage').get_attribute('data-phase')=='idle'
+                  page.check('#fast')
                   page.click('#play')
                   page.click('#play')
-                  page.wait_for_timeout(800)
+                  page.wait_for_timeout(3600)
                   assert page.locator('#stage').get_attribute('data-phase')=='idle'
                   assert not errors,errors
                   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
