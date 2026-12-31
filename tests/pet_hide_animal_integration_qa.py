@@ -84,7 +84,7 @@ def seed_pet_js(
     species: str,
     *,
     affection: int = 40,
-    points: int = 500,
+    points: int = 800,
     deferred: bool = True,
     bond30: bool = True,
 ) -> str:
