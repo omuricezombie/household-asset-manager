@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 root=pathlib.Path('qa-publish')
 source='ee2033c0b2ac934a663aeeaea1cea0e331780a6e'
 sw=(root/'service-worker.js').read_text()
-paths=set(urllib.parse.urlsplit(x).path.removeprefix('./') or 'index.html' for x in re.findall(r"'(\./[^']*)'",sw.split('self.addEventListener')[0]))
+paths=set(urllib.parse.urlsplit(x).path.removeprefix('./') or 'index.html' for x in re.findall(r"'(\./[^']*)'",sw.split('const FILES=[',1)[1].split('];',1)[0]))
 paths.add('index.html')
 for p in sorted(paths):
     expected=subprocess.check_output(['git','rev-parse',source+':'+p],text=True).strip()
