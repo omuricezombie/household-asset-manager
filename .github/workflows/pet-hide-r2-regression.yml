@@ -1,0 +1,57 @@
+name: Pet hide R2 regression
+on:
+  push:
+    branches: [qa/pet-hide-animal-baby-r2]
+    paths: ['.github/workflows/pet-hide-r2-regression.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          f=Path('qa/pet-hide-r2.html')
+          assert hashlib.sha256(f.read_bytes()).hexdigest()=='5e5796a8e47fad6637a565606f68d24a41e8a40620eba535fb4b7e7f6ffe0ba0'
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              for width in [320,390,420]:
+                  page=b.new_page(viewport={'width':width,'height':844},reduced_motion='reduce')
+                  errors=[]
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  page.goto(f.resolve().as_uri())
+                  page.check('#fast')
+                  for phase in ['hide','peek','exit','happy']:
+                      page.click('#play')
+                      page.wait_for_selector('#stage[data-phase='+phase+']')
+                      assert page.locator('#pet').evaluate("e=>getComputedStyle(e).animationName")=='none'
+                      page.click('#stop')
+                      page.wait_for_timeout(750)
+                      assert page.locator('#stage').get_attribute('data-phase')=='idle'
+                  page.click('#play')
+                  page.select_option('#dir','3')
+                  page.wait_for_timeout(750)
+                  assert page.locator('#stage').get_attribute('data-phase')=='idle'
+                  assert page.locator('#pet').evaluate("e=>e.style.backgroundPositionX")=='100%'
+                  page.click('#play')
+                  page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+                  page.wait_for_timeout(750)
+                  assert page.locator('#stage').get_attribute('data-phase')=='idle'
+                  page.click('#play')
+                  page.click('#play')
+                  page.wait_for_timeout(800)
+                  assert page.locator('#stage').get_attribute('data-phase')=='idle'
+                  assert not errors,errors
+                  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                  print('REGRESSION_PASS',width)
+                  page.close()
+              b.close()
+          PY
