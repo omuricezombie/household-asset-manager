@@ -133,7 +133,7 @@ def main():
                     schemaVersion: HAM.DB.SCHEMA_VERSION
                 };
             }""")
-            assert meta["appVersion"] == "0.2.94", meta
+            assert meta["appVersion"] == "0.2.95", meta
             assert meta["dbName"] == "householdAssetManagerDB_v2", meta
             assert meta["dbVersion"] == 2 and meta["schemaVersion"] == 3, meta
             report["checks"]["T1_version_and_db_invariants"] = f"PASS (sw_files={sw_count})"
@@ -152,7 +152,7 @@ def main():
 
             # T2: Animal baby snack (chew -> happy -> idle) vs feed
             snack_btn.click()
-            page.wait_for_timeout(180)
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'offer'")
             st_chew = page.evaluate("""() => {
                 const ch = document.querySelector('#petAvatar .pet-character');
                 const snk = ch.querySelector('.pet-care-snack');
@@ -160,25 +160,27 @@ def main():
                 const bnd = ch.querySelector('.bond30-layer');
                 return {
                     action: ch.dataset.action,
-                    phase: ch.dataset.snackPhase,
+                    phase: ch.dataset.mealPhase,
+                    mealDisp: getComputedStyle(ch.querySelector('.pet-care-meal')).display,
                     snackDisp: getComputedStyle(snk).display,
                     foodDisp: getComputedStyle(fd).display,
                     bondVis: getComputedStyle(bnd).visibility,
                     bondHidden: bnd.hidden
                 };
             }""")
-            assert st_chew["action"] == "snack" and st_chew["phase"] == "chew", st_chew
-            assert st_chew["snackDisp"] == "block" and st_chew["foodDisp"] == "none", st_chew
+            assert st_chew["action"] == "snack" and st_chew["phase"] == "offer", st_chew
+            assert st_chew["snackDisp"] == "none" and st_chew["foodDisp"] == "none", st_chew
+            assert st_chew["mealDisp"] == "block", st_chew
             assert st_chew["bondVis"] == "visible" and not st_chew["bondHidden"], st_chew
 
-            page.wait_for_timeout(1200)
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'happy'")
             st_happy = page.evaluate("""() => {
                 const ch = document.querySelector('#petAvatar .pet-character');
                 const snk = ch.querySelector('.pet-care-snack');
                 const emo = ch.querySelector('.pet-art-emote');
                 return {
                     action: ch.dataset.action,
-                    phase: ch.dataset.snackPhase,
+                    phase: ch.dataset.mealPhase,
                     snackDisp: getComputedStyle(snk).display,
                     emoteDisp: getComputedStyle(emo).display
                 };
@@ -186,16 +188,16 @@ def main():
             assert st_happy["action"] == "snack" and st_happy["phase"] == "happy", st_happy
             assert st_happy["snackDisp"] == "none" and st_happy["emoteDisp"] == "block", st_happy
 
-            page.wait_for_timeout(1150)
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.classList.contains('pet-mood-idle')")
             st_idle = page.evaluate("""() => {
                 const ch = document.querySelector('#petAvatar .pet-character');
-                return { mood: ch.classList.contains('pet-mood-idle'), action: ch.dataset.action, phase: ch.dataset.snackPhase || '' };
+                return { mood: ch.classList.contains('pet-mood-idle'), action: ch.dataset.action, phase: ch.dataset.mealPhase || '' };
             }""")
             assert st_idle["mood"] and st_idle["action"] == "" and st_idle["phase"] == "", st_idle
 
             # Feed comparison
             page.click('#petActions [data-pet-action="feed"]')
-            page.wait_for_timeout(180)
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'offer'")
             st_feed = page.evaluate("""() => {
                 const ch = document.querySelector('#petAvatar .pet-character');
                 return {
@@ -204,8 +206,8 @@ def main():
                     snackDisp: getComputedStyle(ch.querySelector('.pet-care-snack')).display
                 };
             }""")
-            assert st_feed["action"] == "" and st_feed["foodDisp"] == "block" and st_feed["snackDisp"] == "none", st_feed
-            page.wait_for_timeout(1750)
+            assert st_feed["action"] == "feed" and st_feed["foodDisp"] == "none" and st_feed["snackDisp"] == "none", st_feed
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.classList.contains('pet-mood-idle')")
             report["checks"]["T2_animal_snack_vs_feed_and_bond30"] = "PASS"
 
             # T3: IndexedDB persistence (affection per bondGain, identical semantics to feed) & reload invariance
@@ -228,7 +230,7 @@ def main():
             page.click('#petNav')
             st_nav = page.evaluate("""() => {
                 const ch = document.querySelector('#petAvatar .pet-character');
-                return { mood: ch.classList.contains('pet-mood-idle'), action: ch.dataset.action, phase: ch.dataset.snackPhase || '' };
+                return { mood: ch.classList.contains('pet-mood-idle'), action: ch.dataset.action, phase: ch.dataset.mealPhase || '' };
             }""")
             assert st_nav["mood"] and st_nav["action"] == "" and st_nav["phase"] == "", st_nav
 
@@ -240,7 +242,7 @@ def main():
             page.evaluate("() => document.body.classList.remove('app-locked')")
             st_lock = page.evaluate("""() => {
                 const ch = document.querySelector('#petAvatar .pet-character');
-                return { mood: ch.classList.contains('pet-mood-idle'), action: ch.dataset.action, phase: ch.dataset.snackPhase || '' };
+                return { mood: ch.classList.contains('pet-mood-idle'), action: ch.dataset.action, phase: ch.dataset.mealPhase || '' };
             }""")
             assert st_lock["mood"] and st_lock["action"] == "" and st_lock["phase"] == "", st_lock
             report["checks"]["T4_cleanup_nav_and_lock"] = "PASS"
@@ -251,7 +253,7 @@ def main():
             page.wait_for_timeout(180)
             overflow = page.evaluate("() => document.documentElement.scrollWidth > document.documentElement.clientWidth")
             assert not overflow, "Horizontal overflow on 390px mobile"
-            page.wait_for_timeout(2300)
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.classList.contains('pet-mood-idle')")
             page.set_viewport_size({"width": 980, "height": 840})
             report["checks"]["T5_mobile_390_no_overflow"] = "PASS"
 
@@ -293,9 +295,9 @@ def main():
             rm_chew = rm_page.evaluate("""() => ({
                 ill: getComputedStyle(document.querySelector('#petAvatar .pet-illustration')).animationName,
                 img: getComputedStyle(document.querySelector('#petAvatar .pet-art-image')).animationName,
-                snk: getComputedStyle(document.querySelector('#petAvatar .pet-care-snack')).opacity
+                snk: getComputedStyle(document.querySelector('#petAvatar .pet-care-snack')).display
             })""")
-            assert rm_chew["ill"] == "none" and rm_chew["img"] == "none" and rm_chew["snk"] == "0", rm_chew
+            assert rm_chew["ill"] == "none" and rm_chew["img"] == "none" and rm_chew["snk"] == "none", rm_chew
             rm_ctx.close()
             report["checks"]["T7_reduced_motion"] = "PASS"
 
