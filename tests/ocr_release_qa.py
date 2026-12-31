@@ -362,6 +362,7 @@ if __name__ == '__main__':
                                      args=['--no-sandbox', '--no-proxy-server', '--disable-background-networking'])
         context = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True,
                                       has_touch=True, timezone_id='Asia/Tokyo', accept_downloads=True)
+        context.add_init_script("""(() => { const RealDate = Date; const offset = RealDate.parse('2026-12-31T12:00:00+09:00') - RealDate.now(); class FixtureDate extends RealDate { constructor(...args) { super(...(args.length ? args : [RealDate.now() + offset])); } static now() { return RealDate.now() + offset; } } window.Date = FixtureDate; })();""")
         page = context.new_page()
         context.on('page',lambda p:p.on('pageerror',lambda e:errors.append(str(e))))
         page.on('pageerror', lambda error: errors.append(str(error)))
