@@ -1,0 +1,23 @@
+name: Hide R2 integration QA
+on:
+  push:
+    branches: [candidate-pet-hide-r2]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --check pet-game.js
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/pet_hide_animal_integration_qa.py
+      - run: node tests/pet_care_model_qa.cjs
+      - run: node tests/sleep_integration_qa.cjs
