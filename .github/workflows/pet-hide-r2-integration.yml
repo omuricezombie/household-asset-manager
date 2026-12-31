@@ -19,5 +19,8 @@ jobs:
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python tests/pet_hide_animal_integration_qa.py
+      - run: python tests/pet_hide_r2_gap_qa.py
+        env:
+          HAM_BASE_SHA: b13e6c58a947213f79dc5db4e3b786de517a40f9
       - run: node tests/pet_care_model_qa.cjs
       - run: node tests/sleep_integration_qa.cjs

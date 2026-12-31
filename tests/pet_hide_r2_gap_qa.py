@@ -1,0 +1,532 @@
+import http.server
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+TESTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = TESTS_DIR.parent
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
+
+from pet_hide_animal_integration_qa import (
+    boot_and_open_pet,
+    go_pet_room,
+    seed_pet_js,
+)
+
+BASE_SHA = os.environ.get(
+    "HAM_BASE_SHA", "b13e6c58a947213f79dc5db4e3b786de517a40f9"
+)
+EXPECTED_CACHE = "household-asset-manager-v0.2.96-candidate.1"
+
+
+class SwitchableHTTPServer(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+
+    def __init__(self, server_address, handler_cls, initial_root: Path):
+        self.doc_root = str(initial_root)
+        super().__init__(server_address, handler_cls)
+
+
+class SwitchableHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, request, client_address, server, **kwargs):
+        super().__init__(
+            request, client_address, server, directory=server.doc_root, **kwargs
+        )
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def log_message(self, format, *args):
+        return
+
+
+def start_switchable_server(initial_root: Path):
+    server = SwitchableHTTPServer(("127.0.0.1", 0), SwitchableHandler, initial_root)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, port
+
+
+def extract_base_commit(base_sha: str, dest_dir: Path) -> Path:
+    check = subprocess.run(
+        ["git", "cat-file", "-e", f"{base_sha}^{{commit}}"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+    )
+    if check.returncode != 0:
+        raise RuntimeError(
+            f"Base commit {base_sha} is not available locally. "
+            "Ensure actions/checkout uses fetch-depth: 0 or fetches the base commit."
+        )
+    tar_path = dest_dir / "base.tar"
+    subprocess.run(
+        ["git", "archive", "--format=tar", "-o", str(tar_path), base_sha],
+        cwd=str(REPO_ROOT),
+        check=True,
+    )
+    extract_dir = dest_dir / "base_src"
+    extract_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["tar", "-xf", str(tar_path), "-C", str(extract_dir)],
+        check=True,
+    )
+    return extract_dir
+
+
+def wait_phase(page, value: str, timeout: int = 5000):
+    page.wait_for_function(
+        "(v) => document.querySelector('#petAvatar .pet-character')?.dataset.hidePhase === v",
+        arg=value,
+        timeout=timeout,
+    )
+
+
+def wait_idle(page, timeout: int = 6000):
+    page.wait_for_function(
+        "() => !document.querySelector('#petAvatar .pet-character')?.dataset.action",
+        timeout=timeout,
+    )
+    ch = page.locator("#petAvatar .pet-character")
+    assert (
+        ch.get_attribute("data-hide-phase") is None
+    ), "data-hide-phase remained in idle"
+
+
+def get_active_pet(page):
+    return page.evaluate(
+        "async () => (await HAM.DB.get('settings', 'petGameStateV1')).value.activePet"
+    )
+
+
+def attach_error_collectors(page, origin_prefix: str):
+    page_errors = []
+    req_failures = []
+    http_errors = []
+
+    page.on("pageerror", lambda e: page_errors.append(str(e)))
+    page.on(
+        "requestfailed",
+        lambda req: req_failures.append(f"{req.url} ({req.failure})")
+        if req.url.startswith(origin_prefix)
+        else None,
+    )
+    page.on(
+        "response",
+        lambda res: http_errors.append(f"{res.status} {res.url}")
+        if res.url.startswith(origin_prefix) and res.status >= 400
+        else None,
+    )
+    return page_errors, req_failures, http_errors
+
+
+def wait_persist_step(page, prev_last_action):
+    try:
+        page.wait_for_function(
+            """async (prev) => {
+                const st = await HAM.DB.get('settings', 'petGameStateV1');
+                const cur = st?.value?.activePet?.lastAction;
+                return cur !== undefined && cur !== prev;
+            }""",
+            arg=prev_last_action,
+            timeout=1500,
+        )
+    except Exception:
+        page.wait_for_timeout(350)
+
+
+def test_rapid_click_and_caps(browser, port: int):
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844}, service_workers="block"
+    )
+    page = context.new_page()
+    origin = f"http://127.0.0.1:{port}/"
+    page_errors, req_failures, http_errors = attach_error_collectors(page, origin)
+
+    # 1) 連打と日次上限境界（bondDailyCap の具体値を推測せず、整合性と頭打ちを検証）
+    boot_and_open_pet(page, port)
+    page.evaluate(seed_pet_js("animal", affection=40))
+    go_pet_room(page)
+
+    for _ in range(3):
+        page.click('[data-pet-action="hide"]')
+        page.wait_for_timeout(120)
+    wait_idle(page, timeout=7000)
+
+    pet_after_burst = get_active_pet(page)
+    aff_burst = pet_after_burst["affection"]
+    used_burst = pet_after_burst["daily"]["used"]
+    assert used_burst > 0, f"Expected daily.used > 0, got {used_burst}"
+    assert (
+        aff_burst == 40 + used_burst
+    ), f"Affection/daily.used mismatch: aff={aff_burst}, used={used_burst}"
+
+    # 追加反復で日次上限到達後の超過がないことを確認
+    prev_aff = aff_burst
+    stalled = False
+    for _ in range(25):
+        prev_last_action = get_active_pet(page).get("lastAction")
+        page.click('[data-pet-action="hide"]')
+        wait_persist_step(page, prev_last_action)
+        cur = get_active_pet(page)
+        assert cur["affection"] == 40 + cur["daily"]["used"], cur
+        assert cur["affection"] <= 100, cur
+        if cur["affection"] == prev_aff:
+            stalled = True
+            break
+        prev_aff = cur["affection"]
+    wait_idle(page, timeout=7000)
+    assert stalled, "Affection cap was not reached within repeated actions"
+
+    # 上限到達後の追加操作で増加しないこと
+    cap_pet = get_active_pet(page)
+    page.click('[data-pet-action="hide"]')
+    wait_idle(page, timeout=7000)
+    cap_pet_after = get_active_pet(page)
+    assert cap_pet_after["affection"] == cap_pet["affection"], (cap_pet, cap_pet_after)
+    assert cap_pet_after["daily"]["used"] == cap_pet["daily"]["used"], (
+        cap_pet,
+        cap_pet_after,
+    )
+
+    # 2) affection=98 での 100 上限キャップ検証（Math.max(0, 100 - affection)）
+    page.evaluate(seed_pet_js("animal", affection=98))
+    go_pet_room(page)
+    page.click('[data-pet-action="hide"]')
+    wait_idle(page, timeout=7000)
+    pet_max = get_active_pet(page)
+    assert pet_max["affection"] == 100, f"Expected affection=100, got {pet_max}"
+    assert pet_max["daily"]["used"] == 2, f"Expected daily.used=2, got {pet_max}"
+
+    assert not page_errors, page_errors
+    assert not req_failures, req_failures
+    assert not http_errors, http_errors
+    context.close()
+    print("HIDE_R2_GAP_PASS rapid_click_and_caps", flush=True)
+
+
+def test_stale_timer_no_overwrite(browser, port: int):
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844}, service_workers="block"
+    )
+    page = context.new_page()
+    origin = f"http://127.0.0.1:{port}/"
+    page_errors, req_failures, http_errors = attach_error_collectors(page, origin)
+
+    boot_and_open_pet(page, port)
+    page.evaluate(seed_pet_js("animal", affection=40))
+    go_pet_room(page)
+    ch = page.locator("#petAvatar .pet-character")
+
+    # Case A: hide 開始 850ms 後（1回目の 1000ms peek 直前）に 2回目 hide を実行
+    page.click('[data-pet-action="hide"]')
+    wait_phase(page, "hide")
+    page.wait_for_timeout(850)
+    page.click('[data-pet-action="hide"]')
+    wait_phase(page, "hide")
+
+    # 1回目基準では 1300ms 経過（旧 peek 発火済み時刻）だが、2回目基準では 450ms のため 'hide' 維持必須
+    page.wait_for_timeout(450)
+    assert ch.get_attribute("data-action") == "hide"
+    assert (
+        ch.get_attribute("data-hide-phase") == "hide"
+    ), "Stale timer from 1st hide overwrote 2nd hide phase"
+    for v in ["peek", "exit", "happy"]:
+        wait_phase(page, v)
+    wait_idle(page)
+
+    # Case B: hide 開始 850ms 後に snack へ切替、旧 hide タイマーが snack を上書きしないこと
+    page.click('[data-pet-action="hide"]')
+    wait_phase(page, "hide")
+    page.wait_for_timeout(850)
+    page.click('[data-pet-action="snack"]')
+    page.wait_for_function(
+        "() => document.querySelector('#petAvatar .pet-character')?.dataset.action === 'snack'",
+        timeout=5000,
+    )
+    page.wait_for_timeout(500)
+    assert (
+        ch.get_attribute("data-action") == "snack"
+    ), "Stale hide timer disrupted snack action"
+    assert (
+        ch.get_attribute("data-hide-phase") is None
+    ), "Stale hide timer set data-hide-phase during snack"
+    wait_idle(page)
+
+    assert not page_errors, page_errors
+    assert not req_failures, req_failures
+    assert not http_errors, http_errors
+    context.close()
+    print("HIDE_R2_GAP_PASS stale_timer_no_overwrite", flush=True)
+
+
+def test_app_locked_and_home_isolation(browser, port: int):
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844}, service_workers="block"
+    )
+    page = context.new_page()
+    origin = f"http://127.0.0.1:{port}/"
+    page_errors, req_failures, http_errors = attach_error_collectors(page, origin)
+
+    boot_and_open_pet(page, port)
+    page.evaluate(seed_pet_js("animal", affection=40))
+    go_pet_room(page)
+    ch = page.locator("#petAvatar .pet-character")
+
+    # 1) app-locked による中断と旧タイマー非復活
+    page.click('[data-pet-action="hide"]')
+    wait_phase(page, "hide")
+    assert ch.locator(".pet-hide-screen").is_visible()
+
+    page.evaluate("() => document.body.classList.add('app-locked')")
+    wait_idle(page)
+    assert not ch.locator(".pet-hide-screen").is_visible()
+
+    # 1200ms 経過後も旧 peek タイマーが復活しないこと
+    page.wait_for_timeout(1200)
+    wait_idle(page)
+    assert not ch.locator(".pet-hide-screen").is_visible()
+
+    # ロック解除後の再実行が正常完走すること
+    page.evaluate("() => document.body.classList.remove('app-locked')")
+    page.click('[data-pet-action="hide"]')
+    for v in ["hide", "peek", "exit", "happy"]:
+        wait_phase(page, v)
+    wait_idle(page)
+
+    # 2) ホーム画面への影響確認（衝立の不可視・hide属性非残留）
+    page.click('[data-go="home"]')
+    page.wait_for_timeout(300)
+    visible_screens = page.evaluate(
+        """() => Array.from(document.querySelectorAll('.pet-hide-screen'))
+            .filter((el) => {
+                const st = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
+                return st.display !== 'none' && st.visibility !== 'hidden' && (r.width > 0 || r.height > 0);
+            }).length"""
+    )
+    assert (
+        visible_screens == 0
+    ), f"Visible .pet-hide-screen leaked on home: {visible_screens}"
+
+    home_hide_leaks = page.evaluate(
+        """() => {
+            const v = document.querySelector('#petVisitor .pet-character');
+            if (!v) return null;
+            return { action: v.dataset.action || '', hidePhase: v.dataset.hidePhase || '' };
+        }"""
+    )
+    if home_hide_leaks is not None:
+        assert home_hide_leaks["action"] != "hide", home_hide_leaks
+        assert home_hide_leaks["hidePhase"] == "", home_hide_leaks
+
+    assert not page_errors, page_errors
+    assert not req_failures, req_failures
+    assert not http_errors, http_errors
+    context.close()
+    print("HIDE_R2_GAP_PASS app_locked_and_home_isolation", flush=True)
+
+
+def test_same_origin_roundtrip_compat(
+    browser, server: SwitchableHTTPServer, port: int, base_dir: Path
+):
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844}, service_workers="block"
+    )
+    page = context.new_page()
+    origin = f"http://127.0.0.1:{port}/"
+    page_errors, req_failures, http_errors = attach_error_collectors(page, origin)
+
+    try:
+        # Step 1: 旧版 (v0.2.95) で初期データ作成
+        server.doc_root = str(base_dir)
+        boot_and_open_pet(page, port)
+        page.evaluate(seed_pet_js("animal", affection=40))
+        go_pet_room(page)
+        pet_v0295_init = get_active_pet(page)
+        assert pet_v0295_init["affection"] == 40, pet_v0295_init
+        pet_id = pet_v0295_init["id"]
+
+        # Step 2: 同一 origin のまま候補版へ切替 → reload → かくれんぼR2実行
+        server.doc_root = str(REPO_ROOT)
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_function(
+            "() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')"
+        )
+        go_pet_room(page)
+        assert page.locator("#petAvatar .pet-character .bond30-layer").count() >= 1
+        page.click('[data-pet-action="hide"]')
+        for v in ["hide", "peek", "exit", "happy"]:
+            wait_phase(page, v)
+        wait_idle(page)
+
+        pet_cand = get_active_pet(page)
+        assert pet_cand["id"] == pet_id, (pet_id, pet_cand)
+        assert pet_cand["affection"] == 43, pet_cand
+
+        # Step 3: 同一 origin のまま旧版 (v0.2.95) へ戻す → reload → 破損なく継続動作
+        server.doc_root = str(base_dir)
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_function(
+            "() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')"
+        )
+        go_pet_room(page)
+        pet_rollback = get_active_pet(page)
+        assert pet_rollback["id"] == pet_id, (pet_id, pet_rollback)
+        assert pet_rollback["affection"] == 43, pet_rollback
+        assert page.locator("#petAvatar .pet-character .bond30-layer").count() >= 1
+
+        # 旧版でも hide 操作がエラーなく動作すること（旧版のため data-hide-phase は付与されない）
+        page.click('[data-pet-action="hide"]')
+        page.wait_for_timeout(400)
+        assert (
+            page.locator("#petAvatar .pet-character").get_attribute("data-hide-phase")
+            is None
+        )
+        wait_idle(page)
+    finally:
+        server.doc_root = str(REPO_ROOT)
+
+    assert not page_errors, page_errors
+    assert not req_failures, req_failures
+    assert not http_errors, http_errors
+    context.close()
+    print("HIDE_R2_GAP_PASS same_origin_roundtrip_compat", flush=True)
+
+
+def test_sw_upgrade_and_offline_reload(
+    browser, server: SwitchableHTTPServer, port: int, base_dir: Path
+):
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    origin = f"http://127.0.0.1:{port}/"
+    has_candidate_css_js = (
+        """() => !!document.querySelector('link[href*="pet-hide.css?v=0296c1"]')"""
+    )
+
+    try:
+        # Step 1: 旧版 (v0.2.95) で SW を有効化・制御開始させる
+        server.doc_root = str(base_dir)
+        page = context.new_page()
+        page_errors, req_failures, http_errors = attach_error_collectors(page, origin)
+
+        boot_and_open_pet(page, port)
+        page.evaluate("async () => { await navigator.serviceWorker.ready; }")
+        if not page.evaluate("() => !!navigator.serviceWorker.controller"):
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function(
+                "() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')"
+            )
+            page.wait_for_function(
+                "() => !!navigator.serviceWorker.controller", timeout=15000
+            )
+        page.evaluate(seed_pet_js("animal", affection=40))
+
+        # Step 2: 候補版へ切替 → SW 更新 → インストール完了（350件キャッシュ完了）を待機
+        server.doc_root = str(REPO_ROOT)
+        page.evaluate(
+            """async () => {
+                const reg = await navigator.serviceWorker.getRegistration();
+                if (reg) await reg.update();
+            }"""
+        )
+        page.wait_for_function(
+            """async (expected) => {
+                const reg = await navigator.serviceWorker.getRegistration();
+                if (!reg || reg.installing) return false;
+                const keys = await caches.keys();
+                if (!keys.includes(expected)) return false;
+                const cache = await caches.open(expected);
+                const reqs = await cache.keys();
+                return reqs.some((r) => r.url.includes('pet-hide.css?v=0296c1'));
+            }""",
+            arg=EXPECTED_CACHE,
+            timeout=30000,
+        )
+        # skipWaiting の有無に依存せず新 SW を確実に activate させるため既存タブを閉じる
+        page.close()
+
+        # 新タブを開いて候補版・新 SW 制御下で起動確認
+        page = context.new_page()
+        page_errors2, req_failures2, http_errors2 = attach_error_collectors(
+            page, origin
+        )
+        boot_and_open_pet(page, port)
+        page.evaluate("async () => { await navigator.serviceWorker.ready; }")
+        page.wait_for_function(
+            "() => !!navigator.serviceWorker.controller", timeout=15000
+        )
+        if not page.evaluate(has_candidate_css_js):
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function(
+                "() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')"
+            )
+
+        assert page.evaluate(
+            has_candidate_css_js
+        ), "Candidate index.html was not served after SW upgrade"
+        cache_keys = page.evaluate("async () => await caches.keys()")
+        assert (
+            EXPECTED_CACHE in cache_keys
+        ), f"Expected cache {EXPECTED_CACHE}, got {cache_keys}"
+
+        # Step 3: オフライン切替 → リロード → 404/失敗ゼロで起動＆かくれんぼR2完走を確認
+        context.set_offline(True)
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_function(
+            "() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')",
+            timeout=15000,
+        )
+        go_pet_room(page)
+
+        page.click('[data-pet-action="hide"]')
+        wait_phase(page, "hide")
+        ch = page.locator("#petAvatar .pet-character")
+        screen = ch.locator(".pet-hide-screen")
+        assert screen.is_visible(), "Hide screen not visible offline"
+        assert screen.evaluate("(el) => getComputedStyle(el).zIndex") == "20"
+        for v in ["peek", "exit", "happy"]:
+            wait_phase(page, v)
+        wait_idle(page)
+
+        assert not page_errors, page_errors
+        assert not req_failures, req_failures
+        assert not http_errors, http_errors
+        assert not page_errors2, page_errors2
+        assert not req_failures2, req_failures2
+        assert not http_errors2, http_errors2
+    finally:
+        context.set_offline(False)
+        server.doc_root = str(REPO_ROOT)
+        context.close()
+
+    print("HIDE_R2_GAP_PASS sw_upgrade_and_offline_reload", flush=True)
+
+
+def run_gap_qa():
+    with tempfile.TemporaryDirectory(prefix="ham_hide_r2_gap_") as tmp:
+        base_dir = extract_base_commit(BASE_SHA, Path(tmp))
+        server, port = start_switchable_server(REPO_ROOT)
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch()
+                try:
+                    test_rapid_click_and_caps(browser, port)
+                    test_stale_timer_no_overwrite(browser, port)
+                    test_app_locked_and_home_isolation(browser, port)
+                    test_same_origin_roundtrip_compat(browser, server, port, base_dir)
+                    test_sw_upgrade_and_offline_reload(browser, server, port, base_dir)
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+
+
+if __name__ == "__main__":
+    run_gap_qa()
