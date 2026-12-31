@@ -442,7 +442,7 @@ def test_sw_upgrade_and_offline_reload(
     browser, server: SwitchableHTTPServer, port: int, base_dir: Path
 ):
     context = browser.new_context(viewport={"width": 390, "height": 844})
-    origin = f"http://127.0.0.1:{port}/"
+    origin = f"http://localhost:{port}/"
     has_candidate_css_js = (
         """() => !!document.querySelector('link[href*="pet-hide.css?v=0296c1"]')"""
     )
@@ -454,7 +454,8 @@ def test_sw_upgrade_and_offline_reload(
         page = context.new_page()
         page_errors, req_failures, http_errors = attach_error_collectors(page, origin)
 
-        boot_and_open_pet(page, port)
+        page.goto(origin + "index.html", wait_until="domcontentloaded")
+        page.wait_for_function("() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')")
         page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration())?.active", timeout=90000)
         if not page.evaluate("() => !!navigator.serviceWorker.controller"):
             page.reload(wait_until="domcontentloaded")
@@ -497,7 +498,8 @@ def test_sw_upgrade_and_offline_reload(
         page_errors2, req_failures2, http_errors2 = attach_error_collectors(
             page, origin
         )
-        boot_and_open_pet(page, port)
+        page.goto(origin + "index.html", wait_until="domcontentloaded")
+        page.wait_for_function("() => window.HAM?.DB && window.HAM?.PetGame && !document.body.classList.contains('app-booting')")
         page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration())?.active", timeout=90000)
         page.wait_for_function(
             "() => !!navigator.serviceWorker.controller", timeout=15000
