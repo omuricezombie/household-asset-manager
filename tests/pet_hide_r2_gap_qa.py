@@ -479,12 +479,12 @@ def test_sw_upgrade_and_offline_reload(
         page.wait_for_function(
             """async (expected) => {
                 const reg = await navigator.serviceWorker.getRegistration();
-                if (!reg || reg.installing) return false;
+                if (!reg || reg.installing || reg.waiting || reg.active?.state !== 'activated' || navigator.serviceWorker.controller?.state !== 'activated') return false;
                 const keys = await caches.keys();
-                if (!keys.includes(expected)) return false;
+                if (!keys.includes(expected) || keys.some(k=>k.startsWith('household-asset-manager-') && k!==expected)) return false;
                 const cache = await caches.open(expected);
                 const reqs = await cache.keys();
-                return reqs.some((r) => r.url.includes('pet-hide.css?v=0296c1'));
+                return reqs.some(r=>r.url.includes('pet-hide.css?v=0296c1')) && reqs.some(r=>r.url.includes('pet-game.js?v=0296c1'));
             }""",
             arg=EXPECTED_CACHE,
             timeout=30000,
@@ -515,7 +515,7 @@ def test_sw_upgrade_and_offline_reload(
         ), "Candidate index.html was not served after SW upgrade"
         cache_keys = page.evaluate("async () => await caches.keys()")
         assert (
-            EXPECTED_CACHE in cache_keys
+            EXPECTED_CACHE in cache_keys and not any(k.startswith('household-asset-manager-') and k != EXPECTED_CACHE for k in cache_keys)
         ), f"Expected cache {EXPECTED_CACHE}, got {cache_keys}"
 
         # Step 3: オフライン切替 → リロード → 404/失敗ゼロで起動＆かくれんぼR2完走を確認
