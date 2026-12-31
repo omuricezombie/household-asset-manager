@@ -13,17 +13,17 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 OLD = '0.2.82'
-NEW = '0.2.95'
+NEW = '0.2.96'
 PREVIOUS_STABLE = '0.2.89'
 VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286',
-                PREVIOUS_STABLE: '0289', '0.2.90': '0290', '0.2.91': '0291', '0.2.92': '0292', '0.2.93': '0293', '0.2.94': '0294', NEW: '0295'}
+                PREVIOUS_STABLE: '0289', '0.2.90': '0290', '0.2.91': '0291', '0.2.92': '0292', '0.2.93': '0293', '0.2.94': '0294', '0.2.95': '0295', NEW: '0296'}
 # Per-version expectations for the *active* Service Worker cache (full asset list, versioned URLs).
 # app/db/styles query keys differ per release; counts are the exact number of cached requests.
 # v0.2.92: app.js stays 0289, styles.css stays 0288, db.js/pet-game.js/pet-illustration.js/pet-storybook.css use 0292,
 # and 1 net new entry (pet-storybook.css) brings 346 -> 347.
 CACHE_EXPECT = {
     PREVIOUS_STABLE: {'app': '0289', 'db': '0289', 'styles': '0288', 'count': 316},
-    NEW: {'app': '0289', 'db': '0295', 'styles': '0288', 'count': 349},
+    NEW: {'app': '0289', 'db': '0295', 'styles': '0288', 'count': 350},
 }
 SCOPE = '/household-asset-manager/'
 CASH = '[data-input-panel="cash"]'
@@ -362,6 +362,7 @@ if __name__ == '__main__':
                                      args=['--no-sandbox', '--no-proxy-server', '--disable-background-networking'])
         context = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True,
                                       has_touch=True, timezone_id='Asia/Tokyo', accept_downloads=True)
+        context.add_init_script("""(() => { const RealDate = Date; const offset = RealDate.parse('2026-12-31T12:00:00+09:00') - RealDate.now(); class FixtureDate extends RealDate { constructor(...args) { super(...(args.length ? args : [RealDate.now() + offset])); } static now() { return RealDate.now() + offset; } } window.Date = FixtureDate; })();""")
         page = context.new_page()
         context.on('page',lambda p:p.on('pageerror',lambda e:errors.append(str(e))))
         page.on('pageerror', lambda error: errors.append(str(error)))
