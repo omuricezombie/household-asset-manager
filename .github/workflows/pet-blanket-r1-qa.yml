@@ -1,0 +1,66 @@
+name: Pet blanket R1 QA
+on:
+  push:
+    branches: [qa/pet-blanket-animal-baby-r1]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Browser QA
+        run: |
+          python -m http.server 8765 > /tmp/blanket-server.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import hashlib
+          Path('blanket-evidence').mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':390,'height':844})
+              errors=[]
+              page.on('pageerror',lambda e: errors.append(str(e)))
+              page.goto('http://localhost:8765/qa/pet-blanket-r1.html')
+              for name in ['animal-base','animal-face']:
+                  assert page.evaluate("(name)=>fetch('../assets/hq-baby/'+name+'.webp').then(r=>r.ok)",name)
+              for direction in ['0','1','2','3']:
+                  page.select_option('#dir',direction)
+                  page.click('#play')
+                  assert page.locator('#stage').get_attribute('data-phase')=='cover'
+                  page.wait_for_timeout(400)
+                  page.screenshot(path=f'blanket-evidence/cover-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=doze]')
+                  page.wait_for_timeout(500)
+                  page.screenshot(path=f'blanket-evidence/doze-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=wake]')
+                  page.screenshot(path=f'blanket-evidence/wake-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=idle]')
+              page.click('#play')
+              page.click('#play')
+              page.click('#stop')
+              page.wait_for_timeout(3700)
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.click('#play')
+              page.select_option('#dir','2')
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.click('#play')
+              page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.emulate_media(reduced_motion='reduce')
+              page.click('#play')
+              assert page.locator('#pet').evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
+              assert not errors,errors
+              browser.close()
+          print('BLANKET_R1_BROWSER_PASS',hashlib.sha256(Path('qa/pet-blanket-r1.html').read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blanket-r1-evidence
+          path: blanket-evidence/
