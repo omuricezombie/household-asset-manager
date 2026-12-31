@@ -209,6 +209,7 @@ def run_qa():
                 page.click('[data-pet-action="hide"]')
                 phase("hide")
                 page.click('[data-pet-action="snack"]')
+                page.wait_for_function("()=>document.querySelector('#petAvatar .pet-character')?.dataset.action==='snack'",timeout=5000)
                 assert ch.get_attribute("data-hide-phase") is None
                 page.wait_for_timeout(3600)
                 idle()
