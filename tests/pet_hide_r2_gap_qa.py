@@ -497,8 +497,11 @@ def test_sw_upgrade_and_offline_reload(
                 if (reg) await Promise.race([reg.update(), new Promise((_,reject)=>setTimeout(()=>reject(new Error("SW update timeout")),60000))]);
             }"""
         )
-        page.wait_for_function(
-            """async (expected) => {
+        # Await the actual boolean result of the async predicate, not a Promise handle.
+        import time
+        deadline = time.monotonic() + 60
+        while True:
+            ready = page.evaluate("""async (expected) => {
                 const reg = await navigator.serviceWorker.getRegistration();
                 if (!reg || reg.installing || reg.waiting || reg.active?.state !== 'activated' || navigator.serviceWorker.controller?.state !== 'activated') return false;
                 const keys = await caches.keys();
@@ -506,10 +509,13 @@ def test_sw_upgrade_and_offline_reload(
                 const cache = await caches.open(expected);
                 const reqs = await cache.keys();
                 return reqs.some(r=>r.url.includes('pet-hide.css?v=0296c1')) && reqs.some(r=>r.url.includes('pet-game.js?v=0296c1'));
-            }""",
-            arg=EXPECTED_CACHE,
-            timeout=30000,
-        )
+            }""", EXPECTED_CACHE)
+            if ready is True:
+                break
+            if time.monotonic() >= deadline:
+                sw_snapshot(page, server, "activation-timeout")
+                raise AssertionError("SW activation and candidate asset readiness timeout")
+            page.wait_for_timeout(250)
         print("SW_DIAG candidate cache ready", flush=True)
         sw_snapshot(page, server, "before-close")
         # skipWaiting の有無に依存せず新 SW を確実に activate させるため既存タブを閉じる
