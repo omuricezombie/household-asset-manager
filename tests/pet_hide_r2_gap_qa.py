@@ -150,7 +150,7 @@ def test_rapid_click_and_caps(browser, port: int):
     origin = f"http://127.0.0.1:{port}/"
     page_errors, req_failures, http_errors = attach_error_collectors(page, origin)
 
-    # 1) 連打と日次上限境界（bondDailyCap の具体値を推測せず、整合性と頭打ちを検証）
+    # 1) 連打と日次上限境界（start=40 < 50 のため bondDailyCap=5）
     boot_and_open_pet(page, port)
     page.evaluate(seed_pet_js("animal", affection=40))
     go_pet_room(page)
@@ -163,47 +163,84 @@ def test_rapid_click_and_caps(browser, port: int):
     pet_after_burst = get_active_pet(page)
     aff_burst = pet_after_burst["affection"]
     used_burst = pet_after_burst["daily"]["used"]
-    assert used_burst > 0, f"Expected daily.used > 0, got {used_burst}"
+    assert 0 < used_burst <= 5, f"Expected 0 < daily.used <= 5, got {used_burst}"
     assert (
         aff_burst == 40 + used_burst
     ), f"Affection/daily.used mismatch: aff={aff_burst}, used={used_burst}"
 
-    # 追加反復で日次上限到達後の超過がないことを確認
+    # 追加反復で日次上限 5 に到達し、それ以上超過しないことを確認
     prev_aff = aff_burst
     stalled = False
-    for _ in range(25):
+    for _ in range(10):
         prev_last_action = get_active_pet(page).get("lastAction")
         page.click('[data-pet-action="hide"]')
         wait_persist_step(page, prev_last_action)
         cur = get_active_pet(page)
         assert cur["affection"] == 40 + cur["daily"]["used"], cur
-        assert cur["affection"] <= 100, cur
+        assert cur["daily"]["used"] <= 5, cur
+        assert cur["affection"] <= 45, cur
         if cur["affection"] == prev_aff:
             stalled = True
             break
         prev_aff = cur["affection"]
     wait_idle(page, timeout=7000)
-    assert stalled, "Affection cap was not reached within repeated actions"
+    assert stalled, "Daily affection cap (5) was not reached within repeated actions"
+
+    cap_pet = get_active_pet(page)
+    assert cap_pet["affection"] == 45, f"Expected affection=45 at daily cap, got {cap_pet}"
+    assert cap_pet["daily"]["used"] == 5, f"Expected daily.used=5 at daily cap, got {cap_pet}"
 
     # 上限到達後の追加操作で増加しないこと
-    cap_pet = get_active_pet(page)
     page.click('[data-pet-action="hide"]')
     wait_idle(page, timeout=7000)
     cap_pet_after = get_active_pet(page)
-    assert cap_pet_after["affection"] == cap_pet["affection"], (cap_pet, cap_pet_after)
-    assert cap_pet_after["daily"]["used"] == cap_pet["daily"]["used"], (
-        cap_pet,
-        cap_pet_after,
-    )
+    assert cap_pet_after["affection"] == 45, cap_pet_after
+    assert cap_pet_after["daily"]["used"] == 5, cap_pet_after
 
-    # 2) affection=98 での 100 上限キャップ検証（Math.max(0, 100 - affection)）
+    # 2) 高愛情度帯（start=98 >= 80）の日次上限 1 の検証
+    # bondGain(p, 3) = min(3, max(0, 1 - 0), max(0, 100 - 98)) = 1
     page.evaluate(seed_pet_js("animal", affection=98))
     go_pet_room(page)
     page.click('[data-pet-action="hide"]')
     wait_idle(page, timeout=7000)
-    pet_max = get_active_pet(page)
-    assert pet_max["affection"] == 100, f"Expected affection=100, got {pet_max}"
-    assert pet_max["daily"]["used"] == 2, f"Expected daily.used=2, got {pet_max}"
+    pet_high = get_active_pet(page)
+    assert pet_high["affection"] == 99, f"Expected affection=99, got {pet_high}"
+    assert pet_high["daily"]["used"] == 1, f"Expected daily.used=1, got {pet_high}"
+
+    # 同日2回目で日次上限 1 により増加しないこと
+    page.click('[data-pet-action="hide"]')
+    wait_idle(page, timeout=7000)
+    pet_high_after = get_active_pet(page)
+    assert pet_high_after["affection"] == 99, pet_high_after
+    assert pet_high_after["daily"]["used"] == 1, pet_high_after
+
+    # 3) 愛情度 100 の絶対上限検証（到達確認 + 日次残枠 1 ありの状態での 100 超過防止）
+    # 3-a) affection=99 -> hide -> 100 到達（daily.used=1）
+    page.evaluate(seed_pet_js("animal", affection=99))
+    go_pet_room(page)
+    page.click('[data-pet-action="hide"]')
+    wait_idle(page, timeout=7000)
+    pet_reach_max = get_active_pet(page)
+    assert (
+        pet_reach_max["affection"] == 100
+    ), f"Expected affection=100, got {pet_reach_max}"
+    assert (
+        pet_reach_max["daily"]["used"] == 1
+    ), f"Expected daily.used=1, got {pet_reach_max}"
+
+    # 3-b) affection=100, daily.used=0（日次残枠=1 あり）で hide 実行 ->
+    # Math.max(0, 100 - affection) = 0 により affection=100, daily.used=0 を維持すること
+    page.evaluate(seed_pet_js("animal", affection=100))
+    go_pet_room(page)
+    page.click('[data-pet-action="hide"]')
+    wait_idle(page, timeout=7000)
+    pet_at_max = get_active_pet(page)
+    assert (
+        pet_at_max["affection"] == 100
+    ), f"Expected affection=100 (absolute cap), got {pet_at_max}"
+    assert (
+        pet_at_max["daily"]["used"] == 0
+    ), f"Expected daily.used=0 at absolute cap 100, got {pet_at_max}"
 
     assert not page_errors, page_errors
     assert not req_failures, req_failures
