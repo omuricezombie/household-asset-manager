@@ -16,12 +16,12 @@ def check_static():
     assert len(entries) == len(set(entries)) == 351
     for url in entries:
         assert (ROOT / (url.split("?")[0].lstrip("./") or "index.html")).is_file(), url
-    for name in ["pet-blanket.css", "pet-game.js", "db.js"]:
-        assert name+"?v=0297c3" in idx and "./"+name+"?v=0297c3" in entries
+    for name, ver in [("pet-blanket.css", "0297c3"), ("pet-game.js", "0298c1"), ("db.js", "0298c1")]:
+        assert f"{name}?v={ver}" in idx and f"./{name}?v={ver}" in entries
     for path in ["pet-hide.css","pet-game.css","pet-bond30.css","pet-sleep.css","pet-illustration.js","assets/hq-baby/animal-face.webp","assets/animal-drowsy-mouth.webp","assets/bond30/baby-animal.svg"]:
         assert (ROOT/path).read_bytes() == subprocess.check_output(["git","show",f"{BASE}:{path}"],cwd=ROOT), path
     before=subprocess.check_output(["git","show",f"{BASE}:db.js"],cwd=ROOT).decode()
-    assert (ROOT/"db.js").read_text() == before.replace("const APP_VERSION='0.2.96';","const APP_VERSION='0.2.97';")
+    assert (ROOT/"db.js").read_text() == before.replace("const APP_VERSION='0.2.96';","const APP_VERSION='0.2.98-candidate.1';")
     print("PASS static protected assets / DB version only / complete cache 351",flush=True)
 def layering(page):
     return page.evaluate("""() => {

@@ -1,0 +1,41 @@
+name: Feast R1 integration and regression QA
+on:
+  push:
+    branches: [candidate-pet-feast-r1]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: node --check pet-game.js && node --check db.js && node --check service-worker.js
+      - run: |
+          node tests/sw_cache_priority_qa.cjs
+          node tests/pet_care_model_qa.cjs
+          node tests/sleep_controller_qa.cjs
+          node tests/sleep_integration_qa.cjs
+      - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
+      - run: |
+          python tests/pet_feast_animal_integration_qa.py
+          python tests/pet_meal_animal_integration_qa.py
+          python tests/pet_hide_animal_integration_qa.py
+          python tests/pet_blanket_r3_browser_qa.py
+          python tests/pet_snack_animal_integration_qa.py
+          git worktree add --detach "$RUNNER_TEMP/ham-v0297" e15450e5849c13318c1ce2318c960e779089a9a4
+          python tests/wallet_transfer_browser_qa.py "$RUNNER_TEMP/ham-v0297" .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feast-r1-integration-evidence
+          path: artifacts/feast-r1/

@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BASE_MAIN_SHA = "a72284ed4f357b1514f773449c99c68805b14a8c"
-EXPECTED_VERSION = "0.2.97"
+EXPECTED_VERSION = "0.2.98-candidate.1"
 EXPECTED_SW_COUNT = 351
 EXPECTED_CACHE = f"household-asset-manager-v{EXPECTED_VERSION}"
 
@@ -39,7 +39,7 @@ def verify_sw_files_on_disk():
     entries = re.findall(r"'([^']+)'", m.group(1))
     assert len(entries) == len(set(entries)), "Duplicate entries in SW FILES"
     assert len(entries) == EXPECTED_SW_COUNT, f"Expected {EXPECTED_SW_COUNT} SW entries, got {len(entries)}"
-    assert "./pet-meal.css?v=0295" in entries, "Missing ./pet-meal.css?v=0295 in SW FILES"
+    assert "./pet-meal.css?v=0298c1" in entries, "Missing ./pet-meal.css?v=0298c1 in SW FILES"
     for e in entries:
         rel = e.split("?", 1)[0].lstrip("./")
         if rel == "":
@@ -265,14 +265,21 @@ def main():
             assert read_pet_state(page)["idle"], "fruit did not return to idle"
             report["checks"]["T4_fruit_apple_3bites_happy_idle"] = "PASS"
 
-            # T5: feast unchanged (legacy .pet-care-food, no .pet-care-meal svg)
+            # T5: feast R1 on animal:baby (4-bite platter, plate retained, 1650ms happy ★, natural idle)
             page.click('#petActions [data-pet-action="feast"]')
             page.wait_for_timeout(150)
             fst = read_pet_state(page)
-            assert not fst["idle"] and fst["foodDisp"] == "block" and fst["mealDisp"] == "none" and fst["phase"] == "" and fst["mealSvgCount"] == 0, fst
-            page.wait_for_timeout(1600)
+            assert not fst["idle"] and fst["mealDisp"] == "block" and fst["phase"] == "offer" and fst["mealSvgCount"] == 1, fst
+            for b in range(1, 5):
+                page.wait_for_function("(n) => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'bite-' + n", arg=b, timeout=3000)
+                plate_ok = page.evaluate("() => { const p = document.querySelector('#petAvatar .feast-plate'); return !!p && getComputedStyle(p).display !== 'none' && getComputedStyle(p).visibility === 'visible'; }")
+                assert plate_ok, f"feast plate hidden at bite-{b}"
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'happy'", timeout=3000)
+            fst_happy = read_pet_state(page)
+            assert fst_happy["phase"] == "happy" and "★" in fst_happy["emoteContent"], fst_happy
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.classList.contains('pet-mood-idle')", timeout=4000)
             assert read_pet_state(page)["idle"], "feast did not return to idle"
-            report["checks"]["T5_feast_unchanged"] = "PASS"
+            report["checks"]["T5_feast_r1_4bites_happy_idle"] = "PASS"
 
             # T6: 4 directions turn to front on meal start
             for dir_val in ("left", "right", "back", "front"):
