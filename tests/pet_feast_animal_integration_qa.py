@@ -244,4 +244,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        import traceback
+        tb = traceback.format_exc().strip().splitlines()
+        msg = " | ".join(tb[-4:])
+        print(f"::error::FEAST_QA_FAIL: {msg}", flush=True)
+        raise
