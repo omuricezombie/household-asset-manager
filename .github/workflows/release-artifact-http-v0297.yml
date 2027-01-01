@@ -1,0 +1,51 @@
+name: Release artifact HTTP full comparison v0.2.97
+on:
+  push:
+    branches: [qa/release-observer-v0297-full]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download fixed Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/omuricezombie/household-asset-manager/actions/artifacts/18392404332/zip > pages.zip
+          echo '51836a2c9452489f867b696d588907d8f3e043ac98787d3a0cc4ca0a3b9056fb  pages.zip' | sha256sum -c -
+      - name: Compare artifact files against production HTTP
+        run: |
+          python - <<'PY'
+          import zipfile, tarfile, hashlib, urllib.request, urllib.parse, concurrent.futures, json
+          origin='https://omuricezombie.github.io/household-asset-manager/'
+          with zipfile.ZipFile('pages.zip') as z:
+              assert z.testzip() is None
+              with z.open('artifact.tar') as f, tarfile.open(fileobj=f,mode='r|*') as t:
+                  files=[]
+                  for m in t:
+                      if m.isfile():
+                          p=m.name.removeprefix('./')
+                          assert p and not p.startswith('/') and '..' not in p.split('/')
+                          files.append((p,hashlib.sha256(t.extractfile(m).read()).hexdigest()))
+          assert len(files)==648 and len({p for p,h in files})==648, len(files)
+          def check(item):
+              p,h=item
+              url=origin+urllib.parse.quote(p,safe='/')
+              try:
+                  req=urllib.request.Request(url,headers={'Accept-Encoding':'identity','User-Agent':'release-observer-r1'})
+                  with urllib.request.urlopen(req,timeout=20) as r:
+                      assert r.status==200 and r.geturl()==url, (r.status,r.geturl())
+                      actual=hashlib.sha256(r.read()).hexdigest()
+                  return dict(path=p,expected=h,actual=actual,match=h==actual)
+              except Exception as e:
+                  return dict(path=p,match=False,error=str(e))
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              results=list(pool.map(check,files))
+          for r in results: print(json.dumps(r))
+          passed=sum(r['match'] for r in results)
+          print(json.dumps(dict(total=len(results),passed=passed,failed=len(results)-passed)))
+          assert passed==len(results)
+          PY
