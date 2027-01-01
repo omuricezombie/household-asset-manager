@@ -16,6 +16,7 @@ import http.server
 import socketserver
 import threading
 from pathlib import Path
+from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +76,8 @@ def run_qa():
             for width, height in ((360, 740), (390, 844)):
                 ctx = browser.new_context(viewport={"width": width, "height": height})
                 page = ctx.new_page()
+                # Keep both ATM fixture dates in the past, including on the first of a month.
+                page.clock.set_fixed_time(datetime(2026, 12, 15, 12, tzinfo=timezone.utc))
                 page.on("pageerror", lambda e: errors.append(f"pageerror({width}): {e}"))
                 page.on("console", lambda m: errors.append(f"console.error({width}): {m.text}") if m.type == "error" else None)
 

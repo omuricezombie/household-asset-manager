@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 from ocr_release_qa import serve, SCOPE, wait_for_async_condition
 
-CAND = '0.2.96'
+CAND = '0.2.97'
 SPECIES = ['animal', 'fantasy', 'fairy', 'yokai', 'dino']
 SLEEP_POSE = {'animal', 'fairy'}  # species with an accepted sleep overlay PNG
 checks, errors = [], []
@@ -231,13 +231,13 @@ def main(d288, d289, dcand):
                     sw.wait_for_function('v => HAM?.DB?.APP_VERSION === v && !document.body.classList.contains("app-booting")', arg=version, timeout=30000)
                     wait_cache(version, n)
 
-                switch(root / 'cand', CAND, 350)
-                ck('real SW update 0.2.89 -> candidate: only one cache, 350 entries', True)
+                switch(root / 'cand', CAND, 351)
+                ck('real SW update 0.2.89 -> candidate: only one cache, 351 entries', True)
                 after = sw.evaluate('HAM.DB.readAllStores()')
                 ck('update keeps all non-meta stores identical', all(after[k] == before[k] for k in before if k != 'meta'))
                 # every cached entry is HTTP-ok; the 28 new assets are byte-identical to disk
                 res = sw.evaluate("""async () => {
-                  const c = await caches.open('household-asset-manager-v0.2.96'), keys = await c.keys(), out = {caches: await caches.keys(), total: keys.length, bad: [], bond30: {}};
+                  const c = await caches.open('household-asset-manager-v0.2.97'), keys = await c.keys(), out = {caches: await caches.keys(), total: keys.length, bad: [], bond30: {}};
                   for (const r of keys) {
                     const x = await c.match(r); if (!x || !x.ok) out.bad.push(r.url);
                     if (r.url.includes('/assets/bond30/')) {
@@ -255,7 +255,7 @@ def main(d288, d289, dcand):
                 files = eval(sw_src[i + len('const FILES='):j + 1])  # trusted, own repo
                 missing = [f for f in files if f not in ('./',) and not (dcand / f.split('?')[0].lstrip('./')).exists()]
                 ck('every service-worker FILES entry exists on disk', not missing, missing[:3])
-                ck('FILES has 350 unique entries', len(files) == 350 == len(set(files)), (len(files), len(set(files))))
+                ck('FILES has 351 unique entries', len(files) == 351 == len(set(files)), (len(files), len(set(files))))
 
                 # offline re-display with pet overlay
                 sw.evaluate("""async () => { await HAM.PetGame.replaceStoredData(async () => {
@@ -283,7 +283,7 @@ def main(d288, d289, dcand):
                 ck('rollback to v0.2.89 (cache swapped, 316 entries) keeps data incl. petBond30V1 row',
                    back['settings'] and any(r['key'] == 'petBond30V1:qa-sw' for r in back['settings']) and any(r['key'] == 'qaSentinel' for r in back['settings']))
                 ck('rollback: old app shows no bond30 layer', sw.locator('.bond30-layer').count() == 0)
-                switch(root / 'cand', CAND, 350)
+                switch(root / 'cand', CAND, 351)
                 def norm_stores(st):
                     out = json.loads(json.dumps(st))
                     for row in out.get('settings', []):
@@ -297,8 +297,8 @@ def main(d288, d289, dcand):
                 # v0.2.88 -> candidate
                 switch(root / 'v0288', '0.2.88', None)
                 ck('rollback to v0.2.88 works', sw.evaluate('HAM.DB.APP_VERSION') == '0.2.88')
-                switch(root / 'cand', CAND, 350)
-                ck('v0.2.88 -> candidate update, 350-entry cache', sw.evaluate('HAM.DB.APP_VERSION') == CAND)
+                switch(root / 'cand', CAND, 351)
+                ck('v0.2.88 -> candidate update, 351-entry cache', sw.evaluate('HAM.DB.APP_VERSION') == CAND)
                 browser.close()
     ck('zero console/page errors', not errors, errors[:5])
     out = Path('artifacts'); out.mkdir(exist_ok=True)
