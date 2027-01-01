@@ -39,10 +39,11 @@ jobs:
         run: python tests/pet_blanket_r3_browser_qa.py
       - name: Snack integration QA
         run: python tests/pet_snack_animal_integration_qa.py
-      - name: Wallet transfer regression QA vs v0.2.97
+      - name: Wallet transfer regression QA
         run: |
-          git worktree add --detach "$RUNNER_TEMP/ham-v0297" e15450e5849c13318c1ce2318c960e779089a9a4
-          python tests/wallet_transfer_browser_qa.py "$RUNNER_TEMP/ham-v0297" .
+          git worktree add --detach "$RUNNER_TEMP/ham-v0285-stable" f7b4c17b025b436c5b5ced307beb869a1608093e
+          python tests/wallet_transfer_browser_qa.py "$RUNNER_TEMP/ham-v0285-stable" .
+          python tests/wallet_history_ui_0294_qa.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
