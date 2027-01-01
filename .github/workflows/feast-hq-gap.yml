@@ -1,0 +1,27 @@
+name: Feast HQ gap regression
+on:
+  push:
+    branches: [qa/feast-0298c1-hq-fix]
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright pillow && python -m playwright install --with-deps chromium
+      - run: python tests/hq_browser_qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feast-hq-gap
+          path: |
+            AI_QA_0280.json
+            artifacts/cache-diagnostics*.json
