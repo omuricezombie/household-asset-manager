@@ -1,0 +1,27 @@
+name: Blanket R3 integration and lifecycle
+on:
+  push:
+    branches: [candidate-pet-blanket-r3-c3]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node --check pet-game.js && node --check db.js && node --check service-worker.js
+      - run: pip install playwright pillow && playwright install --with-deps chromium
+      - run: python tests/pet_blanket_r3_browser_qa.py
+      - run: python tests/pet_blanket_r3_gap_qa.py
+      - run: python tests/pet_hide_animal_integration_qa.py
+      - run: python tests/pet_hide_r2_gap_qa.py
+      - run: python tests/pet_meal_animal_integration_qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blanket-r3-evidence
+          path: artifacts/blanket-r3/

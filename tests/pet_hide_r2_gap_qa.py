@@ -21,7 +21,7 @@ from pet_hide_animal_integration_qa import (
 BASE_SHA = os.environ.get(
     "HAM_BASE_SHA", "b13e6c58a947213f79dc5db4e3b786de517a40f9"
 )
-EXPECTED_CACHE = "household-asset-manager-v0.2.96"
+EXPECTED_CACHE = "household-asset-manager-v0.2.97-candidate.3"
 
 
 class SwitchableHTTPServer(http.server.ThreadingHTTPServer):
@@ -452,7 +452,7 @@ def sw_snapshot(page, server, label):
         for(const name of await caches.keys()){
             const c = await caches.open(name);
             const urls = (await c.keys()).map(r=>r.url);
-            entries.push({name,count:urls.length,first:urls.slice(0,5),hide:urls.some(u=>u.includes('pet-hide.css?v=0296')),game:urls.some(u=>u.includes('pet-game.js?v=0296'))});
+            entries.push({name,count:urls.length,first:urls.slice(0,5),hide:urls.some(u=>u.includes('pet-hide.css?v=0296')),game:urls.some(u=>u.includes('pet-game.js?v=0297c3'))});
         }
         return {entries,controller:worker(navigator.serviceWorker.controller),active:worker(reg?.active),waiting:worker(reg?.waiting),installing:worker(reg?.installing),scopes:(await navigator.serviceWorker.getRegistrations()).map(r=>r.scope),css:!!document.querySelector('link[href*="pet-hide.css?v=0296"]')};
     }"""), flush=True)
@@ -508,7 +508,7 @@ def test_sw_upgrade_and_offline_reload(
                 if (!keys.includes(expected) || keys.some(k=>k.startsWith('household-asset-manager-') && k!==expected)) return false;
                 const cache = await caches.open(expected);
                 const reqs = await cache.keys();
-                return reqs.some(r=>r.url.includes('pet-hide.css?v=0296')) && reqs.some(r=>r.url.includes('pet-game.js?v=0296'));
+                return reqs.some(r=>r.url.includes('pet-hide.css?v=0296')) && reqs.some(r=>r.url.includes('pet-game.js?v=0297c3'));
             }""", EXPECTED_CACHE)
             if ready is True:
                 break
