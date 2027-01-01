@@ -1,0 +1,7 @@
+{
+  "request_id": "blanket-r3-verify-20270101-r1",
+  "source_sha": "04375f02500c717c385d562abfc06b028d698ad5",
+  "source_path": "qa/pet-blanket-r3-single.html",
+  "delivery_sha": "8dca6c3768fa4436a92964d38b8e180f07d92e01",
+  "delivery_branch": "human-qa-blanket-r3"
+}
