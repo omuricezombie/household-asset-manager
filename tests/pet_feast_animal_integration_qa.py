@@ -81,7 +81,7 @@ def seed_pet_js(species: str, points: int, bond30: bool = True, stage_override: 
         if ({'true' if bond30 else 'false'}) {{
             await DB.put('settings', {{
                 key: 'petBondJournalV1:' + pet.id,
-                value: {{ version: 1, days: 30, firstDay: '2026-08-01', lastDay: today, milestones: {{ '7': '2026-08-07', '30': '2026-08-30' }} }}
+                value: {{ version: 1, days: 30, firstDay: '2025-01-01', lastDay: '2025-01-30', milestones: {{ '7': '2025-01-07', '30': '2025-01-30' }} }}
             }});
             await DB.put('settings', {{
                 key: 'petBond30V1:' + pet.id,
@@ -92,7 +92,7 @@ def seed_pet_js(species: str, points: int, bond30: bool = True, stage_override: 
 
 
 def load_pet_screen(page):
-    page.reload(wait_until="networkidle")
+    page.reload(wait_until="domcontentloaded")
     page.wait_for_function("() => !!window.HAM?.PetGame && !document.body.classList.contains('app-booting')")
     page.click("#petNav")
     page.wait_for_selector("#petAvatar .pet-character")
