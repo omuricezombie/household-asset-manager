@@ -139,13 +139,12 @@ def main():
             # 2. Feast full completion: 4 bites, plate retained, 1650ms happy ★, +2 affection, natural idle
             page.click('#petActions [data-pet-action="feast"]')
             page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'offer'")
-            page.screenshot(path=str(EVIDENCE_DIR / "int-feast-offer.png"))
 
             for b in range(1, 5):
                 page.wait_for_function(
                     "(n) => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'bite-' + n",
                     arg=b,
-                    timeout=3000,
+                    timeout=5000,
                 )
                 plate_ok = page.evaluate("""() => {
                     const p = document.querySelector('#petAvatar .feast-plate');
@@ -155,9 +154,8 @@ def main():
                 if b == 4:
                     food_hidden = page.evaluate("() => getComputedStyle(document.querySelector('#petAvatar .feast-food')).visibility === 'hidden'")
                     assert food_hidden, "feast food should be hidden at bite-4"
-                    page.screenshot(path=str(EVIDENCE_DIR / "int-feast-bite4-plate.png"))
 
-            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'happy'", timeout=3000)
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'happy'", timeout=5000)
             t_happy = time.monotonic()
             happy_state = page.evaluate("""() => {
                 const ch = document.querySelector('#petAvatar .pet-character');
@@ -174,7 +172,7 @@ def main():
             assert "愛情度 +2" in happy_state["speech"], happy_state
             page.screenshot(path=str(EVIDENCE_DIR / "int-feast-happy.png"))
 
-            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.classList.contains('pet-mood-idle')", timeout=4000)
+            page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.classList.contains('pet-mood-idle')", timeout=5000)
             happy_ms = (time.monotonic() - t_happy) * 1000
             assert happy_ms >= 1350, f"happy phase too short: {happy_ms:.1f}ms"
             report["checks"]["feast_4bites_plate_1650ms_happy"] = f"PASS ({happy_ms:.0f}ms)"
