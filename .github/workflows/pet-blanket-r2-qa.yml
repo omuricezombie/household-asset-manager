@@ -1,0 +1,95 @@
+name: Pet blanket R2 QA
+on:
+  push:
+    branches: [qa/pet-blanket-animal-baby-r2]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Browser QA
+        run: |
+          python -m http.server 8765 > /tmp/blanket-server.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import hashlib
+          Path('blanket-evidence').mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':390,'height':844})
+              errors=[]
+              page.on('pageerror',lambda e: errors.append(str(e)))
+              page.goto('http://localhost:8765/qa/pet-blanket-r2.html')
+              for name in ['animal-base','animal-face']:
+                  assert page.evaluate("(name)=>fetch('../assets/hq-baby/'+name+'.webp').then(r=>r.ok)",name)
+              for direction in ['0','1','2','3']:
+                  page.select_option('#dir',direction)
+                  page.click('#play')
+                  assert page.locator('#stage').get_attribute('data-phase')=='cover'
+                  page.wait_for_timeout(400)
+                  page.screenshot(path=f'blanket-evidence/cover-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=doze]')
+                  assert page.locator('#pet').evaluate("e=>getComputedStyle(e).backgroundPositionX")=='50%'
+                  assert page.locator('#ribbon').is_visible()
+                  page.wait_for_timeout(500)
+                  page.screenshot(path=f'blanket-evidence/doze-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=wake]')
+                  page.screenshot(path=f'blanket-evidence/wake-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=idle]')
+              page.uncheck('#equip')
+              assert not page.locator('#ribbon').is_visible()
+              page.check('#equip')
+              page.click('#play')
+              page.click('#play')
+              page.click('#stop')
+              page.wait_for_timeout(3700)
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.click('#play')
+              page.select_option('#dir','2')
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.click('#play')
+              page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.emulate_media(reduced_motion='reduce')
+              page.click('#play')
+              assert page.locator('#pet').evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
+              assert not errors,errors
+              browser.close()
+          print('BLANKET_R2_BROWSER_PASS',hashlib.sha256(Path('qa/pet-blanket-r2.html').read_bytes()).hexdigest())
+          PY
+      - name: Package standalone HTML
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64,re,hashlib
+          src=Path('qa/pet-blanket-r2.html')
+          def embed(m):
+              p=(src.parent/m.group(1)).resolve()
+              mime='image/svg+xml' if p.suffix=='.svg' else 'image/webp'
+              return 'url(data:'+mime+';base64,'+base64.b64encode(p.read_bytes()).decode()+')'
+          s=re.sub(r"url\('([^']+)'\)",embed,src.read_text())
+          out=Path('blanket-evidence/pet-blanket-r2-single.html')
+          out.write_text(s)
+          print('BLANKET_SINGLE',out.stat().st_size,hashlib.sha256(out.read_bytes()).hexdigest())
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(offline=True)
+              page.goto(out.resolve().as_uri())
+              page.click('#play')
+              page.wait_for_selector('#stage[data-phase=doze]')
+              page.wait_for_selector('#stage[data-phase=idle]')
+              b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blanket-r2-evidence
+          path: blanket-evidence/
