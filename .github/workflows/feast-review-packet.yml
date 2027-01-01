@@ -1,0 +1,27 @@
+name: Feast independent review packet
+on:
+  push:
+    branches: [qa/feast-independent-review-packet]
+permissions:
+  contents: read
+jobs:
+  packet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          mkdir -p packet
+          git diff e15450e5849c13318c1ce2318c960e779089a9a4 bf7bec2b21141ef7dc2296e584e62292fa979ac2 > packet/product.diff.txt
+          git diff bf7bec2b21141ef7dc2296e584e62292fa979ac2 f3e406f733fa7a2ec0efd7078fc09a26a8e352a5 > packet/qa.diff.txt
+          git show 713fd6455f7d92568340ed09315fa11b2e5a6efd:qa/pet-feast-animal-baby-r1.html > packet/prototype.html
+          for f in pet-game.js pet-meal.css db.js; do git show bf7bec2b21141ef7dc2296e584e62292fa979ac2:$f > packet/$f.txt; done
+          cp tests/pet_feast_animal_integration_qa.py tests/pet_meal_animal_integration_qa.py tests/hq_browser_qa.py packet/
+          cp docs/qa/PET-FEAST-ANIMAL-BABY-R1-INTEGRATION-HANDOFF.md packet/
+          sha256sum packet/* > packet/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feast-independent-review-packet
+          path: packet/
