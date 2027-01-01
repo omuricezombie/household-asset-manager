@@ -1,0 +1,184 @@
+name: Feast animal baby R1 browser QA
+on:
+  push:
+    branches: [qa/pet-feast-animal-baby-r1]
+    paths:
+      - '.github/workflows/feast-animal-baby-r1-qa.yml'
+      - 'qa/pet-feast-animal-baby-r1.html'
+      - 'tests/pet_feast_animal_baby_r1_qa.py'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p feast-qa
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          import {pathToFileURL} from 'node:url';
+
+          const path = 'qa/pet-feast-animal-baby-r1.html';
+          const html = fs.readFileSync(path);
+          console.log('SHA256', crypto.createHash('sha256').update(html).digest('hex'), 'bytes', html.length);
+
+          const browser = await chromium.launch();
+          const page = await browser.newPage({viewport: {width: 390, height: 844}});
+          const errors = [];
+          page.on('pageerror', e => errors.push(e.message));
+          const stage = page.locator('#stage');
+          const waitClass = cls => page.waitForFunction(c => document.querySelector('#stage').classList.contains(c), cls);
+          const idle = () => page.waitForFunction(() => document.querySelector('#status').textContent === '待機');
+
+          try {
+            await page.goto(pathToFileURL(process.cwd() + '/' + path).href);
+            await idle();
+
+            // 1. 4 directions + 30-day decoration
+            await page.locator('#bond30').check();
+            for (let i = 0; i < 4; i++) {
+              await page.locator('[data-dir="' + i + '"]').click();
+              const pos = parseFloat(await page.locator('#pet').evaluate(e => e.style.backgroundPosition));
+              const bpos = parseFloat(await page.locator('#bond30Layer').evaluate(e => e.style.backgroundPosition));
+              assert.ok(Math.abs(pos - i * 100 / 3) < 0.05);
+              assert.ok(Math.abs(bpos - i * 100 / 3) < 0.05);
+              assert.equal(await page.locator('#bond30Layer').evaluate(e => getComputedStyle(e).visibility), 'visible');
+            }
+            await page.screenshot({path: 'feast-qa/dir3-bond30.png'});
+
+            // 2. Existing meals regression (meal, snack, fruit) in new & old mode
+            for (const [food, count] of [['meal', 3], ['snack', 2], ['fruit', 3]]) {
+              await page.locator('button[data-food="' + food + '"]').click();
+              await waitClass('preview');
+              assert.equal(await page.locator('.apple').evaluate(e => getComputedStyle(e).animationName), 'mealPreview');
+              for (let i = 1; i <= count; i++) {
+                await page.waitForFunction(n => document.querySelector('#stage').dataset.bite === String(n), i);
+                assert.equal(await page.locator('#holes circle').count(), i);
+              }
+              if (food === 'meal') {
+                assert.equal(await page.locator('#foodShape path').nth(1).evaluate(e => getComputedStyle(e).display), 'none');
+                assert.notEqual(await page.locator('#foodShape path').nth(0).evaluate(e => getComputedStyle(e).display), 'none');
+              }
+              await waitClass('happy');
+              assert.equal(await stage.locator('.spark').innerText(), food === 'snack' ? '✿' : '✦');
+              if (food === 'snack') {
+                assert.ok((await page.locator('#pet').evaluate(e => getComputedStyle(e).animationName)).includes('snack290-happy-face'));
+                assert.equal(await stage.locator('.spark').evaluate(e => getComputedStyle(e).color), 'rgb(226, 109, 151)');
+              }
+              await idle();
+            }
+
+            await page.locator('#mode').selectOption('old');
+            for (const food of ['meal', 'snack', 'fruit', 'feast']) {
+              await page.locator('button[data-food="' + food + '"]').click();
+              await waitClass('legacy');
+              await waitClass('chew');
+              assert.equal(await stage.getAttribute('data-bite'), '0');
+              await waitClass('happy');
+              await idle();
+            }
+            await page.locator('#mode').selectOption('new');
+
+            // 3. Feast normal completion (1x): 4 bites, plate retained, longer happy, natural idle
+            await page.locator('#speed').selectOption('1');
+            await page.locator('button[data-food="feast"]').click();
+            await waitClass('preview');
+            await page.screenshot({path: 'feast-qa/feast-offer.png'});
+            for (let i = 1; i <= 4; i++) {
+              await page.waitForFunction(n => document.querySelector('#stage').dataset.bite === String(n), i);
+              assert.equal(await page.locator('#holes circle').count(), i);
+              const plateVisible = await page.locator('.feast-plate').evaluate(
+                e => getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility === 'visible'
+              );
+              assert.ok(plateVisible, 'feast plate must remain visible at bite ' + i);
+              await page.screenshot({path: 'feast-qa/feast-bite-' + i + '.png'});
+            }
+            await waitClass('happy');
+            const happyStart = Date.now();
+            assert.equal(await stage.locator('.spark').innerText(), '★');
+            await page.screenshot({path: 'feast-qa/feast-happy.png'});
+            await idle();
+            const happyMs = Date.now() - happyStart;
+            assert.ok(happyMs >= 1350, 'feast happy too short: ' + happyMs);
+
+            // 4. Feast shortened completion (0.25x)
+            await page.locator('#speed').selectOption('0.25');
+            await page.locator('button[data-food="feast"]').click();
+            await waitClass('preview');
+            for (let i = 1; i <= 4; i++) {
+              await page.waitForFunction(n => document.querySelector('#stage').dataset.bite === String(n), i);
+            }
+            await waitClass('happy');
+            await idle();
+            await page.locator('#speed').selectOption('1');
+
+            // 5. Rapid clicks, mid-action switch, stop
+            await page.locator('button[data-food="feast"]').click();
+            await page.locator('button[data-food="feast"]').click();
+            await page.locator('button[data-food="snack"]').click();
+            await page.locator('button[data-food="feast"]').click();
+            assert.equal(await stage.getAttribute('data-food'), 'feast');
+            await page.locator('#stop').click();
+            await idle();
+
+            // 6. Sleep & wake
+            await page.locator('#sleepBtn').click();
+            await page.waitForFunction(() => document.querySelector('#stage').dataset.sleepState === 'sleep');
+            assert.equal(await page.locator('#bond30Layer').evaluate(e => getComputedStyle(e).visibility), 'hidden');
+            await page.screenshot({path: 'feast-qa/sleep-bond30.png'});
+            await page.locator('#wakeBtn').click();
+            await page.waitForFunction(() => document.querySelector('#stage').dataset.sleepState === 'wake');
+            await idle();
+            assert.equal(await page.locator('#bond30Layer').evaluate(e => getComputedStyle(e).visibility), 'visible');
+
+            // 7. Visibility hide & restore
+            await page.locator('button[data-food="feast"]').click();
+            await waitClass('preview');
+            await page.evaluate(() => {
+              Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+              document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await idle();
+            await page.evaluate(() => {
+              Object.defineProperty(document, 'hidden', {configurable: true, get: () => false});
+              document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await page.locator('#speed').selectOption('0.25');
+            await page.locator('button[data-food="feast"]').click();
+            await waitClass('happy');
+            await idle();
+            await page.locator('#speed').selectOption('1');
+
+            // 8. Reduced motion
+            const rmCtx = await browser.newContext({viewport: {width: 390, height: 844}, reducedMotion: 'reduce'});
+            const rmPage = await rmCtx.newPage();
+            rmPage.on('pageerror', e => errors.push(e.message));
+            await rmPage.goto(pathToFileURL(process.cwd() + '/' + path).href);
+            await rmPage.locator('#speed').selectOption('0.25');
+            await rmPage.locator('button[data-food="feast"]').click();
+            await rmPage.waitForFunction(() => document.querySelector('#stage').classList.contains('happy'));
+            assert.equal(await rmPage.locator('#pet').evaluate(e => getComputedStyle(e).animationName), 'none');
+            await rmPage.waitForFunction(() => document.querySelector('#status').textContent === '待機');
+            await rmCtx.close();
+
+            assert.deepEqual(errors, []);
+            console.log('PASS: feast R1 4-bite, plate retention, longer happy, shortened mode, 4-dir, bond30, sleep/wake, visibility, rapid switch, reduced motion, existing meals regression.');
+          } finally {
+            await browser.close();
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feast-animal-baby-r1-evidence
+          path: feast-qa/
