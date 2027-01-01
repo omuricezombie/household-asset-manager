@@ -11,8 +11,8 @@ from playwright.sync_api import sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BASE_MAIN_SHA = "a72284ed4f357b1514f773449c99c68805b14a8c"
-EXPECTED_VERSION = "0.2.95-candidate.1"
-EXPECTED_SW_COUNT = 349
+EXPECTED_VERSION = "0.2.97-candidate.2"
+EXPECTED_SW_COUNT = 351
 EXPECTED_CACHE = f"household-asset-manager-v{EXPECTED_VERSION}"
 
 
@@ -39,7 +39,7 @@ def verify_sw_files_on_disk():
     entries = re.findall(r"'([^']+)'", m.group(1))
     assert len(entries) == len(set(entries)), "Duplicate entries in SW FILES"
     assert len(entries) == EXPECTED_SW_COUNT, f"Expected {EXPECTED_SW_COUNT} SW entries, got {len(entries)}"
-    assert "./pet-meal.css?v=0295c1" in entries, "Missing ./pet-meal.css?v=0295c1 in SW FILES"
+    assert "./pet-meal.css?v=0295" in entries, "Missing ./pet-meal.css?v=0295 in SW FILES"
     for e in entries:
         rel = e.split("?", 1)[0].lstrip("./")
         if rel == "":
