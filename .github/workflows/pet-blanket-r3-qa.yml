@@ -1,0 +1,102 @@
+name: Pet blanket R3 QA
+on:
+  push:
+    branches: [qa/pet-blanket-animal-baby-r3]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Browser QA
+        run: |
+          python -m http.server 8765 > /tmp/blanket-server.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import hashlib
+          Path('blanket-evidence').mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':390,'height':844})
+              errors=[]
+              page.on('pageerror',lambda e: errors.append(str(e)))
+              page.goto('http://localhost:8765/qa/pet-blanket-r3.html')
+              for name in ['animal-base','animal-face']:
+                  assert page.evaluate("(name)=>fetch('../assets/hq-baby/'+name+'.webp').then(r=>r.ok)",name)
+              for direction in ['0','1','2','3']:
+                  page.select_option('#dir',direction)
+                  page.click('#play')
+                  assert page.locator('#stage').get_attribute('data-phase')=='cover'
+                  assert page.locator('#pet').evaluate("e=>getComputedStyle(e).zIndex")=='0'
+                  assert page.locator('.quilt').evaluate("e=>getComputedStyle(e).zIndex")=='1'
+                  assert page.locator('#ribbon').evaluate("e=>getComputedStyle(e).zIndex")=='auto'
+                  page.wait_for_timeout(400)
+                  assert page.evaluate("""()=>{const r=document.querySelector('#ribbon').getBoundingClientRect(),q=document.querySelector('.quilt').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,q.y+q.height/2).classList.contains('quilt')}""")
+                  page.screenshot(path=f'blanket-evidence/cover-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=doze]')
+                  assert page.locator('#pet').evaluate("e=>getComputedStyle(e).backgroundPositionX")=='50%'
+                  assert page.locator('#ribbon').is_visible()
+                  assert page.locator('#pet').evaluate("e=>getComputedStyle(e).zIndex")=='0'
+                  assert page.locator('.quilt').evaluate("e=>getComputedStyle(e).zIndex")=='1'
+                  page.wait_for_timeout(500)
+                  page.screenshot(path=f'blanket-evidence/doze-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=wake]')
+                  page.screenshot(path=f'blanket-evidence/wake-{direction}.png')
+                  page.wait_for_selector('#stage[data-phase=idle]')
+              assert page.locator('.quilt').evaluate("e=>getComputedStyle(e).opacity")=='0' or page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.uncheck('#equip')
+              assert not page.locator('#ribbon').is_visible()
+              page.check('#equip')
+              page.click('#play')
+              page.click('#play')
+              page.click('#stop')
+              page.wait_for_timeout(3700)
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.click('#play')
+              page.select_option('#dir','2')
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.click('#play')
+              page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+              assert page.locator('#stage').get_attribute('data-phase')=='idle'
+              page.emulate_media(reduced_motion='reduce')
+              page.click('#play')
+              assert page.locator('#pet').evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
+              assert not errors,errors
+              browser.close()
+          print('BLANKET_R3_BROWSER_PASS',hashlib.sha256(Path('qa/pet-blanket-r3.html').read_bytes()).hexdigest())
+          PY
+      - name: Package standalone HTML
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64,re,hashlib
+          src=Path('qa/pet-blanket-r3.html')
+          def embed(m):
+              p=(src.parent/m.group(1)).resolve()
+              mime='image/svg+xml' if p.suffix=='.svg' else 'image/webp'
+              return 'url(data:'+mime+';base64,'+base64.b64encode(p.read_bytes()).decode()+')'
+          s=re.sub(r"url\('([^']+)'\)",embed,src.read_text())
+          out=Path('blanket-evidence/pet-blanket-r3-single.html')
+          out.write_text(s)
+          print('BLANKET_SINGLE',out.stat().st_size,hashlib.sha256(out.read_bytes()).hexdigest())
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(offline=True)
+              page.goto(out.resolve().as_uri())
+              page.click('#play')
+              page.wait_for_selector('#stage[data-phase=doze]')
+              page.wait_for_selector('#stage[data-phase=idle]')
+              b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blanket-r3-evidence
+          path: blanket-evidence/
