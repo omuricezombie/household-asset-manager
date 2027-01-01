@@ -1,0 +1,18 @@
+name: Blanket R3 c3 delivery fixture QA
+on:
+  push:
+    branches: [qa/blanket-0297c3-fixture-check]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: pip install playwright && playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8765 --directory qa-publish >/tmp/server.log 2>&1 &
+          python tests/blanket_delivery_fixture_qa.py

@@ -1,0 +1,31 @@
+import pathlib,re,subprocess,urllib.parse
+from playwright.sync_api import sync_playwright
+root=pathlib.Path('qa-publish')
+source='cdd30436fad338b5a0b17a3e25382daa8e63273d'
+sw=(root/'service-worker.js').read_text()
+paths=set(urllib.parse.urlsplit(x).path.removeprefix('./') or 'index.html' for x in re.findall(r"'(\./[^']*)'",sw.split('const FILES=[',1)[1].split('];',1)[0]))
+paths.add('index.html')
+for p in sorted(paths):
+    expected=subprocess.check_output(['git','rev-parse',source+':'+p],text=True).strip()
+    actual=subprocess.check_output(['git','hash-object',str(root/p)],text=True).strip()
+    assert expected==actual,(p,expected,actual)
+print('ASSET_MATCH',len(paths),flush=True)
+with sync_playwright() as pw:
+    browser=pw.chromium.launch()
+    page=browser.new_page()
+    page.goto('http://127.0.0.1:8765/qa-fixture.html')
+    page.click('#seed')
+    page.wait_for_function("document.querySelector('#status').textContent.includes('準備完了')")
+    page.goto('http://127.0.0.1:8765/index.html')
+    page.wait_for_function("window.HAM?.PetGame && !document.body.classList.contains('app-booting')")
+    page.click('#petNav')
+    page.wait_for_selector('#petRoom .pet-character[data-type=animal][data-growth=baby]')
+    assert page.locator('[data-pet-action=blanket]').is_enabled()
+    page.click('[data-pet-action=blanket]')
+    page.wait_for_selector('[data-blanket-phase=cover]')
+    page.wait_for_selector('[data-blanket-phase=wake]')
+    page.goto('http://127.0.0.1:8765/qa-fixture.html')
+    page.click('#seed')
+    page.wait_for_function("document.querySelector('#status').textContent.includes('上書き拒否')")
+    print('FIXTURE_PASS blanket enabled, baby, action, overwrite refused',flush=True)
+    browser.close()
