@@ -1,7 +1,7 @@
-name: Release observer QA v0.2.96
+name: Release observer QA v0.2.97
 on:
   push:
-    branches: [qa/release-observer-v0296]
+    branches: [qa/release-observer-v0297]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 1e12acd5bb01370d96c8e81cfddcfe70dd4d627b
+          ref: e15450e5849c13318c1ce2318c960e779089a9a4
           path: release-source
           persist-credentials: false
       - name: Negative and positive byte gate unit test
@@ -31,10 +31,10 @@ jobs:
           else:
               raise AssertionError("Mismatch falsely passed")
           PY
-      - name: Check actual released production bytes (v0.2.96)
+      - name: Check actual released production bytes (v0.2.97)
         if: always()
         run: |
-          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha 1e12acd5bb01370d96c8e81cfddcfe70dd4d627b --tag v0.2.96 --source release-source --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js service-worker.js manifest.webmanifest transfer-ui.js pet-game.js pet-game.css pet-illustration.js pet-dance.css pet-meal.css pet-hide.css
+          python tests/release_observer_r1.py --repo omuricezombie/household-asset-manager --sha e15450e5849c13318c1ce2318c960e779089a9a4 --tag v0.2.97 --source release-source --origin https://omuricezombie.github.io/household-asset-manager/ index.html db.js service-worker.js manifest.webmanifest transfer-ui.js pet-game.js pet-game.css pet-illustration.js pet-dance.css pet-meal.css pet-hide.css pet-blanket.css
       - name: Verify deployed bytes independently of tag and release
         if: always()
         run: |
@@ -43,10 +43,10 @@ jobs:
           from pathlib import Path
           sys.path.insert(0, 'tests')
           from release_observer_r1 import get, compare_bytes
-          assert subprocess.check_output(['git','-C','release-source','rev-parse','HEAD'],text=True).strip() == '1e12acd5bb01370d96c8e81cfddcfe70dd4d627b'
+          assert subprocess.check_output(['git','-C','release-source','rev-parse','HEAD'],text=True).strip() == 'e15450e5849c13318c1ce2318c960e779089a9a4'
           origin = 'https://omuricezombie.github.io/household-asset-manager/'
-          for path in ('index.html','db.js','service-worker.js','manifest.webmanifest','transfer-ui.js','pet-game.js','pet-game.css','pet-illustration.js','pet-dance.css','pet-meal.css','pet-hide.css'):
-              print(json.dumps(compare_bytes(path,(Path('release-source') / path).read_bytes(),get(origin+path+'?release_qa=1e12acd5bb01'))))
+          for path in ('index.html','db.js','service-worker.js','manifest.webmanifest','transfer-ui.js','pet-game.js','pet-game.css','pet-illustration.js','pet-dance.css','pet-meal.css','pet-hide.css','pet-blanket.css'):
+              print(json.dumps(compare_bytes(path,(Path('release-source') / path).read_bytes(),get(origin+path+'?release_qa=e15450e5849c'))))
           PY
       - name: Verify versioned asset URLs
         if: always()
@@ -58,6 +58,6 @@ jobs:
           from release_observer_r1 import get, compare_bytes
           import json
           origin = "https://omuricezombie.github.io/household-asset-manager/"
-          for path, version in (("db.js","0295"),("transfer-ui.js","0294"),("pet-game.js","0296"),("pet-hide.css","0296"),("pet-illustration.js","0295"),("pet-meal.css","0295")):
+          for path, version in (("db.js","0297c3"),("transfer-ui.js","0294"),("pet-game.js","0297c3"),("pet-blanket.css","0297c3"),("pet-hide.css","0296"),("pet-illustration.js","0295"),("pet-meal.css","0295")):
               print(json.dumps(compare_bytes(path+"?v="+version, (Path("release-source") / path).read_bytes(), get(origin + path + "?v="+version))))
           PY
