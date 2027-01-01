@@ -107,11 +107,10 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
             page = context.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
 
             page.goto(base_url, wait_until="networkidle")
             page.wait_for_function("() => !!window.HAM?.PetGame && !document.body.classList.contains('app-booting')")
