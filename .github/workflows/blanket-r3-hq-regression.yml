@@ -1,7 +1,7 @@
 name: Blanket R3 blanket-r3-hq-regression
 on:
   push:
-    branches: [candidate-pet-blanket-r3-c3]
+    branches: [qa/blanket-0297c3-hq-fix]
 permissions:
   contents: read
 jobs:
