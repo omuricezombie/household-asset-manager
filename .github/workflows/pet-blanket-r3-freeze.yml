@@ -1,0 +1,36 @@
+name: Pet blanket R3 freeze
+on:
+  push:
+    branches: [qa/pet-blanket-animal-baby-r3]
+    paths: ['.github/workflows/pet-blanket-r3-freeze.yml']
+permissions:
+  contents: write
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64,re,hashlib
+          src=Path('qa/pet-blanket-r3.html')
+          assert hashlib.sha256(src.read_bytes()).hexdigest()=='78c9ca8268132894bea5a86905276a9299865dcffd36e33dcae0fa3b4e34d130'
+          def embed(m):
+              p=(src.parent/m.group(1)).resolve()
+              mime='image/svg+xml' if p.suffix=='.svg' else 'image/webp'
+              return 'url(data:'+mime+';base64,'+base64.b64encode(p.read_bytes()).decode()+')'
+          s=re.sub(r"url\('([^']+)'\)",embed,src.read_text()).encode()
+          assert len(s)==1700007
+          assert hashlib.sha256(s).hexdigest()=='815ecb47c990eaffe9339a6289553d610bbb8ed7ac8167ba219a731d70125b72'
+          out=Path('qa/pet-blanket-r3-single.html')
+          assert not out.exists()
+          out.write_bytes(s)
+          PY
+          test "$GITHUB_REF" = refs/heads/qa/pet-blanket-animal-baby-r3
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add qa/pet-blanket-r3-single.html
+          git commit -m 'Freeze verified standalone blanket R3'
+          git push origin HEAD:refs/heads/qa/pet-blanket-animal-baby-r3
+          echo "BLANKET_FREEZE_PASS $(git rev-parse HEAD) $(git rev-parse HEAD:qa/pet-blanket-r3-single.html)"
