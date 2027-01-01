@@ -10,8 +10,8 @@ from ocr_release_qa import CACHE_EXPECT, VERSION_KEYS, boot, serve, switch
 
 CANDIDATE = '0.2.98-candidate.1'
 STABLE = '0.2.85'
-VERSION_KEYS[CANDIDATE] = '0297c3'
-CACHE_EXPECT[CANDIDATE] = {'app': '0289', 'db': '0297c3', 'styles': '0288', 'count': 351}
+VERSION_KEYS[CANDIDATE] = '0298c1'
+CACHE_EXPECT[CANDIDATE] = {'app': '0289', 'db': '0298c1', 'styles': '0288', 'count': 351}
 MONTH = '2026-12'
 CLOCK = '2026-12-17T04:00:00Z'
 
