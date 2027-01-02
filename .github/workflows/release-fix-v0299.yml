@@ -1,0 +1,28 @@
+name: Fix approved v0.2.99 tag and release
+on:
+  push:
+    branches: [qa/release-fix-v0299]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=omuricezombie/household-asset-manager
+          sha=5388f82ea848e6138c7d310bc88dcf57ae1e85bf
+          test "$(gh api repos/$repo/git/ref/heads/main --jq .object.sha)" = "$sha"
+          test "$(gh api repos/$repo/git/ref/tags/v0.2.98 --jq .object.sha)" = 83239e9fa0970953bdc3d389e573441c2be3d297
+          if gh api repos/$repo/git/ref/tags/v0.2.99 > tag.json 2>/dev/null; then
+            test "$(jq -r .object.sha tag.json)" = "$sha"
+          else
+            gh api -X POST repos/$repo/git/refs -f ref=refs/tags/v0.2.99 -f sha="$sha"
+          fi
+          if ! gh release view v0.2.99 --repo "$repo" >/dev/null 2>&1; then
+            gh release create v0.2.99 --repo "$repo" --verify-tag --title "v0.2.99" --notes "Analysis table layout R1. Human QA approved; main CI 9/9 and production HTTP 654/654 passed. Rollback v0.2.98."
+          fi
+          test "$(gh api repos/$repo/git/ref/tags/v0.2.99 --jq .object.sha)" = "$sha"
+          gh release view v0.2.99 --repo "$repo" --json tagName,isDraft,isPrerelease,url
