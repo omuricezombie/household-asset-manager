@@ -1,7 +1,7 @@
 name: Feast HQ gap regression
 on:
   push:
-    branches: [qa/feast-0298c1-hq-fix, release/v0.2.98, main]
+    branches: [qa/feast-0298c1-hq-fix, release/v0.2.98, release/v0.2.99, main]
 permissions:
   contents: read
 jobs:
