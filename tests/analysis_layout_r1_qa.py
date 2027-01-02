@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Playwright layout QA for analysis tables (v0.2.99-candidate.1) across 320/360/390/412/1280px."""
+"""Playwright layout QA for analysis tables (v0.2.99) across 320/360/390/412/1280px."""
 import http.server
 import json
 import os
