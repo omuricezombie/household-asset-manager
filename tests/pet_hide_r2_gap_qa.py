@@ -21,7 +21,7 @@ from pet_hide_animal_integration_qa import (
 BASE_SHA = os.environ.get(
     "HAM_BASE_SHA", "b13e6c58a947213f79dc5db4e3b786de517a40f9"
 )
-EXPECTED_CACHE = "household-asset-manager-v0.2.98"
+EXPECTED_CACHE = "household-asset-manager-v0.2.99"
 
 
 class SwitchableHTTPServer(http.server.ThreadingHTTPServer):

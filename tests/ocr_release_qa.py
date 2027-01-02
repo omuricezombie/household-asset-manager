@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 OLD = '0.2.82'
-NEW = '0.2.98'
+NEW = '0.2.99'
 PREVIOUS_STABLE = '0.2.89'
 VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': '0286',
                 PREVIOUS_STABLE: '0289', '0.2.90': '0290', '0.2.91': '0291', '0.2.92': '0292', '0.2.93': '0293', '0.2.94': '0294', '0.2.95': '0295', NEW: '0298'}
@@ -22,8 +22,8 @@ VERSION_KEYS = {'0.2.82': '0282', '0.2.84': '0284', '0.2.85': '0285', '0.2.86': 
 # v0.2.92: app.js stays 0289, styles.css stays 0288, db.js/pet-game.js/pet-illustration.js/pet-storybook.css use 0292,
 # and 1 net new entry (pet-storybook.css) brings 346 -> 347.
 CACHE_EXPECT = {
-    PREVIOUS_STABLE: {'app': '0289', 'db': '0289', 'styles': '0288', 'count': 316},
-    NEW: {'app': '0289', 'db': '0298', 'styles': '0288', 'count': 351},
+    PREVIOUS_STABLE: {'app': '0299', 'db': '0289', 'styles': '0299', 'count': 316},
+    NEW: {'app': '0299', 'db': '0299', 'styles': '0299', 'count': 351},
 }
 SCOPE = '/household-asset-manager/'
 CASH = '[data-input-panel="cash"]'

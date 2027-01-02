@@ -1,0 +1,30 @@
+name: Analysis layout R1 release QA
+on:
+  push:
+    branches: [release/v0.2.99, main]
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --check app.js && node --check db.js && node --check service-worker.js
+      - run: pip install playwright pillow && python -m playwright install --with-deps chromium
+      - run: python tests/analysis_layout_r1_qa.py
+      - run: node tests/sw_cache_priority_qa.cjs && node tests/spending_trend_qa.cjs && node tests/year_comparison_model_qa.cjs && node tests/asset_trend_model_qa.cjs
+      - run: python tests/spending_trend_idb_qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: analysis-layout-r1-release
+          path: artifacts/analysis-layout-r1/
