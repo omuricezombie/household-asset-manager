@@ -46,7 +46,8 @@
   const MEAL_R2_PROPS={
     feed:{svg:'<g stroke="#8c4b37" stroke-width="1.1"><path fill="#fff0ce" d="M15 15l4 4c3-1 5 2 3 3s-3 0-3-1c-2 2-4 0-3-2l-4-3z"/><path fill="#c57853" d="M5 3c-5 4-3 11 1 14 5 3 11-1 12-6S12-1 5 3z"/><path fill="none" stroke="#f5b794" d="M5 8q1-4 5-4"/></g>',view:'0 0 24 24',bites:3,happyMs:950},
     snack:{svg:"<g stroke='#9b5c34' stroke-width='1.2' stroke-linejoin='round'><path fill='#f5c678' d='M12 3.2c1.6 0 2.7 1.3 3.3 2.5 1.3-.3 2.9.2 3.5 1.6.6 1.3-.1 2.8-1 3.7.9.9 1.6 2.4 1 3.7-.6 1.4-2.2 1.9-3.5 1.6-.6 1.2-1.7 2.5-3.3 2.5s-2.7-1.3-3.3-2.5c-1.3.3-2.9-.2-3.5-1.6-.6-1.3.1-2.8 1-3.7-.9-.9-1.6-2.4-1-3.7.6-1.4 2.2-1.9 3.5-1.6.6-1.2 1.7-2.5 3.3-2.5z'/><circle cx='12' cy='12' r='3.4' fill='#eb88a4' stroke='#a64c6a' stroke-width='1'/><circle cx='10.9' cy='10.9' r='1' fill='#ffd4e2' stroke='none'/></g>",view:'0 0 24 24',bites:2,happyMs:1050},
-    fruit:{svg:'<path d="M16 9C5 1 0 15 7 25Q12 32 16 27Q23 32 28 22C34 8 23 3 16 9Z" fill="#d85b53" stroke="#963e36" stroke-width="1.3"/><path d="M16 10Q14 5 18 2" fill="none" stroke="#795238" stroke-width="2"/><path d="M17 6Q20 0 27 3Q24 10 17 6" fill="#79a45c"/><path d="M8 13Q6 17 9 20" fill="none" stroke="#f8b6a6" stroke-width="2" stroke-linecap="round"/>',view:'0 0 32 32',bites:3,happyMs:950}
+    fruit:{svg:'<path d="M16 9C5 1 0 15 7 25Q12 32 16 27Q23 32 28 22C34 8 23 3 16 9Z" fill="#d85b53" stroke="#963e36" stroke-width="1.3"/><path d="M16 10Q14 5 18 2" fill="none" stroke="#795238" stroke-width="2"/><path d="M17 6Q20 0 27 3Q24 10 17 6" fill="#79a45c"/><path d="M8 13Q6 17 9 20" fill="none" stroke="#f8b6a6" stroke-width="2" stroke-linecap="round"/>',view:'0 0 32 32',bites:3,happyMs:950},
+    feast:{svg:'<g class="feast-plate"><ellipse cx="16" cy="22.5" rx="14.5" ry="7.2" fill="#fffdf8" stroke="#c99c58" stroke-width="1.4"/><ellipse cx="16" cy="22" rx="11.2" ry="4.9" fill="#f7eed9" stroke="#e2cca0" stroke-width="0.9"/></g><g class="feast-food"><g data-feast-part="1" stroke="#8a442c" stroke-width="0.9"><ellipse cx="11.2" cy="17.2" rx="4.4" ry="3.2" fill="#d97448"/><path d="M8.8 16.3q2-1.4 4.4-.5" fill="none" stroke="#f7c786" stroke-width="1.1" stroke-linecap="round"/></g><g data-feast-part="2" stroke="#4f7c3b" stroke-width="0.9"><circle cx="20.2" cy="16.2" r="2.6" fill="#74a857"/><circle cx="22.5" cy="17.5" r="2.1" fill="#88bc69"/><polygon points="18.2,13.2 19,14.8 20.8,14.8 19.4,15.8 19.9,17.4 18.2,16.4 16.5,17.4 17,15.8 15.6,14.8 17.4,14.8" fill="#f49342" stroke="#b95f1e" stroke-width="0.7"/></g><g data-feast-part="3" stroke="#9e7a2c" stroke-width="0.9"><rect x="7.5" y="19.5" width="6.4" height="4.4" rx="1.6" fill="#f8e27d"/><path d="M9.2 21.6h3" stroke="#fff7c9" stroke-width="1" stroke-linecap="round"/></g><g data-feast-part="4" stroke="#9e394a" stroke-width="0.9"><path d="M18.2 22.8c0-2.1 1.6-3.6 3.5-3.6s3.5 1.5 3.5 3.6c0 1.4-1.5 2.4-3.5 2.4s-3.5-1-3.5-2.4z" fill="#e05a6d"/><ellipse cx="21.7" cy="19.7" rx="2.1" ry="1.1" fill="#fff3d6" stroke="#d4b37f" stroke-width="0.7"/><circle cx="21.7" cy="18.8" r="1.1" fill="#e5485b" stroke="#9e394a" stroke-width="0.6"/></g></g>',view:'0 0 32 32',bites:4,happyMs:1650}
   };
   let mealPhase='', mealTimer=null; // transient animal:baby meal rendering only; never persisted
   function clearMealPhase(){clearTimeout(mealTimer);mealTimer=null;mealPhase='';const host=$('petAvatar')?.querySelector('.pet-art-front .pet-care-meal');if(host)host.innerHTML='';}
@@ -58,6 +59,7 @@
     const shape=host.querySelector('.pet-meal-shape');
     if(!shape)return;
     if(id==='feed'){const paths=shape.querySelectorAll('path');if(paths[1])paths[1].setAttribute('mask','url(#petMealBiteMask)');if(paths[2])paths[2].setAttribute('mask','url(#petMealBiteMask)');}
+    else if(id==='feast'){const food=shape.querySelector('.feast-food');if(food)food.setAttribute('mask','url(#petMealBiteMask)');}
     else shape.setAttribute('mask','url(#petMealBiteMask)');
   }
   function applyMealBite(id,biteIndex){
@@ -65,6 +67,14 @@
     if(!spec||!host)return;
     const holes=host.querySelector('.pet-meal-holes'),shape=host.querySelector('.pet-meal-shape');
     if(!holes||!shape)return;
+    if(id==='feast'){
+      const feastHoles=[[11,17,5],[20,16,5.5],[11,22,5],[21,22,5]];
+      holes.innerHTML=feastHoles.slice(0,biteIndex).map(([cx,cy,r])=>'<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'"/>').join('');
+      const part=shape.querySelector('[data-feast-part="'+biteIndex+'"]');
+      if(part)part.style.display='none';
+      if(biteIndex>=spec.bites){const food=shape.querySelector('.feast-food');if(food)food.style.visibility='hidden';}
+      return;
+    }
     const scale=id==='fruit'?1.333:1;
     holes.innerHTML=Array.from({length:biteIndex},(_,j)=>'<circle cx="'+((id==='snack'?7+j*5:5+j*5)*scale)+'" cy="'+((id==='snack'?8+j*3:5+j*3)*scale)+'" r="'+((id==='snack'?8+j*2:6+j*2)*scale)+'"/>').join('');
     if(biteIndex>=spec.bites){
@@ -1577,7 +1587,7 @@
     if(!homeCompanion)visitTimer=setTimeout(hideVisitor,6500);
   }
   function onScreen(name){
-    if(name!==current&&(visualAction==='ball'||visualAction==='snack'||visualAction==='storybook'||visualAction==='dance'||visualAction==='hide'||visualAction==='blanket'||visualAction==='feed'||visualAction==='fruit'||(liveStage()&&teenAction))){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();clearHidePhase();clearBlanketPhase();clearMealPhase();mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();}
+    if(name!==current&&(visualAction==='ball'||visualAction==='snack'||visualAction==='storybook'||visualAction==='dance'||visualAction==='hide'||visualAction==='blanket'||visualAction==='feed'||visualAction==='fruit'||visualAction==='feast'||(liveStage()&&teenAction))){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();clearHidePhase();clearBlanketPhase();clearMealPhase();mood='idle';visualAction='';teenAction='';actionSequence++;restoreAdultFacing();paintCharacter();}
     // Navigation is not a touch. Preserve the same controller and remaining time.
     if(name!==current&&current==='pet'){sleepQueued=null;closeRename();}
     current=name;
@@ -1631,9 +1641,9 @@
     if($('petGrowthHold'))$('petGrowthHold').onclick=()=>void changeGrowth(false);
     if($('petGrowthReopen'))$('petGrowthReopen').onclick=()=>{growthOpen=true;renderGrowth();};
     if($('petGrowthRetry'))$('petGrowthRetry').onclick=async()=>{if(growthBusy)return;growthBusy=true;renderGrowth();try{await loadGrowth();}finally{growthBusy=false;}await render();};
-    document.addEventListener('visibilitychange',()=>{if((!document.hidden&&visualAction==='blanket'&&blanketStartedAt&&Date.now()-blanketStartedAt>=3400)||(document.hidden&&(visualAction==='snack'||visualAction==='storybook'||visualAction==='dance'||visualAction==='hide'||visualAction==='blanket'||visualAction==='feed'||visualAction==='fruit'))){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();clearHidePhase();clearBlanketPhase();clearMealPhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}setFacingTimer();syncSleep();});
+    document.addEventListener('visibilitychange',()=>{if((!document.hidden&&visualAction==='blanket'&&blanketStartedAt&&Date.now()-blanketStartedAt>=3400)||(document.hidden&&(visualAction==='snack'||visualAction==='storybook'||visualAction==='dance'||visualAction==='hide'||visualAction==='blanket'||visualAction==='feed'||visualAction==='fruit'||visualAction==='feast'))){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();clearHidePhase();clearBlanketPhase();clearMealPhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}setFacingTimer();syncSleep();});
     // The existing app lock toggles body class without navigating away.
-    if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{if(document.body.classList.contains('app-locked')&&(visualAction==='snack'||visualAction==='storybook'||visualAction==='dance'||visualAction==='hide'||visualAction==='blanket'||visualAction==='feed'||visualAction==='fruit')){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();clearHidePhase();clearBlanketPhase();clearMealPhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}syncSleep();}).observe(document.body,{attributes:true,attributeFilter:['class']});
+    if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{if(document.body.classList.contains('app-locked')&&(visualAction==='snack'||visualAction==='storybook'||visualAction==='dance'||visualAction==='hide'||visualAction==='blanket'||visualAction==='feed'||visualAction==='fruit'||visualAction==='feast')){clearTimeout(actionTimer);clearSnackPhase();clearStorybookPhase();clearDancePhase();clearHidePhase();clearBlanketPhase();clearMealPhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}syncSleep();}).observe(document.body,{attributes:true,attributeFilter:['class']});
     global.addEventListener('pagehide',()=>{if(visualAction==='hide'||visualAction==='blanket'){clearTimeout(actionTimer);clearHidePhase();clearBlanketPhase();mood='idle';visualAction='';actionSequence++;paintCharacter();}if(carePresent){carePresent=false;stopCareTimer();void writeCare('leave');}});
     global.addEventListener('pageshow',()=>syncSleep());
     global.addEventListener('resize',restoreHomePosition);

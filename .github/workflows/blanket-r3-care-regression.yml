@@ -1,7 +1,7 @@
 name: Blanket R3 blanket-r3-care-regression
 on:
   push:
-    branches: [release/v0.2.97]
+    branches: [release/v0.2.97, release/v0.2.98, main]
 permissions:
   contents: read
 jobs:

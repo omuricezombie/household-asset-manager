@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 from ocr_release_qa import serve, SCOPE, wait_for_async_condition
 
-CAND = '0.2.97'
+CAND = '0.2.98'
 SPECIES = ['animal', 'fantasy', 'fairy', 'yokai', 'dino']
 SLEEP_POSE = {'animal', 'fairy'}  # species with an accepted sleep overlay PNG
 checks, errors = [], []
@@ -237,7 +237,7 @@ def main(d288, d289, dcand):
                 ck('update keeps all non-meta stores identical', all(after[k] == before[k] for k in before if k != 'meta'))
                 # every cached entry is HTTP-ok; the 28 new assets are byte-identical to disk
                 res = sw.evaluate("""async () => {
-                  const c = await caches.open('household-asset-manager-v0.2.97'), keys = await c.keys(), out = {caches: await caches.keys(), total: keys.length, bad: [], bond30: {}};
+                  const c = await caches.open('household-asset-manager-v0.2.98'), keys = await c.keys(), out = {caches: await caches.keys(), total: keys.length, bad: [], bond30: {}};
                   for (const r of keys) {
                     const x = await c.match(r); if (!x || !x.ok) out.bad.push(r.url);
                     if (r.url.includes('/assets/bond30/')) {
