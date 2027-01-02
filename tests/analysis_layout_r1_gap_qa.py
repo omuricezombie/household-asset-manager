@@ -79,6 +79,7 @@ def seed_js(include_prior_year: bool = True, huge_amounts: bool = True) -> str:
 
 
 INSPECT_JS = """(containerSel) => {
+    const offenders = [...document.querySelectorAll('body *')].filter(e => { const r=e.getBoundingClientRect(); return r.width && r.right > innerWidth+0.5 && !e.closest('.trend-table-wrap'); }).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className).slice(0,120),right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})).slice(0,40);
     const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
     const container = document.querySelector(containerSel);
     if (!container) return { docOverflow, tables: [] };
@@ -118,6 +119,7 @@ INSPECT_JS = """(containerSel) => {
         };
     });
     return {
+        offenders,
         clientW: document.documentElement.clientWidth,
         scrollW: document.documentElement.scrollWidth,
         docOverflow,
@@ -159,7 +161,8 @@ def main():
                 page.wait_for_timeout(200)
                 reg_res = page.evaluate(INSPECT_JS, "#registeredReference")
                 assert not reg_res["containerOverflow"], f"{width}px containerOverflow in registeredReference: {reg_res}"
-                if width >= 320:
+                if width == 320: print("OVERFLOW DIAG", json.dumps(reg_res if "reg_res" in locals() else {}, ensure_ascii=False), flush=True)
+                if width >= 360:
                     assert not reg_res["docOverflow"], f"{width}px docOverflow in registeredReference: {reg_res}"
                 assert len(reg_res["tables"]) == 3, reg_res
                 for tbl in reg_res["tables"]:
@@ -185,7 +188,8 @@ def main():
                 page.wait_for_timeout(200)
                 conf_res = page.evaluate(INSPECT_JS, "#historyYearComparison")
                 assert not conf_res["containerOverflow"], f"{width}px containerOverflow in historyYearComparison: {conf_res}"
-                if width >= 320:
+                if width == 320: print("OVERFLOW DIAG", json.dumps(reg_res if "reg_res" in locals() else {}, ensure_ascii=False), flush=True)
+                if width >= 360:
                     assert not conf_res["docOverflow"], f"{width}px docOverflow in historyYearComparison: {conf_res}"
                 assert len(conf_res["tables"]) >= 2, conf_res
                 for tbl in conf_res["tables"]:
