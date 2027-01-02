@@ -1,14 +1,18 @@
-name: Analysis fixture isolated QA
-on: push
+name: Analysis private delivery verification
+on:
+  push:
+    branches: [qa/analysis-0299c1-fixture]
 permissions:
   contents: read
+  checks: read
 jobs:
-  fixture:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - run: pip install playwright && python -m playwright install --with-deps chromium
-      - run: python tests/analysis_fixture_delivery_qa.py
+          fetch-depth: 0
+      - run: python tests/analysis_delivery_verify.py
+        env:
+          GH_TOKEN: ${{ github.token }}
