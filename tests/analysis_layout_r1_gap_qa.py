@@ -79,6 +79,7 @@ def seed_js(include_prior_year: bool = True, huge_amounts: bool = True) -> str:
 
 
 INSPECT_JS = """(containerSel) => {
+    const roots = [document.documentElement,document.body,...document.querySelectorAll("main,.app-header,.bottom-nav")].map(e=>({tag:e.tagName,id:e.id,cls:String(e.className),w:e.clientWidth,scroll:e.scrollWidth,right:e.getBoundingClientRect().right,overflow:getComputedStyle(e).overflowX}));
     const offenders = [...document.querySelectorAll('body *')].filter(e => { const r=e.getBoundingClientRect(); return r.width && r.right > innerWidth+0.5 && !e.closest('.trend-table-wrap,.table-wrap') && ![...function*(n){while(n.parentElement){n=n.parentElement;yield n}}(e)].some(a=>['auto','scroll','hidden','clip'].includes(getComputedStyle(a).overflowX)); }).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className).slice(0,120),right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})).slice(0,40);
     const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
     const container = document.querySelector(containerSel);
@@ -119,7 +120,7 @@ INSPECT_JS = """(containerSel) => {
         };
     });
     return {
-        offenders,
+        roots, offenders,
         clientW: document.documentElement.clientWidth,
         scrollW: document.documentElement.scrollWidth,
         docOverflow,
@@ -160,8 +161,11 @@ def main():
                 page.evaluate("() => document.querySelectorAll('#spendingReference details').forEach(d => { d.open = true; })")
                 page.wait_for_timeout(200)
                 reg_res = page.evaluate(INSPECT_JS, "#registeredReference")
+                if os.environ.get("BASELINE_PROBE"):
+                    print("BASELINE PROBE", json.dumps({k:reg_res[k] for k in ("roots","offenders","clientW","scrollW")}, ensure_ascii=False), flush=True)
+                    return
                 assert not reg_res["containerOverflow"], f"{width}px containerOverflow in registeredReference: {reg_res}"
-                if width == 320: print("OVERFLOW DIAG", json.dumps({k:reg_res[k] for k in ("offenders","clientW","scrollW")}, ensure_ascii=False), flush=True)
+                if width == 320: print("OVERFLOW DIAG", json.dumps({k:reg_res[k] for k in ("roots","offenders","clientW","scrollW")}, ensure_ascii=False), flush=True)
                 if width >= 360:
                     assert not reg_res["docOverflow"], f"{width}px docOverflow in registeredReference: {reg_res}"
                 assert len(reg_res["tables"]) == 3, reg_res
@@ -187,9 +191,9 @@ def main():
                 page.evaluate("() => document.querySelectorAll('#spendingReference details').forEach(d => { d.open = true; })")
                 page.wait_for_timeout(200)
                 conf_res = page.evaluate(INSPECT_JS, "#historyYearComparison")
-                if width == 320: print("CONFIRMED DIAG", json.dumps({k:conf_res[k] for k in ("offenders","clientW","scrollW")}, ensure_ascii=False), flush=True)
+                if width == 320: print("CONFIRMED DIAG", json.dumps({k:conf_res[k] for k in ("roots","offenders","clientW","scrollW")}, ensure_ascii=False), flush=True)
                 assert not conf_res["containerOverflow"], f"{width}px containerOverflow in historyYearComparison: {conf_res}"
-                if width == 320: print("OVERFLOW DIAG", json.dumps({k:reg_res[k] for k in ("offenders","clientW","scrollW")}, ensure_ascii=False), flush=True)
+                if width == 320: print("OVERFLOW DIAG", json.dumps({k:reg_res[k] for k in ("roots","offenders","clientW","scrollW")}, ensure_ascii=False), flush=True)
                 if width >= 360:
                     assert not conf_res["docOverflow"], f"{width}px docOverflow in historyYearComparison: {conf_res}"
                 assert len(conf_res["tables"]) >= 2, conf_res

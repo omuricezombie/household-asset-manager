@@ -15,6 +15,12 @@ jobs:
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python tests/analysis_layout_r1_gap_qa.py
+      - name: Compare stable baseline at 320px
+        if: always()
+        run: |
+          git fetch origin 83239e9fa0970953bdc3d389e573441c2be3d297 --depth=1
+          git checkout 83239e9fa0970953bdc3d389e573441c2be3d297 -- app.js db.js index.html service-worker.js styles.css
+          BASELINE_PROBE=1 python tests/analysis_layout_r1_gap_qa.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
