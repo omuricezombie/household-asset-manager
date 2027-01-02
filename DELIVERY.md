@@ -1,5 +1,5 @@
-# Teen snack R1 private Human QA
-Source: 0aafbd3161d000854b8c4d9451972d1df3afd45f
-Preflight: 53281044188 PASS
-Independent QA: 53277169926 PASS
+# Teen snack R2 private Human QA
+Source: 3a2c76feb4a90bd775e1a62b858af4f10c6a4228
+Preflight: 53298120638 PASS
+CI: 53297359263 PASS
 Standalone prototype only.
