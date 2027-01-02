@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BASE_MAIN_SHA = "a72284ed4f357b1514f773449c99c68805b14a8c"
-EXPECTED_VERSION = "0.2.99-candidate.1"
+EXPECTED_VERSION = "0.2.99"
 EXPECTED_SW_COUNT = 351
 EXPECTED_CACHE = f"household-asset-manager-v{EXPECTED_VERSION}"
 
