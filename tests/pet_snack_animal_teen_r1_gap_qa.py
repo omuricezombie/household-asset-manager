@@ -221,7 +221,7 @@ def run():
 
         # Independent gap checks: interrupt active snack directly.
         import hashlib
-        check("fixed_html_sha256", hashlib.sha256(HTML_PATH.read_bytes()).hexdigest() == "5df88724766bc9f65676d3ed822455d18c2487d4a0daf04ec0e000dd4221c9e1")
+        check("fixed_html_sha256", hashlib.sha256(HTML_PATH.read_bytes()).hexdigest() == "3c9b77ce31ae3bec1f70287544920e98e35e99d40ef2e4682937e5b8dc9e4dd9")
         page.evaluate("() => window.__TEEN_SNACK_QA__.setSpeedFactor(1.0)")
         page.evaluate("() => window.__TEEN_SNACK_QA__.playSnack()")
         page.wait_for_function("() => window.__TEEN_SNACK_QA__.getProtoState().mealPhase === 'bite-1'")

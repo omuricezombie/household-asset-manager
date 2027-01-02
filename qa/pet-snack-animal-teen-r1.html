@@ -942,7 +942,7 @@ document.querySelectorAll('[data-existing]').forEach(btn => {
 document.getElementById('btnSleep').addEventListener('click', () => toggleSleep());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    clearProtoTimers();
+    resetToIdle();
   } else {
     protoRenderer.refresh();
     legacyRenderer.refresh();
