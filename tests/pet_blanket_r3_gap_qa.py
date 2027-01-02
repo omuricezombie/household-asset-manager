@@ -21,7 +21,7 @@ from pet_hide_animal_integration_qa import (
 BASE_SHA = os.environ.get(
     "HAM_BASE_SHA", "51e595c5b9f841927786a78e238f8da74ecba2e0"
 )
-EXPECTED_CACHE = "household-asset-manager-v0.2.98-candidate.2"
+EXPECTED_CACHE = "household-asset-manager-v0.2.98"
 
 
 class SwitchableHTTPServer(http.server.ThreadingHTTPServer):
@@ -508,7 +508,7 @@ def test_sw_upgrade_and_offline_reload(
                 if (!keys.includes(expected) || keys.some(k=>k.startsWith('household-asset-manager-') && k!==expected)) return false;
                 const cache = await caches.open(expected);
                 const reqs = await cache.keys();
-                return reqs.length===351 && reqs.some(r=>r.url.includes('pet-blanket.css?v=0297c3')) && reqs.some(r=>r.url.includes('pet-game.js?v=0298c1')) && reqs.some(r=>r.url.includes('db.js?v=0298c2'));
+                return reqs.length===351 && reqs.some(r=>r.url.includes('pet-blanket.css?v=0297c3')) && reqs.some(r=>r.url.includes('pet-game.js?v=0298c1')) && reqs.some(r=>r.url.includes('db.js?v=0298'));
             }""", EXPECTED_CACHE)
             if ready is True:
                 break

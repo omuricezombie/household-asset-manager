@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration Playwright + real IndexedDB QA for PET-FEAST-ANIMAL-BABY-R1 (v0.2.98-candidate.2)."""
+"""Integration Playwright + real IndexedDB QA for PET-FEAST-ANIMAL-BABY-R1 (v0.2.98)."""
 import http.server
 import json
 import os
@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE_DIR = Path(os.environ.get("FEAST_INTEGRATION_EVIDENCE_DIR", str(REPO_ROOT / "artifacts" / "feast-r1")))
-EXPECTED_VERSION = "0.2.98-candidate.2"
+EXPECTED_VERSION = "0.2.98"
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
