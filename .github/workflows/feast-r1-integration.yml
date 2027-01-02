@@ -1,7 +1,7 @@
 name: Feast R1 integration and regression QA
 on:
   push:
-    branches: [candidate-pet-feast-r1, candidate-pet-feast-r1-c2]
+    branches: [candidate-pet-feast-r1, candidate-pet-feast-r1-c2, release/v0.2.98, main]
 permissions:
   contents: read
 jobs:
