@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration Playwright + real IndexedDB QA for PET-FEAST-ANIMAL-BABY-R1 (v0.2.98-candidate.1)."""
+"""Integration Playwright + real IndexedDB QA for PET-FEAST-ANIMAL-BABY-R1 (v0.2.98-candidate.2)."""
 import http.server
 import json
 import os
@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE_DIR = Path(os.environ.get("FEAST_INTEGRATION_EVIDENCE_DIR", str(REPO_ROOT / "artifacts" / "feast-r1")))
-EXPECTED_VERSION = "0.2.98-candidate.1"
+EXPECTED_VERSION = "0.2.98-candidate.2"
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -115,13 +115,19 @@ def main():
             page.goto(base_url, wait_until="networkidle")
             page.wait_for_function("() => !!window.HAM?.PetGame && !document.body.classList.contains('app-booting')")
 
-            # 1. Lv5 locked vs Lv6 unlocked (baby with growth deferred)
-            page.evaluate(seed_pet_js("animal", points=400, bond30=True, stage_override="baby", deferred=False))
+            # 1. Lv5 locked (points=999 boundary) vs Lv6 unlocked (baby with growth deferred)
+            page.evaluate(seed_pet_js("animal", points=999, bond30=True, stage_override="baby", deferred=False))
             load_pet_screen(page)
             page.wait_for_selector('#petActions [data-pet-action="feast"]')
-            lv5_disabled = page.locator('#petActions [data-pet-action="feast"]').is_disabled()
-            assert lv5_disabled, "feast should be disabled at Lv5"
-            report["checks"]["lv5_feast_locked"] = "PASS"
+            lv5_check = page.evaluate("""() => ({
+                calcLevel: window.HAM.PetGame._test.level(999),
+                uiText: document.querySelector('#petLevel')?.textContent?.trim() || '',
+                disabled: !!document.querySelector('#petActions [data-pet-action="feast"]')?.disabled
+            })""")
+            assert lv5_check["calcLevel"] == 5, f"Expected level(999)==5, got {lv5_check}"
+            assert "Lv. 5" in lv5_check["uiText"] or "5" in lv5_check["uiText"], lv5_check
+            assert lv5_check["disabled"], "feast should be disabled at Lv5 (points=999)"
+            report["checks"]["lv5_feast_locked"] = "PASS (points=999, level=5)"
 
             # Lv6 (points=1200) stays baby when growth is deferred
             page.evaluate(seed_pet_js("animal", points=1200, bond30=True, stage_override="baby", deferred=True, affection=50))
@@ -232,6 +238,52 @@ def main():
             assert teen_st["phase"] == "" and teen_st["plate"] == 0, teen_st
             page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.classList.contains('pet-mood-idle')", timeout=4000)
             report["checks"]["other_species_and_stages_unchanged"] = "PASS"
+
+            # 6. Reduced motion: bite-1..4 .pet-art-image:first-child animationName === 'none', happy static, idle return
+            rm_ctx = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce", service_workers="block")
+            rm_page = rm_ctx.new_page()
+            rm_page.on("pageerror", lambda e: errors.append(str(e)))
+            rm_page.goto(base_url, wait_until="networkidle")
+            rm_page.wait_for_function("() => !!window.HAM?.PetGame && !document.body.classList.contains('app-booting')")
+            rm_page.evaluate(seed_pet_js("animal", points=1200, bond30=True, stage_override="baby", deferred=True, affection=50))
+            load_pet_screen(rm_page)
+            rm_page.wait_for_function('() => !document.querySelector(\'#petActions [data-pet-action="feast"]\')?.disabled')
+            rm_page.click('#petActions [data-pet-action="feast"]')
+            rm_page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'offer'")
+
+            for b in range(1, 5):
+                rm_page.wait_for_function(
+                    "(n) => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'bite-' + n",
+                    arg=b,
+                    timeout=5000,
+                )
+                rm_bite_state = rm_page.evaluate("""() => {
+                    const img = document.querySelector('#petAvatar .pet-character .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child');
+                    return {
+                        imgAnim: img ? getComputedStyle(img).animationName : null,
+                        bgX: img ? getComputedStyle(img).backgroundPositionX : null
+                    };
+                }""")
+                assert rm_bite_state["imgAnim"] == "none", f"reduced-motion bite-{b} img animationName should be 'none', got {rm_bite_state}"
+
+            rm_page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.dataset.mealPhase === 'happy'", timeout=5000)
+            rm_happy_state = rm_page.evaluate("""() => {
+                const ch = document.querySelector('#petAvatar .pet-character');
+                const ill = ch?.querySelector('.pet-illustration');
+                const img = ch?.querySelector('.pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child');
+                const emote = ch?.querySelector('.pet-art-emote');
+                return {
+                    illAnim: ill ? getComputedStyle(ill).animationName : null,
+                    imgAnim: img ? getComputedStyle(img).animationName : null,
+                    emoteAnim: emote ? getComputedStyle(emote).animationName : null,
+                    emoteOpacity: emote ? getComputedStyle(emote).opacity : null
+                };
+            }""")
+            assert rm_happy_state["illAnim"] == "none" and rm_happy_state["imgAnim"] == "none" and rm_happy_state["emoteAnim"] == "none", rm_happy_state
+            assert rm_happy_state["emoteOpacity"] == "1", rm_happy_state
+            rm_page.wait_for_function("() => document.querySelector('#petAvatar .pet-character')?.classList.contains('pet-mood-idle')", timeout=5000)
+            rm_ctx.close()
+            report["checks"]["reduced_motion_feast_bite1_to_4_happy_idle"] = "PASS"
 
             assert not errors, f"Console/page errors: {errors}"
             report["errors"] = errors
