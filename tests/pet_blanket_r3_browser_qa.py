@@ -21,7 +21,7 @@ def check_static():
     for path in ["pet-hide.css","pet-game.css","pet-bond30.css","pet-sleep.css","pet-illustration.js","assets/hq-baby/animal-face.webp","assets/animal-drowsy-mouth.webp","assets/bond30/baby-animal.svg"]:
         assert (ROOT/path).read_bytes() == subprocess.check_output(["git","show",f"{BASE}:{path}"],cwd=ROOT), path
     before=subprocess.check_output(["git","show",f"{BASE}:db.js"],cwd=ROOT).decode()
-    assert (ROOT/"db.js").read_text() == before.replace("const APP_VERSION='0.2.96';","const APP_VERSION='0.2.98';")
+    assert (ROOT/"db.js").read_text() == before.replace("const APP_VERSION='0.2.96';","const APP_VERSION='0.2.99-candidate.1';")
     print("PASS static protected assets / DB version only / complete cache 351",flush=True)
 def layering(page):
     return page.evaluate("""() => {
