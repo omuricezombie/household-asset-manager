@@ -1,0 +1,65 @@
+{
+  "target": "qa/pet-snack-animal-teen-r1.html",
+  "checks": {
+    "1a_offer_phase": {
+      "pass": true,
+      "detail": "{\"action\": \"snack\", \"mealPhase\": \"offer\", \"layerAction\": \"snack\", \"layerMealPhase\": \"offer\", \"face\": \"-1\", \"mouth\": \"\", \"direction\": \"front\", \"bond30\": \"off\", \"hasMealSvg\": true, \"holeCount\": 0, \"shapeVisibility\": \"\"}"
+    },
+    "1b_bite1_phase": {
+      "pass": true,
+      "detail": "{\"action\": \"snack\", \"mealPhase\": \"bite-1\", \"layerAction\": \"snack\", \"layerMealPhase\": \"bite-1\", \"face\": \"0\", \"mouth\": \"chew\", \"direction\": \"front\", \"bond30\": \"off\", \"hasMealSvg\": true, \"holeCount\": 1, \"shapeVisibility\": \"\"}"
+    },
+    "1c_bite2_phase": {
+      "pass": true,
+      "detail": "{\"action\": \"snack\", \"mealPhase\": \"bite-2\", \"layerAction\": \"snack\", \"layerMealPhase\": \"bite-2\", \"face\": \"0\", \"mouth\": \"chew\", \"direction\": \"front\", \"bond30\": \"off\", \"hasMealSvg\": true, \"holeCount\": 2, \"shapeVisibility\": \"hidden\"}"
+    },
+    "1d_happy_phase": {
+      "pass": true,
+      "detail": "{\"action\": \"snack\", \"mealPhase\": \"happy\", \"layerAction\": \"snack\", \"layerMealPhase\": \"happy\", \"face\": \"2\", \"mouth\": \"closed\", \"direction\": \"front\", \"bond30\": \"off\", \"hasMealSvg\": false, \"holeCount\": 0, \"shapeVisibility\": \"\"}"
+    },
+    "1e_return_idle": {
+      "pass": true,
+      "detail": "{\"action\": \"\", \"mealPhase\": \"\", \"layerAction\": \"idle\", \"layerMealPhase\": \"\", \"face\": \"-1\", \"mouth\": \"\", \"direction\": \"front\", \"bond30\": \"off\", \"hasMealSvg\": false, \"holeCount\": 0, \"shapeVisibility\": \"\"}"
+    },
+    "2_four_directions_and_fast_speed": {
+      "pass": true,
+      "detail": "{\"front\": {\"before\": \"front\", \"during\": \"front\", \"after\": \"front\", \"ok\": true}, \"left\": {\"before\": \"left\", \"during\": \"front\", \"after\": \"left\", \"ok\": true}, \"back\": {\"before\": \"back\", \"during\": \"front\", \"after\": \"back\", \"ok\": true}, \"right\": {\"before\": \"right\", \"during\": \"front\", \"after\": \"right\", \"ok\": true}}"
+    },
+    "3a_rapid_and_switch_cleanup": {
+      "pass": true,
+      "detail": "{\"action\": \"feed\", \"mealPhase\": \"\", \"layerAction\": \"feed\", \"layerMealPhase\": \"\", \"face\": \"-1\", \"mouth\": \"\", \"direction\": \"front\", \"bond30\": \"off\", \"hasMealSvg\": false, \"holeCount\": 0, \"shapeVisibility\": \"\"}"
+    },
+    "3b_sleep_and_wake": {
+      "pass": true,
+      "detail": "{\"sleep\": {\"action\": \"\", \"mealPhase\": \"\", \"layerAction\": \"none\", \"layerMealPhase\": \"\", \"face\": \"2\", \"mouth\": \"closed\", \"direction\": \"front\", \"bond30\": \"off\", \"hasMealSvg\": false, \"holeCount\": 0, \"shapeVisibility\": \"\"}, \"wake\": {\"action\": \"\", \"mealPhase\": \"\", \"layerAction\": \"idle\", \"layerMealPhase\": \"\", \"face\": \"-1\", \"mouth\": \"\", \"direction\": \"front\", \"bond30\": \"off\", \"hasMealSvg\": false, \"holeCount\": 0, \"shapeVisibility\": \"\"}}"
+    },
+    "4_reduced_motion": {
+      "pass": true,
+      "detail": "{\"anim_offer\": \"none\", \"anim_happy\": \"none\", \"happy\": \"happy\", \"idle\": \"idle\"}"
+    },
+    "5_bond30_on": {
+      "pass": true,
+      "detail": "{\"action\": \"snack\", \"mealPhase\": \"happy\", \"layerAction\": \"snack\", \"layerMealPhase\": \"happy\", \"face\": \"2\", \"mouth\": \"closed\", \"direction\": \"front\", \"bond30\": \"on\", \"hasMealSvg\": false, \"holeCount\": 0, \"shapeVisibility\": \"\"}"
+    },
+    "6_existing_teen_actions": {
+      "pass": true,
+      "detail": "{\"feed\": \"feed\", \"pet\": \"pet\", \"rest\": \"rest\", \"brush\": \"brush\", \"ball\": \"ball\"}"
+    },
+    "7_zero_console_errors": {
+      "pass": true,
+      "detail": "[]"
+    }
+  },
+  "screenshots": [
+    "01-idle.png",
+    "02-offer.png",
+    "08-compare-full.png",
+    "03-bite-1.png",
+    "04-bite-2.png",
+    "05-happy.png",
+    "07-reduced-motion.png",
+    "06-bond30-happy.png"
+  ],
+  "passed": true,
+  "failures": []
+}
