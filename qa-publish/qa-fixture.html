@@ -1,5 +1,4 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>分析画面 匿名QA</title><body style="font:18px system-ui;padding:20px"><h1>分析画面 匿名QA</h1><p>v0.2.99-candidate.1 専用。既存データは上書きしません。</p><button id="seed">匿名データを準備</button><p id="status"></p><a href="./index.html">アプリを開く</a><script src="./db.js?v=0299c1"></script><script>const out=document.querySelector('#status');document.querySelector('#seed').onclick=async function(){this.disabled=true;try{if(!/^[a-f0-9]{8}\.household-asset-manager\.pages\.dev$/.test(location.hostname)&&location.hostname!=='human-qa-analysis-0299c1.household-asset-manager.pages.dev'&&location.hostname!=='127.0.0.1')throw Error('QA専用origin以外では実行不可');const DB=window.HAM.DB;if(DB.APP_VERSION!=='0.2.99-candidate.1')throw Error('版不一致');await DB.open();for(const s of DB.STORES)if((await DB.getAll(s)).length)throw Error('既存データあり：上書き拒否');await DB.seed();
-        const DB = window.HAM.DB;
         await DB.put('accounts', { id: 'acc-main', name: 'メイン口座', type: 'bank', balance: 5000000 });
         const txs = [];
         for (const y of [2025, 2026]) {
