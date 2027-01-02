@@ -1,0 +1,48 @@
+name: Snack teen R1 visibility fix
+on:
+  push:
+    branches: [qa/pet-snack-animal-teen-r1-fix]
+permissions:
+  contents: write
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          p=Path('qa/pet-snack-animal-teen-r1.html')
+          b=p.read_bytes()
+          assert hashlib.sha256(b).hexdigest()=='5df88724766bc9f65676d3ed822455d18c2487d4a0daf04ec0e000dd4221c9e1'
+          old=b'if (document.hidden) {\n    clearProtoTimers();\n  } else {'
+          assert b.count(old)==1
+          b=b.replace(old,b'if (document.hidden) {\n    resetToIdle();\n  } else {')
+          p.write_bytes(b)
+          h=hashlib.sha256(b).hexdigest()
+          print('FIXED_HTML',len(b),h)
+          q=Path('tests/pet_snack_animal_teen_r1_gap_qa.py')
+          s=q.read_text()
+          assert s.count('5df88724766bc9f65676d3ed822455d18c2487d4a0daf04ec0e000dd4221c9e1')==1
+          q.write_text(s.replace('5df88724766bc9f65676d3ed822455d18c2487d4a0daf04ec0e000dd4221c9e1',h))
+          PY
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python tests/pet_snack_animal_teen_r1_gap_qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snack-teen-r1-fixed
+          path: |
+            qa/pet-snack-animal-teen-r1.html
+            artifacts/pet-snack-animal-teen-r1/
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add qa/pet-snack-animal-teen-r1.html tests/pet_snack_animal_teen_r1_gap_qa.py
+          git commit -m 'Fix prototype visibility cleanup after independent QA'
+          git push origin HEAD:refs/heads/qa/pet-snack-animal-teen-r1-fix
+          git rev-parse HEAD
