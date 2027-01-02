@@ -154,6 +154,9 @@
   .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-meal-phase^="bite-"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
     background-position-x: 50% !important;
   }
+  .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="feast"][data-meal-phase^="bite-"] .pet-unified.pet-art-baby.pet-art-front > .pet-art-image:first-child {
+    animation: none !important;
+  }
   .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="feast"][data-meal-phase="happy"] .pet-illustration,
   .pet-stage .pet-character.pet-mood-food[data-growth="baby"][data-type="animal"][data-action="snack"][data-meal-phase="happy"] .pet-illustration {
     animation: none !important;
